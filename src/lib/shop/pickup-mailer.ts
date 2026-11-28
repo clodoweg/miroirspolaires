@@ -98,12 +98,7 @@ export async function notifyAuthorOfPickupRequest(request: PickupRequest): Promi
     }
     const adminBase = readEnv('SHOP_ADMIN_URL');
     const dashboardUrl = adminBase ? `${adminBase.replace(/\/+$/, '')}/admin/boutique` : null;
-    const details = [
-        `Nom : ${request.name}`,
-        `E-mail : ${request.email}`,
-        `Lieu souhaité : ${request.place}`,
-        `Message : ${request.message || '(aucun)'}`,
-    ];
+    const details = [`Nom : ${request.name}`, `E-mail : ${request.email}`, `Message : ${request.message}`];
     const action = dashboardUrl
         ? `Accepter ou refuser : ${dashboardUrl}`
         : 'Accepter ou refuser depuis /admin/boutique.';

@@ -259,7 +259,6 @@ function PickupRequestsInner() {
                                         {request.email}
                                     </a>
                                 </p>
-                                <p className="text-mp-text-body">Lieu : {request.place}</p>
                                 {request.message && (
                                     <p className="whitespace-pre-line text-mp-text-secondary">{request.message}</p>
                                 )}
