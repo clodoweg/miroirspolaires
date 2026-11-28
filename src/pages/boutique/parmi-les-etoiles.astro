@@ -93,7 +93,9 @@ const headerStats = [
 
                 <!-- Description éditoriale -->
                 <div class="space-y-4 text-sm sm:text-base text-mp-text-body leading-relaxed">
-                    <p>{book.description}</p>
+                    {book.description.map((paragraph) => (
+                        <p>{paragraph}</p>
+                    ))}
                 </div>
 
                 <!-- Points forts -->
