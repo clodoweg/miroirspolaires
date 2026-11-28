@@ -2444,6 +2444,12 @@
   ],
   "1279982": [
     {
+      "at": "2026-11-28T16:07:01Z",
+      "status": "ok",
+      "objects": 9,
+      "wcsSource": "astrobin"
+    },
+    {
       "at": "2026-11-28T09:07:36Z",
       "status": "skipped",
       "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
