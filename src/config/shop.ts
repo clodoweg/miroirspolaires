@@ -89,14 +89,14 @@ export const SHOP_CONFIG: ShopConfig = {
             'De ces années d’observation sont nées ces 55 photographies des ciels boréal et austral. Elles racontent l’histoire des étoiles et des galaxies, de leur éveil dans de sombres nuages de poussière aux vestiges flamboyants d’une vie parfois très mouvementée.',
         ],
         highlights: [
-            "Plus de 190 pages de photographies haute définition d'astronomie",
+            "110 pages et 55 photographies haute définition d'astronomie",
             'Reliure cartonnée rigide avec marquage or à chaud',
             "Papier couché d'art 170g haute fidélité quadrichromie",
             'Tirage soigné et numéroté, expédié dans un étui cartonné renforcé',
         ],
         specs: [
             { label: 'Format', value: '21 × 29,7 cm (A4 à la française, relié)' },
-            { label: 'Pagination', value: "192 pages d'art" },
+            { label: 'Pagination', value: "110 pages d'art" },
             { label: 'Papier intérieur', value: 'Couché demi-mat 170 g/m²' },
             { label: 'Finition couverture', value: 'Rigide rembordée, pelliculage soft-touch et dorure or à chaud' },
             { label: 'Impression', value: 'Quadrichromie haute trame anti-reflet' },
