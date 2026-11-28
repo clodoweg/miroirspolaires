@@ -20,6 +20,7 @@ import {
     ChevronRight,
     Loader2,
     Package,
+    Truck,
 } from 'lucide-react';
 import { SHOP_CONFIG, type ShippingCarrier } from '../../config/shop';
 import { MondialRelayModal, type RelayPoint } from './MondialRelayModal';
@@ -94,17 +95,29 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
     return (
         <div className="space-y-6 rounded-2xl border border-mp-accent/30 bg-mp-bg/95 p-6 shadow-2xl backdrop-blur-md md:p-8">
             {/* Titre et Prix unitaire */}
-            <div className="flex items-start justify-between border-b border-white/10 pb-5">
-                <div>
+            <div className="border-b border-white/10 pb-5">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-mp-accent/30 bg-mp-accent/15 px-3 py-1 text-[11px] font-semibold tracking-wider text-mp-accent uppercase">
                         <Package className="h-3.5 w-3.5" /> Tirage Limité
                     </span>
-                    <h2 className="mt-2 font-serif text-2xl text-mp-text-heading">Commander votre exemplaire</h2>
-                    <p className="mt-0.5 text-xs text-mp-text-muted">Expédié dans son étui renforcé</p>
+                    {SHOP_CONFIG.promoBadge && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
+                            <Truck className="h-3.5 w-3.5" /> {SHOP_CONFIG.promoBadge}
+                        </span>
+                    )}
                 </div>
-                <div className="text-right">
-                    <div className="font-serif text-3xl font-light text-mp-accent">{unitPrice.toFixed(2)} €</div>
-                    <span className="text-[11px] tracking-wider text-mp-text-muted uppercase">TTC / exemplaire</span>
+                <div className="flex items-start justify-between gap-4">
+                    <div>
+                        <h2 className="font-serif text-2xl text-mp-text-heading">Commander votre exemplaire</h2>
+                        <p className="mt-0.5 text-xs text-mp-text-muted">Expédié dans son étui renforcé</p>
+                    </div>
+                    {/* POURQUOI shrink-0 et nowrap : sur mobile, le prix se coupait en « 39.00 / € ». */}
+                    <div className="shrink-0 text-right whitespace-nowrap">
+                        <div className="font-serif text-3xl font-light text-mp-accent">{unitPrice.toFixed(2)} €</div>
+                        <span className="text-[11px] tracking-wider text-mp-text-muted uppercase">
+                            TTC / exemplaire
+                        </span>
+                    </div>
                 </div>
             </div>
 

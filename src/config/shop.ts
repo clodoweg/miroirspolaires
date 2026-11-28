@@ -71,6 +71,8 @@ export interface BookProduct {
 export interface ShopConfig {
     book: BookProduct;
     shippingCarriers: ShippingCarrier[];
+    /** Offre affichée en pastille à côté de « Tirage Limité » ; absente ou vide = pas de pastille. */
+    promoBadge?: string;
 }
 
 export const SHOP_CONFIG: ShopConfig = {
@@ -102,6 +104,9 @@ export const SHOP_CONFIG: ShopConfig = {
             },
         ],
     },
+    // WARNING: Mondial Relay coûte 0,01 € (plancher légal de la loi Darcos, voir le transporteur) : garder
+    // ce libellé cohérent avec les tarifs de `shippingCarriers`.
+    promoBadge: 'Frais de livraison offerts',
     shippingCarriers: [
         {
             id: 'mondial_relay',
