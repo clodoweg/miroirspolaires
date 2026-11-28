@@ -94,7 +94,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
     return (
         <div className="space-y-6 rounded-2xl border border-mp-accent/30 bg-mp-bg/95 p-6 shadow-2xl backdrop-blur-md md:p-8">
             {/* Titre et Prix unitaire */}
-            <div className="border-b border-white/10 pb-5">
+            <div className="border-b border-white/10 pb-3">
                 {SHOP_CONFIG.promoBadge && (
                     <div className="mb-3">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
@@ -117,7 +117,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
             </div>
 
             {/* Sélecteur de Quantité */}
-            <div className="flex items-center justify-between py-1 text-sm">
+            {/* POURQUOI `mt-3!` : `space-y-6` de la carte impose 24 px au-dessus de chaque bloc ; on resserre seulement
+                la ligne de quantité et le bloc qui la suit. */}
+            <div className="mt-3! flex items-center justify-between text-sm">
                 <span className="font-medium text-mp-text-body">Nombre d'exemplaires</span>
                 <div className="flex items-center gap-3 rounded-full border border-white/10 bg-white/5 p-1">
                     <button
@@ -145,7 +147,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
             </div>
 
             {/* Choix du mode de livraison */}
-            <div className="space-y-3 pt-2">
+            <div className="space-y-3 mt-4!">
                 <span
                     id="book-shipping-mode-label"
                     className="block text-xs font-medium tracking-wider text-mp-text-muted uppercase"
