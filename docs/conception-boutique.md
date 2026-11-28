@@ -261,7 +261,7 @@ En France, les frais de transaction Stripe standard sont de **1,5 % + 0,25 €**
 ## 6. Démarches Hors-Site & Checklist de Lancement
 
 ### 6.1 Logistique & Préparation physique
-1. **Emballage de protection :** Commander un stock d'étuis cartonnés rigides pour livre format A4 (type *Bookwrap* à rabats avec calage d'angles).
+1. **Emballage :** carton d'expédition standard ; aucun emballage particulier n'est annoncé aux acheteurs.
 2. **Affranchissement :**
    - Ouvrir un compte sur [Mondial Relay](https://www.mondialrelay.fr/) ou sur une plateforme d'expédition multi-transporteurs comme [Boxtal](https://www.boxtal.com/) / [Sendcloud](https://www.sendcloud.com/).
    - Lors d'une commande Mondial Relay, copier-coller l'ID et l'adresse du point relais reçus par notification Stripe pour générer l'étiquette d'envoi.
