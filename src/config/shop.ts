@@ -59,6 +59,7 @@ export interface BookProduct {
     weightGrams: number;
     /** Texte de présentation du livre, un paragraphe par élément. */
     description: string[];
+    /** Caractéristiques ; la page n'en affiche plus la liste, seulement la pagination dans son en-tête. */
     specs: BookSpec[];
     images: {
         src: string;
