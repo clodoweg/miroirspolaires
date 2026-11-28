@@ -159,13 +159,8 @@ export const POST: APIRoute = async ({ request, url }) => {
                         currency: 'eur',
                     },
                     display_name: carrier.name,
-                    // POURQUOI : la date d'une remise en main propre se convient avec l'acheteur, sans délai à annoncer.
-                    ...(carrier.type === 'relay' && {
-                        delivery_estimate: {
-                            minimum: { unit: 'business_day', value: 3 },
-                            maximum: { unit: 'business_day', value: 5 },
-                        },
-                    }),
+                    // POURQUOI sans `delivery_estimate` : Stripe en tirerait une date de livraison promise à partir du
+                    // jour de la commande, alors que le délai d'expédition n'est pas garanti.
                 },
             },
         ],

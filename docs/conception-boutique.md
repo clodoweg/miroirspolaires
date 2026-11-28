@@ -221,7 +221,7 @@ Le widget utilise l'API de sélection officielle Mondial Relay (Parcelshop Picke
 
 ### 4.4 Page de confirmation (`/boutique/confirmation.astro`)
 - Message de remerciement personnalisé et poétique.
-- Récapitulatif : confirmation que la commande est enregistrée et sera expédiée sous 48h à 72h.
+- Récapitulatif : confirmation que la commande est enregistrée et sera expédiée dans les meilleurs délais (aucun délai garanti, 30 jours maximum dans les CGV).
 - Rappel du mode de livraison choisi.
 - Invitation à explorer la galerie d'astrophotographies en attendant la réception.
 

@@ -106,14 +106,13 @@ export const SHOP_CONFIG: ShopConfig = {
         {
             id: 'mondial_relay',
             name: 'Mondial Relay',
-            description: 'Livraison en point relais commerçant sous 3 à 5 jours ouvrés',
+            description: 'Livraison en point relais commerçant, environ 3 à 5 jours ouvrés après l’expédition',
             // WARNING: plancher légal des livres neufs expédiés (loi Darcos) : 0,01 € dès 35 € de commande,
             // 3 € en dessous. Si le prix du livre passe sous 35 €, ce tarif devient illégal.
             // POURQUOI 0,01 € : offre de lancement, le coût réel de l'envoi reste à la charge du vendeur.
             price: 0.01,
             enabled: true,
             type: 'relay',
-            estimatedDays: '3 à 5 jours',
         },
         {
             id: 'remise_main_propre',
