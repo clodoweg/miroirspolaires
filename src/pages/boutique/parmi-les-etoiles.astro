@@ -10,7 +10,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { BookPurchaseCard } from "@/components/Shop/BookPurchaseCard";
 import { SHOP_CONFIG, isBoutiqueEnabled } from "@/config/shop";
-import { Sparkles, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
 export const prerender = false;
 
@@ -66,13 +66,8 @@ const headerStats = [
                     </div>
                 </div>
 
-                <!-- Titre et Citation -->
+                <!-- Titre et sous-titre -->
                 <div class="space-y-4">
-                    <div class="flex items-center gap-2 text-xs uppercase tracking-widest text-mp-accent">
-                        <Sparkles className="w-4 h-4" />
-                        <span>Édition Originale Limitée</span>
-                    </div>
-
                     <h2 class="text-2xl sm:text-3xl md:text-4xl font-serif text-mp-text-heading leading-tight">
                         {book.title}
                     </h2>
