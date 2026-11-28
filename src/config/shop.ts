@@ -92,7 +92,7 @@ export const SHOP_CONFIG: ShopConfig = {
         ],
         specs: [
             { label: 'Format', value: '21 × 29,7 cm (A4 à la française, relié)' },
-            { label: 'Pagination', value: "110 pages d'art" },
+            { label: 'Pagination', value: '110 pages et 55 astrophotographies' },
             { label: 'Papier intérieur', value: 'Couché demi-mat 170 g/m²' },
             { label: 'Finition couverture', value: 'Rigide rembordée, pelliculage soft-touch et dorure or à chaud' },
             { label: 'Impression', value: 'Quadrichromie haute trame anti-reflet' },
