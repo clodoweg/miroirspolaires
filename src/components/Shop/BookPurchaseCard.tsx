@@ -109,7 +109,6 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 <div className="flex items-start justify-between gap-4">
                     <div>
                         <h2 className="font-serif text-2xl text-mp-text-heading">Commander votre exemplaire</h2>
-                        <p className="mt-0.5 text-xs text-mp-text-muted">Expédié dans son étui renforcé</p>
                     </div>
                     {/* POURQUOI shrink-0 et nowrap : sur mobile, le prix se coupait en « 39.00 / € ». */}
                     <div className="shrink-0 text-right whitespace-nowrap">
