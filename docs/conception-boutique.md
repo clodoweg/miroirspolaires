@@ -119,7 +119,7 @@ export const SHOP_CONFIG: {
   book: {
     id: 'livre-miroirs-polaires-vol1',
     title: "Parmi les étoiles",
-    subtitle: "Un voyage photographique et contemplatif à travers l'univers et les constellations",
+    subtitle: "Un voyage dans le ciel profond",
     price: 39.00,
     currency: 'EUR',
     weightGrams: 850,

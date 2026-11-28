@@ -77,7 +77,7 @@ export const SHOP_CONFIG: ShopConfig = {
     book: {
         id: 'livre-miroirs-polaires-vol1',
         title: 'Parmi les étoiles',
-        subtitle: "Un voyage photographique et contemplatif à travers l'univers, les nébuleuses et les aurores",
+        subtitle: 'Un voyage dans le ciel profond',
         author: 'Miroirs Polaires',
         price: 39.0,
         currency: 'EUR',
