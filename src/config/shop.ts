@@ -71,7 +71,7 @@ export interface BookProduct {
 export interface ShopConfig {
     book: BookProduct;
     shippingCarriers: ShippingCarrier[];
-    /** Offre affichée en pastille à côté de « Tirage Limité » ; absente ou vide = pas de pastille. */
+    /** Offre affichée en pastille en tête de la carte de commande ; absente ou vide = pas de pastille. */
     promoBadge?: string;
     /** Renvoi de l'astérisque de `promoBadge`, affiché sous le total de la commande. */
     promoFootnote?: string;

@@ -19,7 +19,6 @@ import {
     ShieldCheck,
     ChevronRight,
     Loader2,
-    Package,
     Truck,
 } from 'lucide-react';
 import { SHOP_CONFIG, type ShippingCarrier } from '../../config/shop';
@@ -96,16 +95,13 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
         <div className="space-y-6 rounded-2xl border border-mp-accent/30 bg-mp-bg/95 p-6 shadow-2xl backdrop-blur-md md:p-8">
             {/* Titre et Prix unitaire */}
             <div className="border-b border-white/10 pb-5">
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-mp-accent/30 bg-mp-accent/15 px-3 py-1 text-[11px] font-semibold tracking-wider text-mp-accent uppercase">
-                        <Package className="h-3.5 w-3.5" /> Tirage Limité
-                    </span>
-                    {SHOP_CONFIG.promoBadge && (
+                {SHOP_CONFIG.promoBadge && (
+                    <div className="mb-3">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
                             <Truck className="h-3.5 w-3.5" /> {SHOP_CONFIG.promoBadge}
                         </span>
-                    )}
-                </div>
+                    </div>
+                )}
                 <div className="flex items-start justify-between gap-4">
                     <div>
                         <h2 className="font-serif text-2xl text-mp-text-heading">Commander votre exemplaire</h2>
