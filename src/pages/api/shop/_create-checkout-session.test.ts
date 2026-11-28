@@ -45,7 +45,6 @@ const APPROVED = {
     createdAt: '2026-11-28T10:00:00.000Z',
     name: 'Camille',
     email: 'camille@example.org',
-    place: 'Lyon',
     message: '',
     status: 'approved',
     code: 'MP-7K4Q-X9RT',

@@ -178,7 +178,7 @@ export const SHOP_CONFIG: {
     - Une fois le relais sélectionné, son nom et son adresse complète s'affichent avec une pastille verte de confirmation.
   - Si l'utilisateur clique sur **Remise en main propre** (`PickupCodeSection.tsx`) :
     - Un champ lui demande le code reçu par e-mail (`MP-XXXX-XXXX`).
-    - Sans code, un lien ouvre le formulaire de demande (nom, e-mail, lieu souhaité, message), voir § 4.5.
+    - Sans code, un lien ouvre le formulaire de demande (nom, e-mail, message obligatoire), voir § 4.5.
   - Bouton d'action principal (CTA avec le composant de style du site) :
     - Libellé dynamique : **« Commander · [Total] € »** (ex: *39 € + 4,50 € = 43,50 €*).
     - État de chargement (spinner) lors de la redirection vers Stripe.
