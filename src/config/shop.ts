@@ -55,12 +55,11 @@ export interface BookProduct {
     author: string;
     price: number; // en Euros TTC
     currency: 'EUR';
+    /** Poids réel du colis, pour l'expédition ; n'est plus affiché sur la page. */
     weightGrams: number;
     /** Texte de présentation du livre, un paragraphe par élément. */
     description: string[];
-    quote?: string;
     specs: BookSpec[];
-    highlights: string[];
     images: {
         src: string;
         alt: string;
@@ -83,16 +82,9 @@ export const SHOP_CONFIG: ShopConfig = {
         price: 39.0,
         currency: 'EUR',
         weightGrams: 850,
-        quote: '« Observer le ciel, c’est voyager dans le temps et contempler la beauté silencieuse du cosmos. »',
         description: [
             'Depuis l’Île-de-France, où j’ai commencé l’astrophotographie il y a plus de dix ans, les nuits claires sont trop rares et la pollution lumineuse trop importante. Alors je suis allé peu à peu chercher le ciel ailleurs : en Haute-Provence, puis dans le sud de l’Espagne, et enfin au Chili, dans le désert d’Atacama, à 1 700 mètres d’altitude, où j’ai cofondé l’observatoire Atria.',
             'De ces années d’observation sont nées ces 55 photographies des ciels boréal et austral. Elles racontent l’histoire des étoiles et des galaxies, de leur éveil dans de sombres nuages de poussière aux vestiges flamboyants d’une vie parfois très mouvementée.',
-        ],
-        highlights: [
-            "110 pages et 55 photographies haute définition d'astronomie",
-            'Reliure cartonnée rigide avec marquage or à chaud',
-            "Papier couché d'art 170g haute fidélité quadrichromie",
-            'Tirage soigné et numéroté, expédié dans un étui cartonné renforcé',
         ],
         specs: [
             { label: 'Format', value: '21 × 29,7 cm (A4 à la française, relié)' },
@@ -101,14 +93,12 @@ export const SHOP_CONFIG: ShopConfig = {
             { label: 'Finition couverture', value: 'Rigide rembordée, pelliculage soft-touch et dorure or à chaud' },
             { label: 'Impression', value: 'Quadrichromie haute trame anti-reflet' },
             { label: 'Langue', value: 'Français' },
-            { label: 'Poids', value: 'Environ 850 g' },
         ],
         images: [
             {
                 src: '/images/shop/livre-miroirs-polaires.jpg',
                 alt: "Couverture du livre d'art Parmi les étoiles",
                 isCover: true,
-                caption: 'Couverture rigide toilée avec dorure or à chaud et tranche dorée',
             },
         ],
     },
