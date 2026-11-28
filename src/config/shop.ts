@@ -56,7 +56,8 @@ export interface BookProduct {
     price: number; // en Euros TTC
     currency: 'EUR';
     weightGrams: number;
-    description: string;
+    /** Texte de présentation du livre, un paragraphe par élément. */
+    description: string[];
     quote?: string;
     specs: BookSpec[];
     highlights: string[];
@@ -83,7 +84,10 @@ export const SHOP_CONFIG: ShopConfig = {
         currency: 'EUR',
         weightGrams: 850,
         quote: '« Observer le ciel, c’est voyager dans le temps et contempler la beauté silencieuse du cosmos. »',
-        description: `Fruit de nombreuses nuits d'observation et de traque sous des ciels préservés, cet ouvrage réunit une sélection minutieuse de photographies du ciel profond, de comètes et de panoramas nocturnes. Chaque planche est accompagnée de notes astronomiques, de récits de terrain et de repères pour guider votre regard vers l'infini. Imprimé avec le plus grand soin sur papier d'art à fort grammage pour restituer la profondeur des noirs cosmiques.`,
+        description: [
+            'Depuis l’Île-de-France, où j’ai commencé l’astrophotographie il y a plus de dix ans, les nuits claires sont trop rares et la pollution lumineuse trop importante. Alors je suis allé peu à peu chercher le ciel ailleurs : en Haute-Provence, puis dans le sud de l’Espagne, et enfin au Chili, dans le désert d’Atacama, à 1 700 mètres d’altitude, où j’ai cofondé l’observatoire Atria.',
+            'De ces années d’observation sont nées ces 55 photographies des ciels boréal et austral. Elles racontent l’histoire des étoiles et des galaxies, de leur éveil dans de sombres nuages de poussière aux vestiges flamboyants d’une vie parfois très mouvementée.',
+        ],
         highlights: [
             "Plus de 190 pages de photographies haute définition d'astronomie",
             'Reliure cartonnée rigide avec marquage or à chaud',
