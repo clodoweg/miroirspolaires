@@ -18,6 +18,12 @@
  *   Ajouter un objet conforme à `ShippingCarrier` dans le tableau `shippingCarriers`.
  */
 
+/**
+ * URL de la page du livre (le menu « Boutique » est une liste déroulante de produits).
+ * `/boutique` redirige vers elle tant que le livre est le seul produit.
+ */
+export const BOOK_PAGE_PATH = '/boutique/parmi-les-etoiles';
+
 export interface ShippingCarrier {
     /** Identifiant technique du transporteur (utilisé dans les métadonnées Stripe) */
     id: 'mondial_relay' | 'remise_main_propre' | string;
@@ -49,11 +55,11 @@ export interface BookProduct {
     author: string;
     price: number; // en Euros TTC
     currency: 'EUR';
+    /** Poids réel du colis, pour l'expédition ; n'est plus affiché sur la page. */
     weightGrams: number;
-    description: string;
-    quote?: string;
+    /** Texte de présentation du livre, un paragraphe par élément. */
+    description: string[];
     specs: BookSpec[];
-    highlights: string[];
     images: {
         src: string;
         alt: string;
@@ -65,55 +71,56 @@ export interface BookProduct {
 export interface ShopConfig {
     book: BookProduct;
     shippingCarriers: ShippingCarrier[];
+    /** Offre affichée en pastille en tête de la carte de commande ; absente ou vide = pas de pastille. */
+    promoBadge?: string;
+    /** Renvoi de l'astérisque de `promoBadge`, affiché sous le total de la commande. */
+    promoFootnote?: string;
 }
 
 export const SHOP_CONFIG: ShopConfig = {
     book: {
         id: 'livre-miroirs-polaires-vol1',
-        title: 'Miroirs Polaires — Splendeurs du Ciel Nocturne',
-        subtitle: "Un voyage photographique et contemplatif à travers l'univers, les nébuleuses et les aurores",
+        title: 'Parmi les étoiles',
+        subtitle: 'Un voyage dans le ciel profond',
         author: 'Miroirs Polaires',
         price: 39.0,
         currency: 'EUR',
         weightGrams: 850,
-        quote: '« Observer le ciel, c’est voyager dans le temps et contempler la beauté silencieuse du cosmos. »',
-        description: `Fruit de nombreuses nuits d'observation et de traque sous des ciels préservés, cet ouvrage réunit une sélection minutieuse de photographies du ciel profond, de comètes et de panoramas nocturnes. Chaque planche est accompagnée de notes astronomiques, de récits de terrain et de repères pour guider votre regard vers l'infini. Imprimé avec le plus grand soin sur papier d'art à fort grammage pour restituer la profondeur des noirs cosmiques.`,
-        highlights: [
-            "Plus de 190 pages de photographies haute définition d'astronomie",
-            'Reliure cartonnée rigide avec marquage or à chaud',
-            "Papier couché d'art 170g haute fidélité quadrichromie",
-            'Tirage soigné et numéroté, expédié dans un étui cartonné renforcé',
+        description: [
+            'Depuis l’Île-de-France, où j’ai commencé l’astrophotographie il y a plus de dix ans, les nuits claires sont trop rares et la pollution lumineuse trop importante. Alors je suis allé peu à peu chercher le ciel ailleurs : en Haute-Provence, puis dans le sud de l’Espagne, et enfin au Chili, dans le désert d’Atacama, à 1 700 mètres d’altitude, où j’ai cofondé l’observatoire Atria.',
+            'De ces années d’observation sont nées ces 55 photographies des ciels boréal et austral. Elles racontent l’histoire des étoiles et des galaxies, de leur éveil dans de sombres nuages de poussière aux vestiges flamboyants d’une vie parfois très mouvementée.',
         ],
         specs: [
             { label: 'Format', value: '21 × 29,7 cm (A4 à la française, relié)' },
-            { label: 'Pagination', value: "192 pages d'art" },
+            { label: 'Pagination', value: '110 pages et 55 astrophotographies' },
             { label: 'Papier intérieur', value: 'Couché demi-mat 170 g/m²' },
             { label: 'Finition couverture', value: 'Rigide rembordée, pelliculage soft-touch et dorure or à chaud' },
             { label: 'Impression', value: 'Quadrichromie haute trame anti-reflet' },
             { label: 'Langue', value: 'Français' },
-            { label: 'Poids', value: 'Environ 850 g' },
         ],
         images: [
             {
                 src: '/images/shop/livre-miroirs-polaires.jpg',
-                alt: "Couverture du livre d'art Miroirs Polaires",
+                alt: "Couverture du livre d'art Parmi les étoiles",
                 isCover: true,
-                caption: 'Couverture rigide toilée avec dorure or à chaud et tranche dorée',
             },
         ],
     },
+    // WARNING: Mondial Relay coûte 0,01 € (plancher légal de la loi Darcos, voir le transporteur) : l'astérisque
+    // et son renvoi évitent d'annoncer une gratuité totale. Les garder cohérents avec `shippingCarriers`.
+    promoBadge: 'Frais de port offerts*',
+    promoFootnote: '*0,01 €, minimum légal pour un livre.',
     shippingCarriers: [
         {
             id: 'mondial_relay',
             name: 'Mondial Relay',
-            description: 'Livraison en point relais commerçant sous 3 à 5 jours ouvrés',
+            description: 'Livraison en point relais commerçant, environ 3 à 5 jours ouvrés après l’expédition',
             // WARNING: plancher légal des livres neufs expédiés (loi Darcos) : 0,01 € dès 35 € de commande,
             // 3 € en dessous. Si le prix du livre passe sous 35 €, ce tarif devient illégal.
             // POURQUOI 0,01 € : offre de lancement, le coût réel de l'envoi reste à la charge du vendeur.
             price: 0.01,
             enabled: true,
             type: 'relay',
-            estimatedDays: '3 à 5 jours',
         },
         {
             id: 'remise_main_propre',

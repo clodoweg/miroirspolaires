@@ -16,6 +16,7 @@
  * dans le HTML, et la clé d'API ne figure jamais dans un log ni dans une réponse.
  */
 import { UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
+import { BOOK_PAGE_PATH } from '@/config/shop';
 import type { PickupRequest } from './pickup-codes';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
@@ -98,12 +99,7 @@ export async function notifyAuthorOfPickupRequest(request: PickupRequest): Promi
     }
     const adminBase = readEnv('SHOP_ADMIN_URL');
     const dashboardUrl = adminBase ? `${adminBase.replace(/\/+$/, '')}/admin/boutique` : null;
-    const details = [
-        `Nom : ${request.name}`,
-        `E-mail : ${request.email}`,
-        `Lieu souhaité : ${request.place}`,
-        `Message : ${request.message || '(aucun)'}`,
-    ];
+    const details = [`Nom : ${request.name}`, `E-mail : ${request.email}`, `Message : ${request.message}`];
     const action = dashboardUrl
         ? `Accepter ou refuser : ${dashboardUrl}`
         : 'Accepter ou refuser depuis /admin/boutique.';
@@ -123,7 +119,7 @@ export async function notifyAuthorOfPickupRequest(request: PickupRequest): Promi
 }
 
 /**
- * Envoie à l'acheteur le code qui ouvre la remise en main propre sur `/boutique`.
+ * Envoie à l'acheteur le code qui ouvre la remise en main propre sur la page du livre (`BOOK_PAGE_PATH`).
  *
  * @param request - Demande acceptée (avec son code et sa date d'expiration).
  * @param siteUrl - URL de base du site public.
@@ -131,7 +127,7 @@ export async function notifyAuthorOfPickupRequest(request: PickupRequest): Promi
  */
 export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: string): Promise<boolean> {
     if (!request.code || !request.expiresAt) return false;
-    const shopUrl = `${siteUrl.replace(/\/+$/, '')}/boutique`;
+    const shopUrl = `${siteUrl.replace(/\/+$/, '')}${BOOK_PAGE_PATH}`;
     const expiry = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(
         new Date(request.expiresAt),
     );

@@ -23,7 +23,7 @@
 
 import type { APIRoute } from 'astro';
 import Stripe from 'stripe';
-import { SHOP_CONFIG, getActiveCarrier, isBoutiqueEnabled } from '../../../config/shop';
+import { BOOK_PAGE_PATH, SHOP_CONFIG, getActiveCarrier, isBoutiqueEnabled } from '../../../config/shop';
 import { errorResponse, jsonResponse } from '../../../lib/api/http';
 import {
     MAX_QUANTITY,
@@ -159,13 +159,8 @@ export const POST: APIRoute = async ({ request, url }) => {
                         currency: 'eur',
                     },
                     display_name: carrier.name,
-                    // POURQUOI : la date d'une remise en main propre se convient avec l'acheteur, sans délai à annoncer.
-                    ...(carrier.type === 'relay' && {
-                        delivery_estimate: {
-                            minimum: { unit: 'business_day', value: 3 },
-                            maximum: { unit: 'business_day', value: 5 },
-                        },
-                    }),
+                    // POURQUOI sans `delivery_estimate` : Stripe en tirerait une date de livraison promise à partir du
+                    // jour de la commande, alors que le délai d'expédition n'est pas garanti.
                 },
             },
         ],
@@ -177,7 +172,7 @@ export const POST: APIRoute = async ({ request, url }) => {
         // POURQUOI : l'accord porte sur une personne ; Checkout reprend l'e-mail de la demande.
         ...(pickupRequest && { customer_email: pickupRequest.email, client_reference_id: pickupRequest.id }),
         success_url: `${origin}/boutique/confirmation?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/boutique`,
+        cancel_url: `${origin}${BOOK_PAGE_PATH}`,
     };
 
     try {

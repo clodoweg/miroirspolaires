@@ -20,7 +20,7 @@ const INPUT_CLASSES =
 
 export const PickupCodeSection: React.FC<PickupCodeSectionProps> = ({ code, onCodeChange }) => {
     const [isRequestOpen, setIsRequestOpen] = useState(false);
-    const [form, setForm] = useState({ name: '', email: '', place: '', message: '', website: '' });
+    const [form, setForm] = useState({ name: '', email: '', message: '', website: '' });
     const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
     const [error, setError] = useState<string | null>(null);
 
@@ -81,8 +81,8 @@ export const PickupCodeSection: React.FC<PickupCodeSectionProps> = ({ code, onCo
             ) : (
                 <form onSubmit={submitRequest} className="space-y-2.5 border-t border-white/10 pt-3">
                     <p className="text-mp-text-muted">
-                        Indiquez où vous souhaitez récupérer le livre. Si c’est possible, vous recevrez un code par
-                        e-mail.
+                        Présentez votre demande dans le message (où et quand vous aimeriez récupérer le livre). Si c’est
+                        possible, vous recevrez un code par e-mail.
                     </p>
                     <input
                         required
@@ -105,19 +105,11 @@ export const PickupCodeSection: React.FC<PickupCodeSectionProps> = ({ code, onCo
                         maxLength={254}
                         className={INPUT_CLASSES}
                     />
-                    <input
-                        required
-                        value={form.place}
-                        onChange={update('place')}
-                        placeholder="Ville ou lieu souhaité"
-                        aria-label="Ville ou lieu souhaité"
-                        maxLength={150}
-                        className={INPUT_CLASSES}
-                    />
                     <textarea
+                        required
                         value={form.message}
                         onChange={update('message')}
-                        placeholder="Message (facultatif)"
+                        placeholder="Votre message : où et quand vous aimeriez récupérer le livre"
                         aria-label="Message"
                         rows={3}
                         maxLength={1000}

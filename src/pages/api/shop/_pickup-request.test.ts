@@ -14,7 +14,7 @@ vi.mock('../../../lib/shop/pickup-mailer', () => ({ notifyAuthorOfPickupRequest:
 
 import { POST } from './pickup-request';
 
-const VALID = { name: 'Camille', email: 'camille@example.org', place: 'Lyon', message: '' };
+const VALID = { name: 'Camille', email: 'camille@example.org', message: 'Possible à Lyon ?' };
 
 function callRoute(body: unknown, clientAddress: string | (() => string) = '203.0.113.7') {
     const request = new Request('https://www.miroirspolaires.fr/api/shop/pickup-request', {

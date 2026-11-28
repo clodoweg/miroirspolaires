@@ -1,13 +1,13 @@
 /**
  * @file src/pages/api/shop/pickup-request.ts
- * @description Demande de remise en main propre envoyée depuis `/boutique`.
+ * @description Demande de remise en main propre envoyée depuis la page du livre (`/boutique/parmi-les-etoiles`).
  * Enregistre la demande dans Turso (`src/lib/shop/pickup-codes.ts`) et prévient l'auteur par e-mail
  * (`src/lib/shop/pickup-mailer.ts`). L'auteur l'accepte ou la refuse dans `/admin/boutique` ; s'il
  * l'accepte, l'acheteur reçoit un code à saisir au moment de commander.
  *
  * OPTIONS ET EXEMPLES :
  * - `POST /api/shop/pickup-request`
- *   Body JSON : `{ name: "Camille", email: "camille@example.org", place: "Lyon", message: "…" }`
+ *   Body JSON : `{ name: "Camille", email: "camille@example.org", message: "Possible à Lyon en janvier ?" }`
  *   Réponse : `{ ok: true }` (201), 400 si un champ est invalide, 429 au-delà des plafonds.
  *
  * WARNING: route publique. Le champ piège `website` (invisible pour un humain) et les plafonds par e-mail
@@ -55,7 +55,7 @@ export const POST: APIRoute = async (context) => {
 
     const input = validatePickupRequestInput(body);
     if (!input) {
-        return errorResponse(400, 'Merci d’indiquer votre nom, une adresse e-mail valide et le lieu souhaité.');
+        return errorResponse(400, 'Merci d’indiquer votre nom, une adresse e-mail valide et un message.');
     }
 
     if (!(await resolvePickupDatabase())) {

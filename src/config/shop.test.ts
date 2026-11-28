@@ -8,7 +8,7 @@ import { SHOP_CONFIG, getActiveCarrier, calculateOrderTotal } from './shop';
 describe('Configuration Boutique (Shop Config)', () => {
     it('définit un livre avec les informations obligatoires', () => {
         expect(SHOP_CONFIG.book).toBeDefined();
-        expect(SHOP_CONFIG.book.title).toContain('Miroirs Polaires');
+        expect(SHOP_CONFIG.book.title).toBe('Parmi les étoiles');
         expect(SHOP_CONFIG.book.price).toBeGreaterThan(0);
         expect(SHOP_CONFIG.book.currency).toBe('EUR');
         expect(SHOP_CONFIG.book.specs.length).toBeGreaterThan(0);
@@ -96,7 +96,11 @@ describe('Activation de la Boutique (isBoutiqueEnabled & getNavItems)', () => {
 
             const { getNavItems } = await import('./navigation');
             const items = getNavItems();
-            expect(items.some((i) => i.label === 'Boutique')).toBe(true);
+            // POURQUOI : le menu Boutique est une liste déroulante de produits, pour l'instant le seul livre.
+            expect(items.find((i) => i.label === 'Boutique')).toEqual({
+                label: 'Boutique',
+                children: [{ label: 'Parmi les étoiles', href: '/boutique/parmi-les-etoiles' }],
+            });
         } finally {
             if (originalEnv !== undefined) {
                 process.env.ENABLE_BOUTIQUE = originalEnv;

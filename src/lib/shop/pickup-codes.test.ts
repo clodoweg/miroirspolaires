@@ -24,7 +24,7 @@ function memoryDatabase(): PickupDatabase {
 }
 
 const NOW = new Date('2026-11-28T10:00:00Z');
-const INPUT = { name: 'Camille', email: 'camille@example.org', place: 'Lyon', message: '', clientHash: 'h1' };
+const INPUT = { name: 'Camille', email: 'camille@example.org', message: 'Possible à Lyon ?', clientHash: 'h1' };
 
 describe('generatePickupCode / normalizePickupCode', () => {
     it('tire des codes au format MP-XXXX-XXXX sans caractère ambigu', () => {
@@ -153,5 +153,19 @@ describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
     it('renvoie la base injectée telle quelle', async () => {
         const database = memoryDatabase();
         expect(await resolvePickupDatabase(database)).toBe(database);
+    });
+});
+
+describe('compatibilité avec la première version de la table', () => {
+    it('enregistre une demande dans une table qui exige encore la colonne place', async () => {
+        const database = memoryDatabase();
+        // POURQUOI : table telle qu'elle a pu être créée avec le champ « lieu souhaité ».
+        await database.execute(`CREATE TABLE shop_pickup_requests (
+            id TEXT PRIMARY KEY, created_at TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL,
+            place TEXT NOT NULL, message TEXT NOT NULL, client_hash TEXT NOT NULL, status TEXT NOT NULL,
+            code TEXT UNIQUE, decided_at TEXT, expires_at TEXT, stripe_session_id TEXT, used_at TEXT
+        )`);
+        const created = await createPickupRequest(INPUT, NOW, database);
+        expect((await getPickupRequest(created.id, database))?.message).toBe(INPUT.message);
     });
 });

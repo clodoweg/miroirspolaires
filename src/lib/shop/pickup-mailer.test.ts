@@ -8,8 +8,7 @@ const REQUEST: PickupRequest = {
     createdAt: '2026-11-28T10:00:00.000Z',
     name: 'Camille <b>',
     email: 'camille@example.org',
-    place: 'Lyon',
-    message: '',
+    message: 'Possible à Lyon ?',
     status: 'approved',
     code: 'MP-7K4Q-X9RT',
     decidedAt: '2026-11-28T11:00:00.000Z',
@@ -75,7 +74,7 @@ describe('pickup-mailer', () => {
         expect(body.to).toEqual(['camille@example.org']);
         expect(body.from).toBe('Boutique <boutique@miroirspolaires.fr>');
         expect(body.text).toContain('MP-7K4Q-X9RT');
-        expect(body.text).toContain('https://www.miroirspolaires.fr/boutique');
+        expect(body.text).toContain('https://www.miroirspolaires.fr/boutique/parmi-les-etoiles');
         expect(body.text).toContain('28 décembre 2026');
     });
 

@@ -45,7 +45,6 @@ const APPROVED = {
     createdAt: '2026-11-28T10:00:00.000Z',
     name: 'Camille',
     email: 'camille@example.org',
-    place: 'Lyon',
     message: '',
     status: 'approved',
     code: 'MP-7K4Q-X9RT',
@@ -221,7 +220,7 @@ describe('POST /api/shop/create-checkout-session', () => {
         expect(params.customer_email).toBeUndefined();
         expect(pickup.findUsablePickupCode).not.toHaveBeenCalled();
         expect(params.shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(1);
-        expect(params.shipping_options[0].shipping_rate_data.delivery_estimate).toBeDefined();
+        expect(params.shipping_options[0].shipping_rate_data.delivery_estimate).toBeUndefined();
     });
 
     it('renvoie un message générique quand Stripe échoue', async () => {

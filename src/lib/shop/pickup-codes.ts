@@ -2,7 +2,7 @@
  * Demandes de remise en main propre et codes d'accès associés.
  *
  * Responsabilité : ranger dans Turso (table `shop_pickup_requests`, créée au premier usage) les demandes
- * envoyées depuis `/boutique`, les décisions prises dans `/admin/boutique` et le cycle de vie du code
+ * envoyées depuis la page du livre, les décisions prises dans `/admin/boutique` et le cycle de vie du code
  * délivré à l'acheteur : `pending` → `approved` (code émis) → `used` (paiement Stripe terminé), ou
  * `rejected` / `revoked`.
  *
@@ -29,7 +29,6 @@ export interface PickupRequest {
     createdAt: string;
     name: string;
     email: string;
-    place: string;
     message: string;
     status: PickupRequestStatus;
     code: string | null;
@@ -42,7 +41,6 @@ export interface PickupRequest {
 export interface NewPickupRequest {
     name: string;
     email: string;
-    place: string;
     message: string;
     /** Empreinte de l'adresse IP (jamais l'adresse elle-même), pour limiter le débit. */
     clientHash: string;
@@ -87,7 +85,7 @@ async function ensureTable(database: PickupDatabase): Promise<void> {
             created_at TEXT NOT NULL,
             name TEXT NOT NULL,
             email TEXT NOT NULL,
-            place TEXT NOT NULL,
+            place TEXT NOT NULL DEFAULT '',
             message TEXT NOT NULL,
             client_hash TEXT NOT NULL,
             status TEXT NOT NULL,
@@ -120,7 +118,6 @@ function rowToRequest(row: Record<string, unknown>): PickupRequest {
         createdAt: String(row.created_at),
         name: String(row.name),
         email: String(row.email),
-        place: String(row.place),
         message: String(row.message),
         status: String(row.status) as PickupRequestStatus,
         code: toNullableString(row.code),
@@ -216,16 +213,17 @@ export async function createPickupRequest(
     const id = crypto.randomUUID();
     const createdAt = now.toISOString();
     await target.execute({
+        // POURQUOI `place` vide : colonne du premier formulaire (lieu souhaité), retirée depuis ; une table déjà
+        // créée l'exige encore (NOT NULL sans valeur par défaut).
         sql: `INSERT INTO ${TABLE} (id, created_at, name, email, place, message, client_hash, status)
-              VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
-        args: [id, createdAt, request.name, request.email, request.place, request.message, request.clientHash],
+              VALUES (?, ?, ?, ?, '', ?, ?, 'pending')`,
+        args: [id, createdAt, request.name, request.email, request.message, request.clientHash],
     });
     return {
         id,
         createdAt,
         name: request.name,
         email: request.email,
-        place: request.place,
         message: request.message,
         status: 'pending',
         code: null,
