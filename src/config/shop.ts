@@ -73,6 +73,8 @@ export interface ShopConfig {
     shippingCarriers: ShippingCarrier[];
     /** Offre affichée en pastille à côté de « Tirage Limité » ; absente ou vide = pas de pastille. */
     promoBadge?: string;
+    /** Renvoi de l'astérisque de `promoBadge`, affiché sous le total de la commande. */
+    promoFootnote?: string;
 }
 
 export const SHOP_CONFIG: ShopConfig = {
@@ -104,9 +106,10 @@ export const SHOP_CONFIG: ShopConfig = {
             },
         ],
     },
-    // WARNING: Mondial Relay coûte 0,01 € (plancher légal de la loi Darcos, voir le transporteur) : garder
-    // ce libellé cohérent avec les tarifs de `shippingCarriers`.
-    promoBadge: 'Frais de livraison offerts',
+    // WARNING: Mondial Relay coûte 0,01 € (plancher légal de la loi Darcos, voir le transporteur) : l'astérisque
+    // et son renvoi évitent d'annoncer une gratuité totale. Les garder cohérents avec `shippingCarriers`.
+    promoBadge: 'Frais de port offerts*',
+    promoFootnote: '*0,01 €, minimum légal pour un livre.',
     shippingCarriers: [
         {
             id: 'mondial_relay',
