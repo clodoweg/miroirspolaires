@@ -220,7 +220,7 @@ describe('POST /api/shop/create-checkout-session', () => {
         expect(params.customer_email).toBeUndefined();
         expect(pickup.findUsablePickupCode).not.toHaveBeenCalled();
         expect(params.shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(1);
-        expect(params.shipping_options[0].shipping_rate_data.delivery_estimate).toBeDefined();
+        expect(params.shipping_options[0].shipping_rate_data.delivery_estimate).toBeUndefined();
     });
 
     it('renvoie un message générique quand Stripe échoue', async () => {

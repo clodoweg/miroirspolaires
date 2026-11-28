@@ -100,7 +100,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                         <Package className="h-3.5 w-3.5" /> Tirage Limité
                     </span>
                     <h2 className="mt-2 font-serif text-2xl text-mp-text-heading">Commander votre exemplaire</h2>
-                    <p className="mt-0.5 text-xs text-mp-text-muted">Expédié sous 48h dans son étui renforcé</p>
+                    <p className="mt-0.5 text-xs text-mp-text-muted">Expédié dans son étui renforcé</p>
                 </div>
                 <div className="text-right">
                     <div className="font-serif text-3xl font-light text-mp-accent">{unitPrice.toFixed(2)} €</div>
