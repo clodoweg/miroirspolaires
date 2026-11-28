@@ -1,0 +1,20 @@
+---
+/**
+ * @file src/pages/boutique/index.astro
+ * @description `/boutique` n'a pas encore de page de catalogue : il redirige vers le seul produit, le livre
+ * « Parmi les étoiles » (`BOOK_PAGE_PATH`). Garde les anciens liens vers `/boutique` valides.
+ *
+ * TODO: [Remplacer la redirection par une page de catalogue quand un deuxième produit arrivera]
+ */
+import { BOOK_PAGE_PATH, isBoutiqueEnabled } from "@/config/shop";
+
+export const prerender = false;
+
+// POURQUOI : même règle que les autres pages de la boutique, désactivée par ENABLE_BOUTIQUE.
+if (!isBoutiqueEnabled()) {
+    return Astro.redirect("/404");
+}
+
+// POURQUOI 302 : la redirection est provisoire ; une 301 resterait en cache le jour où /boutique deviendra un catalogue.
+return Astro.redirect(BOOK_PAGE_PATH, 302);
+---

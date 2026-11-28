@@ -86,11 +86,18 @@ describe('politique des scripts', () => {
         const [main, relaxed] = buildHeaderRoutes({ scriptHashes: ["'sha256-a'"], enforceStrictScriptSrc: true });
         const mainRe = new RegExp(main.src);
         const relaxedRe = new RegExp(relaxed.src);
-        for (const pathname of ['/boutique', '/boutique/']) {
+        for (const pathname of ['/boutique/parmi-les-etoiles', '/boutique/parmi-les-etoiles/']) {
             expect(relaxedRe.test(pathname)).toBe(true);
             expect(mainRe.test(pathname)).toBe(false);
         }
-        for (const pathname of ['/', '/boutique/confirmation', '/boutique-x', '/blog/2026/a/', '/admin']) {
+        for (const pathname of [
+            '/',
+            '/boutique',
+            '/boutique/confirmation',
+            '/boutique/parmi-les-etoiles-x',
+            '/blog/2026/a/',
+            '/admin',
+        ]) {
             expect(mainRe.test(pathname)).toBe(true);
             expect(relaxedRe.test(pathname)).toBe(false);
         }

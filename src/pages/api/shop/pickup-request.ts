@@ -1,6 +1,6 @@
 /**
  * @file src/pages/api/shop/pickup-request.ts
- * @description Demande de remise en main propre envoyée depuis `/boutique`.
+ * @description Demande de remise en main propre envoyée depuis la page du livre (`/boutique/parmi-les-etoiles`).
  * Enregistre la demande dans Turso (`src/lib/shop/pickup-codes.ts`) et prévient l'auteur par e-mail
  * (`src/lib/shop/pickup-mailer.ts`). L'auteur l'accepte ou la refuse dans `/admin/boutique` ; s'il
  * l'accepte, l'acheteur reçoit un code à saisir au moment de commander.

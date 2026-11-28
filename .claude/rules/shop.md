@@ -3,7 +3,6 @@ paths:
   - "src/config/shop.ts"
   - "src/config/shop.test.ts"
   - "src/components/Shop/**"
-  - "src/pages/boutique.astro"
   - "src/pages/boutique/**"
   - "src/pages/api/shop/**"
   - "src/lib/shop/**"
