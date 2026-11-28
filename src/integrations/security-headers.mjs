@@ -168,10 +168,10 @@ export function withScriptHashes(directives, scriptHashes) {
  * Pages qui gardent `'unsafe-inline'` dans `script-src`, même une fois la politique stricte appliquée.
  *
  * WARNING: sécurité. N'y ajouter qu'une page sans contenu saisi par un tiers, et pour un code tiers qu'on ne
- * peut pas adapter. `/boutique` : le widget Mondial Relay (jQuery, `MondialRelayModal.tsx`) insère ses
+ * peut pas adapter. `/boutique/parmi-les-etoiles` (page du livre, `BOOK_PAGE_PATH`) : le widget Mondial Relay (jQuery, `MondialRelayModal.tsx`) insère ses
  * propres scripts inline et attributs `onclick`, dont le contenu ne nous appartient pas.
  */
-export const RELAXED_SCRIPT_SRC_PATHS = ['/boutique'];
+export const RELAXED_SCRIPT_SRC_PATHS = ['/boutique/parmi-les-etoiles'];
 
 /**
  * Construit les en-têtes de sécurité. HSTS est déjà ajouté par Vercel.

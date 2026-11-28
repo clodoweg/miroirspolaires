@@ -2,7 +2,7 @@
  * Demandes de remise en main propre et codes d'accès associés.
  *
  * Responsabilité : ranger dans Turso (table `shop_pickup_requests`, créée au premier usage) les demandes
- * envoyées depuis `/boutique`, les décisions prises dans `/admin/boutique` et le cycle de vie du code
+ * envoyées depuis la page du livre, les décisions prises dans `/admin/boutique` et le cycle de vie du code
  * délivré à l'acheteur : `pending` → `approved` (code émis) → `used` (paiement Stripe terminé), ou
  * `rejected` / `revoked`.
  *

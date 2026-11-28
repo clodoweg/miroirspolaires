@@ -74,7 +74,7 @@ describe('pickup-mailer', () => {
         expect(body.to).toEqual(['camille@example.org']);
         expect(body.from).toBe('Boutique <boutique@miroirspolaires.fr>');
         expect(body.text).toContain('MP-7K4Q-X9RT');
-        expect(body.text).toContain('https://www.miroirspolaires.fr/boutique');
+        expect(body.text).toContain('https://www.miroirspolaires.fr/boutique/parmi-les-etoiles');
         expect(body.text).toContain('28 décembre 2026');
     });
 

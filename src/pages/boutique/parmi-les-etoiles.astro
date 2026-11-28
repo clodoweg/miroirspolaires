@@ -1,7 +1,8 @@
 ---
 /**
- * @file src/pages/boutique.astro
- * @description Page vitrine de la boutique pour la vente du livre d'art Miroirs Polaires.
+ * @file src/pages/boutique/parmi-les-etoiles.astro
+ * @description Page du livre d'art « Parmi les étoiles » (menu Boutique, `BOOK_PAGE_PATH`).
+ * `/boutique` redirige ici tant que le livre est le seul produit (`src/pages/boutique/index.astro`).
  * Présentation immersive, caractéristiques de l'ouvrage et composant d'achat interactif.
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
@@ -33,12 +34,12 @@ const headerStats = [
 ---
 
 <BaseLayout
-    title="La Boutique · Livre d'Art Miroirs Polaires"
-    description="Commandez le livre d'art Miroirs Polaires. 192 pages de photographies astronomiques d'exception, reliure rigide et dorure or à chaud."
+    title={`${book.title} · Livre d'art Miroirs Polaires`}
+    description={`Commandez ${book.title}, le livre d'art de Miroirs Polaires. 192 pages de photographies astronomiques d'exception, reliure rigide et dorure or à chaud.`}
     image={coverImage.src}
-    breadcrumbLabel="Boutique"
+    breadcrumbLabel={book.title}
 >
-    <PageHeader title="La Boutique" align="center">
+    <PageHeader title={book.title} align="center">
         <Fragment slot="metadata">
             <StatsMetadata stats={headerStats} />
         </Fragment>

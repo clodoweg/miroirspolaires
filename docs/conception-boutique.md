@@ -35,7 +35,7 @@ Astro compile l'intégralité du site en statique pour des performances maximale
 ```
                       PARCOURS TECHNIQUE GLOBAL
                       
-[ Visiteur sur /boutique ]
+[ Visiteur sur /boutique/parmi-les-etoiles ]
            │
            ├─ 1. Sélectionne un mode de livraison (Mondial Relay ou remise en main propre)
            ├─ 2. Si Mondial Relay : sélectionne son point relais sur la carte
@@ -118,7 +118,7 @@ export const SHOP_CONFIG: {
 } = {
   book: {
     id: 'livre-miroirs-polaires-vol1',
-    title: "Miroirs Polaires — Splendeurs du Ciel Nocturne",
+    title: "Parmi les étoiles",
     subtitle: "Un voyage photographique et contemplatif à travers l'univers et les constellations",
     price: 39.00,
     currency: 'EUR',
@@ -164,7 +164,9 @@ export const SHOP_CONFIG: {
 
 ## 4. Parcours Utilisateur & Détail des Composants
 
-### 4.1 Page `/boutique` (`src/pages/boutique.astro`)
+### 4.1 Page `/boutique/parmi-les-etoiles` (`src/pages/boutique/parmi-les-etoiles.astro`)
+
+Le menu « Boutique » est une liste déroulante de produits (`src/config/navigation.ts`), pour l'instant le seul livre « Parmi les étoiles ». `/boutique` redirige (302) vers la page du livre (`src/pages/boutique/index.astro`), en attendant une page de catalogue.
 - **Hero / Showcase du livre :**
   - Galerie de photos ou mockup 3D du livre avec zoom et aperçu double page.
   - Résumé éditorial, caractéristiques techniques sous forme de badges élégants.
@@ -215,7 +217,7 @@ Le widget utilise l'API de sélection officielle Mondial Relay (Parcelshop Picke
   - `pickup_request_id`, `pickup_code` (si remise en main propre) ; `customer_email` est imposé à l'e-mail de la demande.
   - URLs de redirection :
     - Succès : `https://www.miroirspolaires.fr/boutique/confirmation?session_id={CHECKOUT_SESSION_ID}`
-    - Annulation : `https://www.miroirspolaires.fr/boutique`
+    - Annulation : `https://www.miroirspolaires.fr/boutique/parmi-les-etoiles`
 
 ### 4.4 Page de confirmation (`/boutique/confirmation.astro`)
 - Message de remerciement personnalisé et poétique.
@@ -225,7 +227,7 @@ Le widget utilise l'API de sélection officielle Mondial Relay (Parcelshop Picke
 
 ### 4.5 Remise en main propre sur demande (codes à usage unique)
 
-1. **Demande** : le formulaire de `/boutique` envoie `POST /api/shop/pickup-request`. La demande est rangée dans Turso (table `shop_pickup_requests`, créée au premier usage, `src/lib/shop/pickup-codes.ts`). Anti-spam : champ piège `website`, 3 demandes par e-mail sur 24 h, 5 par client (empreinte SHA-256 de l'IP, jamais l'IP) par heure.
+1. **Demande** : le formulaire de la page du livre envoie `POST /api/shop/pickup-request`. La demande est rangée dans Turso (table `shop_pickup_requests`, créée au premier usage, `src/lib/shop/pickup-codes.ts`). Anti-spam : champ piège `website`, 3 demandes par e-mail sur 24 h, 5 par client (empreinte SHA-256 de l'IP, jamais l'IP) par heure.
 2. **Notification** : un e-mail part vers `SHOP_NOTIFY_EMAIL` par l'API Resend (`src/lib/shop/pickup-mailer.ts`), avec un lien vers `SHOP_ADMIN_URL` + `/admin/boutique`. Sans Resend configuré, la demande reste visible dans l'admin.
 3. **Décision** : `/admin/boutique` (section « Boutique », admin local et distant) liste les demandes. « Accepter » tire un code `MP-XXXX-XXXX` (alphabet sans 0/O/1/I/L, environ 40 bits), valable 30 jours, et l'envoie automatiquement à l'acheteur. « Refuser » n'envoie rien. « Révoquer » annule un code non utilisé, « Renvoyer le code » le renvoie.
 4. **Paiement** : `create-checkout-session` vérifie le code dans Turso (accepté, non expiré), impose l'e-mail de la demande dans Stripe Checkout et rattache la session au code. Si une session précédente du même code est encore ouverte, elle est expirée ; si elle est déjà payée, le code est refusé. Le code ne sert donc qu'à une commande, même sans webhook.
@@ -347,7 +349,7 @@ Où les définir : `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` et `STRIPE_WEBHOOK_SECR
 2. **Interface & Expérience utilisateur :**
    - [src/components/Shop/BookPurchaseCard.tsx](../src/components/Shop/BookPurchaseCard.tsx) : Sélecteur interactif, calcul en temps réel du total et routage Stripe.
    - [src/components/Shop/MondialRelayModal.tsx](../src/components/Shop/MondialRelayModal.tsx) : Intégration du sélecteur Mondial Relay (carte interactive + saisie manuelle de secours).
-   - [src/pages/boutique.astro](../src/pages/boutique.astro) : Page vitrine complète du livre d'art.
+   - [src/pages/boutique/parmi-les-etoiles.astro](../src/pages/boutique/parmi-les-etoiles.astro) : Page vitrine complète du livre d'art ; [src/pages/boutique/index.astro](../src/pages/boutique/index.astro) redirige `/boutique` vers elle.
    - [src/pages/boutique/confirmation.astro](../src/pages/boutique/confirmation.astro) : Page de succès et d'instructions post-commande.
    - [src/pages/cgv.astro](../src/pages/cgv.astro) : Conditions Générales de Vente conformes au droit français.
 3. **Backend & Paiement :**
@@ -365,9 +367,9 @@ Où les définir : `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` et `STRIPE_WEBHOOK_SECR
    ```bash
    npm run dev
    ```
-2. Ouvrir la boutique : [`http://localhost:4321/boutique`](http://localhost:4321/boutique).
+2. Ouvrir la boutique : [`http://localhost:4321/boutique/parmi-les-etoiles`](http://localhost:4321/boutique/parmi-les-etoiles).
 3. Sélectionner un mode de livraison (tester Mondial Relay et le sélecteur de point relais).
-4. Remise en main propre : envoyer une demande depuis `/boutique`, l'accepter dans [`http://localhost:4321/admin/boutique`](http://localhost:4321/admin/boutique), puis saisir le code (affiché dans l'admin si l'e-mail ne part pas). Pour le webhook : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook`.
+4. Remise en main propre : envoyer une demande depuis `/boutique/parmi-les-etoiles`, l'accepter dans [`http://localhost:4321/admin/boutique`](http://localhost:4321/admin/boutique), puis saisir le code (affiché dans l'admin si l'e-mail ne part pas). Pour le webhook : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook`.
 
 #### B. Activer les paiements réels
 Checklist complète : § 6.3 « Au passage en production ».

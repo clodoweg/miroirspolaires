@@ -18,6 +18,12 @@
  *   Ajouter un objet conforme à `ShippingCarrier` dans le tableau `shippingCarriers`.
  */
 
+/**
+ * URL de la page du livre (le menu « Boutique » est une liste déroulante de produits).
+ * `/boutique` redirige vers elle tant que le livre est le seul produit.
+ */
+export const BOOK_PAGE_PATH = '/boutique/parmi-les-etoiles';
+
 export interface ShippingCarrier {
     /** Identifiant technique du transporteur (utilisé dans les métadonnées Stripe) */
     id: 'mondial_relay' | 'remise_main_propre' | string;
@@ -70,7 +76,7 @@ export interface ShopConfig {
 export const SHOP_CONFIG: ShopConfig = {
     book: {
         id: 'livre-miroirs-polaires-vol1',
-        title: 'Miroirs Polaires — Splendeurs du Ciel Nocturne',
+        title: 'Parmi les étoiles',
         subtitle: "Un voyage photographique et contemplatif à travers l'univers, les nébuleuses et les aurores",
         author: 'Miroirs Polaires',
         price: 39.0,
@@ -96,7 +102,7 @@ export const SHOP_CONFIG: ShopConfig = {
         images: [
             {
                 src: '/images/shop/livre-miroirs-polaires.jpg',
-                alt: "Couverture du livre d'art Miroirs Polaires",
+                alt: "Couverture du livre d'art Parmi les étoiles",
                 isCover: true,
                 caption: 'Couverture rigide toilée avec dorure or à chaud et tranche dorée',
             },

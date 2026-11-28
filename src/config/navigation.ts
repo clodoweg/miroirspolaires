@@ -5,7 +5,7 @@
  */
 
 import type { AdminAccessMode } from '../lib/admin/auth/config';
-import { isBoutiqueEnabled } from './shop';
+import { BOOK_PAGE_PATH, isBoutiqueEnabled } from './shop';
 import { ADMIN_PAGES, isAdminPageAvailable } from './admin-sections';
 
 export interface NavItem {
@@ -34,7 +34,7 @@ const baseNavItems: NavItem[] = [
     },
     {
         label: 'Boutique',
-        href: '/boutique',
+        children: [{ label: 'Parmi les étoiles', href: BOOK_PAGE_PATH }],
     },
     {
         label: 'Outils',
