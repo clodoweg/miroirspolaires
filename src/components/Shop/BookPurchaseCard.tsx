@@ -275,6 +275,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                         <span>Total TTC</span>
                         <span className="font-mono text-xl font-light text-mp-accent">{grandTotal} €</span>
                     </div>
+                    {SHOP_CONFIG.promoBadge && SHOP_CONFIG.promoFootnote && (
+                        <p className="pt-1 text-[11px] text-mp-text-muted">{SHOP_CONFIG.promoFootnote}</p>
+                    )}
                 </div>
 
                 {/* Bouton de validation vers Stripe */}
