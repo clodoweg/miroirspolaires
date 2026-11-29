@@ -118,12 +118,12 @@ export function UserSettingsModal({
             }}
         >
             <div
-                className="animate-in zoom-in-95 space-y-5 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-mp-glass-border bg-mp-ui-black p-6 text-sm shadow-2xl duration-200"
+                className="animate-in zoom-in-95 space-y-5 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-mp-border-light bg-mp-bg p-6 text-sm shadow-2xl duration-200"
                 role="dialog"
                 aria-modal="true"
             >
                 {/* En-tête */}
-                <div className="flex items-center justify-between border-b border-mp-glass-border pb-3">
+                <div className="flex items-center justify-between border-b border-mp-border-light pb-3">
                     <div className="flex items-center gap-2">
                         <Settings className="h-5 w-5 text-mp-accent" />
                         <h2 className="text-base font-semibold text-mp-text-heading">Paramètres d'observation</h2>
@@ -183,7 +183,7 @@ export function UserSettingsModal({
                 </div>
 
                 {/* Pied de modale */}
-                <div className="flex items-center justify-between border-t border-mp-glass-border pt-3">
+                <div className="flex items-center justify-between border-t border-mp-border-light pt-3">
                     <p className="text-xs text-mp-text-muted">Stocké localement dans le navigateur. Pas de cookies.</p>
                     <button
                         type="button"
@@ -328,7 +328,7 @@ function LocationPanel({
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Adresse, ville, observatoire…"
-                        className="w-full rounded-md border border-mp-glass-border bg-mp-bg-secondary py-2 pr-3 pl-9 text-sm text-mp-text-primary placeholder:text-mp-text-muted focus:border-mp-accent focus:outline-hidden"
+                        className="w-full rounded-md border border-mp-border-light bg-mp-bg-secondary py-2 pr-3 pl-9 text-sm text-mp-text-primary placeholder:text-mp-text-muted focus:border-mp-accent focus:outline-hidden"
                     />
                 </div>
                 <button
@@ -631,7 +631,7 @@ function NumberField({
                     const v = Number(e.target.value);
                     if (Number.isFinite(v)) onChange(v);
                 }}
-                className="w-full rounded-md border border-mp-glass-border bg-mp-bg-secondary px-3 py-2 font-mono text-sm text-mp-text-primary focus:border-mp-accent focus:outline-hidden"
+                className="w-full rounded-md border border-mp-border-light bg-mp-bg-secondary px-3 py-2 font-mono text-sm text-mp-text-primary focus:border-mp-accent focus:outline-hidden"
             />
         </label>
     );
@@ -669,7 +669,7 @@ function DatePanel({ date, onChange }: { date: Date; onChange: (d: Date) => void
                         next.setFullYear(y, m - 1, d);
                         onChange(next);
                     }}
-                    className="rounded-md border border-mp-glass-border bg-mp-bg-secondary px-3 py-2 font-mono text-sm text-mp-text-primary focus:border-mp-accent focus:outline-hidden"
+                    className="rounded-md border border-mp-border-light bg-mp-bg-secondary px-3 py-2 font-mono text-sm text-mp-text-primary focus:border-mp-accent focus:outline-hidden"
                 />
                 <IconButton onClick={() => onChange(addDays(date, 1))} title="Jour suivant">
                     <ChevronRight className="h-4 w-4" />
