@@ -1,5 +1,6 @@
 /**
- * GET /api/admin/shop/stock?mode=test|live : stock, chiffres, registre des mouvements et réglages de précommande.
+ * GET /api/admin/shop/stock?mode=test|live : stock, chiffres, registre des mouvements, réglages de précommande et
+ *   nombre de personnes qui attendent le retour en stock.
  * POST /api/admin/shop/stock : ajoute un mouvement saisi à la main.
  *   Body JSON `{ mode, kind: 'restock' | 'gift' | 'return' | 'adjustment', quantity, note?, recipient? }`.
  * PUT /api/admin/shop/stock : enregistre la précommande. Body JSON `{ mode, preorderEnabled, preorderMonth: 'AAAA-MM', preorderLimit }` ; le mois et le maximum
@@ -25,6 +26,7 @@ import {
     savePreorderSettings,
     type ShopMode,
 } from '@/lib/shop/inventory';
+import { listRestockAlerts } from '@/lib/shop/restock-alerts';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
 
 export const prerender = false;
@@ -46,12 +48,20 @@ export const GET: APIRoute = async ({ locals, url }) => {
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
     const mode = modeFrom(url.searchParams.get('mode'));
     try {
-        const [summary, movements, preorder] = await Promise.all([
+        const [summary, movements, preorder, alerts] = await Promise.all([
             getStockSummary(mode),
             listStockMovements(mode, 300),
             getPreorderSettings(mode),
+            listRestockAlerts(mode),
         ]);
-        return jsonResponse({ mode, environmentMode: getShopMode(), summary, movements, preorder });
+        return jsonResponse({
+            mode,
+            environmentMode: getShopMode(),
+            summary,
+            movements,
+            preorder,
+            pendingAlerts: alerts.length,
+        });
     } catch (error) {
         console.error('[admin] shop/stock: lecture impossible', error);
         return jsonResponse({ error: 'Lecture du stock impossible (Turso).' }, 500);

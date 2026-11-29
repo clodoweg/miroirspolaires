@@ -19,6 +19,7 @@ interface StockResponse {
     summary: StockSummary;
     movements: StockMovement[];
     preorder: PreorderSettings;
+    pendingAlerts: number;
 }
 
 const KIND_LABELS: Record<StockMovement['kind'], string> = {
@@ -215,6 +216,16 @@ function ShopStockInner() {
                     <Stat label="Offerts" value={summary.gifted} />
                     <Stat label="Reçus au total" value={summary.restocked} />
                 </section>
+            )}
+
+            {data && data.pendingAlerts > 0 && (
+                <p className="text-sm text-mp-text-secondary">
+                    {data.pendingAlerts} personne{data.pendingAlerts > 1 ? 's' : ''} attend
+                    {data.pendingAlerts > 1 ? 'ent' : ''} le retour en stock.{' '}
+                    <a href="/admin/boutique/alertes" className="text-mp-accent hover:underline">
+                        Les prévenir après l’arrivée des livres
+                    </a>
+                </p>
             )}
 
             {data && (

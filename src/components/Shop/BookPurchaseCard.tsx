@@ -24,6 +24,7 @@ import {
 import { LOW_STOCK_THRESHOLD, SHOP_CONFIG, type BookAvailability, type ShippingCarrier } from '../../config/shop';
 import { MondialRelayModal, type RelayPoint } from './MondialRelayModal';
 import { PickupCodeSection } from './PickupCodeSection';
+import { RestockAlertForm } from './RestockAlertForm';
 
 interface BookPurchaseCardProps {
     brandId?: string;
@@ -59,6 +60,21 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
     const isLowStock = stock !== null && stock > 0 && stock <= LOW_STOCK_THRESHOLD;
     const preorderPlacesLeft = stock !== null ? orderable - Math.max(stock, 0) : 0;
     const isLastPreorderPlaces = isPreorder && preorderPlacesLeft <= LOW_STOCK_THRESHOLD;
+    // POURQUOI : pastille de disponibilité façon e-commerce (vert, orange, rouge), lisible d'un coup d'œil.
+    const stockStatus =
+        stock === null
+            ? null
+            : isSoldOut
+              ? { label: 'Épuisé', dot: 'bg-rose-500', text: 'text-rose-700 dark:text-rose-400' }
+              : isPreorder
+                ? { label: 'En précommande', dot: 'bg-mp-accent', text: 'text-mp-accent' }
+                : isLowStock
+                  ? {
+                        label: `Plus que ${stock} exemplaire${stock > 1 ? 's' : ''} avant réapprovisionnement`,
+                        dot: 'bg-amber-500',
+                        text: 'text-amber-700 dark:text-amber-400',
+                    }
+                  : { label: 'En stock', dot: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-400' };
 
     const handleCheckout = async () => {
         setErrorMessage(null);
@@ -110,7 +126,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
         <div className="space-y-6 rounded-2xl border border-mp-accent/30 bg-mp-bg/95 p-6 shadow-2xl backdrop-blur-md md:p-8">
             {/* Titre et Prix unitaire */}
             <div className="border-b border-white/10 pb-3">
-                {SHOP_CONFIG.promoBadge && (
+                {SHOP_CONFIG.promoBadge && !isSoldOut && (
                     <div className="mb-3">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
                             <Truck className="h-3.5 w-3.5" /> {SHOP_CONFIG.promoBadge}
@@ -120,10 +136,20 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 <div className="flex items-start justify-between gap-4">
                     <div>
                         <h2 className="font-serif text-2xl text-mp-text-heading">Commander votre exemplaire</h2>
+                        {stockStatus && (
+                            <p className={`mt-1.5 flex items-center gap-2 text-xs font-semibold ${stockStatus.text}`}>
+                                <span className={`h-2.5 w-2.5 rounded-full ${stockStatus.dot}`} aria-hidden="true" />
+                                {stockStatus.label}
+                            </p>
+                        )}
                     </div>
                     {/* POURQUOI shrink-0 et nowrap : sur mobile, le prix se coupait en « 39.00 / € ». */}
                     <div className="shrink-0 text-right whitespace-nowrap">
-                        <div className="font-serif text-3xl font-light text-mp-accent">{unitPrice.toFixed(2)} €</div>
+                        <div
+                            className={`font-serif text-3xl font-light ${isSoldOut ? 'text-mp-text-muted' : 'text-mp-accent'}`}
+                        >
+                            {unitPrice.toFixed(2)} €
+                        </div>
                         <span className="text-[11px] tracking-wider text-mp-text-muted uppercase">
                             TTC / exemplaire
                         </span>
@@ -131,18 +157,8 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 </div>
             </div>
 
-            {(isLowStock || isSoldOut || (stock !== null && preorderEnabled && !isSoldOut && stock < MAX_QUANTITY)) && (
+            {(isPreorder || (!isPreorder && stock !== null && stock > 0 && preorderEnabled && orderable > stock)) && (
                 <div className="space-y-1 mt-3! text-xs">
-                    {isLowStock && (
-                        <p className="font-semibold text-mp-accent">
-                            Plus que {stock} exemplaire{stock > 1 ? 's' : ''} avant réapprovisionnement
-                        </p>
-                    )}
-                    {isSoldOut && (
-                        <p className="font-semibold text-mp-text-heading">
-                            Épuisé pour le moment. De nouveaux exemplaires arrivent bientôt.
-                        </p>
-                    )}
                     {isPreorder && (
                         <p className="rounded-lg border border-mp-accent/30 bg-mp-accent/10 p-3 text-mp-text-body">
                             <strong className="text-mp-text-heading">Précommande</strong>
@@ -164,7 +180,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
             {/* Sélecteur de Quantité */}
             {/* POURQUOI `mt-3!` : `space-y-6` de la carte impose 24 px au-dessus de chaque bloc ; on resserre seulement
                 la ligne de quantité et le bloc qui la suit. */}
-            <div className="mt-3! flex items-center justify-between text-sm">
+            <div className={`mt-3! items-center justify-between text-sm ${isSoldOut ? 'hidden' : 'flex'}`}>
                 <span className="font-medium text-mp-text-body">Nombre d'exemplaires</span>
                 <div className="flex items-center gap-3 rounded-full border border-white/10 bg-white/5 p-1">
                     <button
@@ -191,8 +207,11 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 </div>
             </div>
 
+            {isSoldOut && <RestockAlertForm />}
+
             {/* Choix du mode de livraison */}
-            <div className="space-y-3 mt-4!">
+            {/* POURQUOI hidden : en rupture, le bloc « Me prévenir » remplace livraison, total et bouton. */}
+            <div className={`space-y-3 mt-4! ${isSoldOut ? 'hidden' : ''}`}>
                 <span
                     id="book-shipping-mode-label"
                     className="block text-xs font-medium tracking-wider text-mp-text-muted uppercase"
@@ -307,7 +326,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
 
             {/* Récapitulatif Total & Bouton de Paiement */}
             <div className="space-y-4 border-t border-white/10 pt-3">
-                <div className="space-y-1.5 text-xs text-mp-text-muted">
+                <div className={`space-y-1.5 text-xs text-mp-text-muted ${isSoldOut ? 'hidden' : ''}`}>
                     <div className="flex justify-between">
                         <span>
                             Sous-total ({quantity} {quantity > 1 ? 'livres' : 'livre'})
@@ -329,6 +348,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
 
                 {/* Bouton de validation vers Stripe */}
                 <button
+                    hidden={isSoldOut}
                     type="button"
                     onClick={handleCheckout}
                     disabled={isLoading || isSoldOut}

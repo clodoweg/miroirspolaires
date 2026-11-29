@@ -70,6 +70,7 @@ export type AdminPageId =
     | 'shop-pickup'
     | 'shop-orders'
     | 'shop-stock'
+    | 'shop-alerts'
     | 'publication'
     | 'journal'
     | 'diagnostic';
@@ -294,6 +295,13 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 label: 'Stock & précommande',
                 href: '/admin/boutique/stock',
                 description: 'Stock, arrivées de livres, dons, corrections et mode précommande.',
+                availability: 'both',
+            },
+            {
+                id: 'shop-alerts',
+                label: 'Alertes de retour en stock',
+                href: '/admin/boutique/alertes',
+                description: 'Personnes à prévenir quand le livre revient en stock, et envoi de l’e-mail.',
                 availability: 'both',
             },
         ],
