@@ -16,6 +16,7 @@ vi.mock('@/lib/shop/inventory', async (importOriginal) => ({
     ...inventory,
 }));
 vi.mock('@/lib/shop/shop-database', () => ({ resolveShopDatabase }));
+vi.mock('@/lib/shop/restock-alerts', () => ({ listRestockAlerts: vi.fn().mockResolvedValue([{ id: 1 }]) }));
 
 import { GET, POST, PUT } from './stock';
 
@@ -45,7 +46,7 @@ describe('API admin du stock', () => {
         inventory.listStockMovements.mockResolvedValue([]);
         inventory.getPreorderSettings.mockResolvedValue({ enabled: false, estimatedMonth: null, limit: null });
         const body = await (await call(GET, 'GET', undefined, '?mode=live')).json();
-        expect(body).toMatchObject({ mode: 'live', environmentMode: 'test', summary: { stock: 3 } });
+        expect(body).toMatchObject({ mode: 'live', environmentMode: 'test', summary: { stock: 3 }, pendingAlerts: 1 });
         expect(inventory.getStockSummary).toHaveBeenCalledWith('live');
         expect((await (await call(GET, 'GET', undefined, '?mode=autre')).json()).mode).toBe('test');
     });

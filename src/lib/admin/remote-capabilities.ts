@@ -59,6 +59,8 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'GET', pattern: /^\/api\/admin\/shop\/stock\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/shop\/stock\/?$/ },
     { method: 'PUT', pattern: /^\/api\/admin\/shop\/stock\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/shop\/restock-alerts\/?$/ },
+    { method: 'POST', pattern: /^\/api\/admin\/shop\/restock-alerts\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/shop\/orders\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/shop\/orders\/cs_(test|live)_[A-Za-z0-9]{10,200}\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/jobs\/?$/ },

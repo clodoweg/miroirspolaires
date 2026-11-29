@@ -1,0 +1,23 @@
+---
+/**
+ * Alertes « Me prévenir du retour en stock » : liste des inscrits (Turso) et envoi de l'e-mail de retour.
+ * Fonctionne en local et sur l'admin distant.
+ */
+import { isAdminGranted } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import RestockAlertsPanel from "@/components/Admin/RestockAlertsPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+---
+
+<AdminLayout
+    title="Admin · Alertes de retour en stock"
+    description="Personnes à prévenir quand le livre revient en stock."
+    active="shop-alerts"
+>
+    <RestockAlertsPanel client:only="react" />
+</AdminLayout>
