@@ -24,6 +24,17 @@
  */
 export const BOOK_PAGE_PATH = '/boutique/parmi-les-etoiles';
 
+/** Sous ce stock, la page du livre affiche « Plus que N exemplaires avant réapprovisionnement ». */
+export const LOW_STOCK_THRESHOLD = 5;
+
+/** Ce que la page du livre sait du stock (lu dans Turso par `getShopAvailability`). */
+export interface BookAvailability {
+    stock: number;
+    preorderEnabled: boolean;
+    /** Date de livraison estimée des précommandes, déjà mise en forme (« 15 janvier 2027 »). */
+    preorderDate: string | null;
+}
+
 export interface ShippingCarrier {
     /** Identifiant technique du transporteur (utilisé dans les métadonnées Stripe) */
     id: 'mondial_relay' | 'remise_main_propre' | string;

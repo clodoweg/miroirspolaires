@@ -1,0 +1,107 @@
+/**
+ * GET /api/admin/shop/stock?mode=test|live : stock, chiffres, registre des mouvements et réglages de précommande.
+ * POST /api/admin/shop/stock : ajoute un mouvement saisi à la main.
+ *   Body JSON `{ mode, kind: 'restock' | 'gift' | 'return' | 'adjustment', quantity, note?, recipient? }`.
+ * PUT /api/admin/shop/stock : enregistre la précommande. Body JSON `{ mode, preorderEnabled, preorderDate }`.
+ *
+ * Admin local et distant (Turso partagé avec la production). `mode` sépare les paiements de test des ventes réelles ;
+ * absent, c'est celui de la clé Stripe du déploiement.
+ *
+ * WARNING: la précommande et le stock décident aussitôt de ce que le site public accepte de vendre.
+ */
+import type { APIRoute } from 'astro';
+import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
+import {
+    addStockMovement,
+    getPreorderSettings,
+    getShopMode,
+    getStockSummary,
+    isValidIsoDate,
+    listStockMovements,
+    parseShopMode,
+    savePreorderSettings,
+    type ShopMode,
+} from '@/lib/shop/inventory';
+import { resolveShopDatabase } from '@/lib/shop/shop-database';
+
+export const prerender = false;
+
+const TURSO_MISSING = { error: 'Turso n’est pas configuré sur ce déploiement.' };
+
+function modeFrom(value: unknown): ShopMode {
+    return parseShopMode(value) ?? getShopMode();
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+    const body: unknown = await request.json().catch(() => null);
+    return body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
+}
+
+export const GET: APIRoute = async ({ locals, url }) => {
+    const blocked = requireAdmin(locals);
+    if (blocked) return blocked;
+    if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
+    const mode = modeFrom(url.searchParams.get('mode'));
+    try {
+        const [summary, movements, preorder] = await Promise.all([
+            getStockSummary(mode),
+            listStockMovements(mode, 300),
+            getPreorderSettings(mode),
+        ]);
+        return jsonResponse({ mode, environmentMode: getShopMode(), summary, movements, preorder });
+    } catch (error) {
+        console.error('[admin] shop/stock: lecture impossible', error);
+        return jsonResponse({ error: 'Lecture du stock impossible (Turso).' }, 500);
+    }
+};
+
+export const POST: APIRoute = async ({ locals, request }) => {
+    const blocked = requireAdmin(locals);
+    if (blocked) return blocked;
+    const body = await readBody(request);
+    if (!body) return jsonResponse({ error: 'Corps JSON invalide.' }, 400);
+    if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
+    let movement;
+    try {
+        movement = await addStockMovement(
+            modeFrom(body.mode),
+            { kind: body.kind, quantity: body.quantity, note: body.note, recipient: body.recipient },
+            new Date(),
+        );
+    } catch (error) {
+        const message = (error as Error).message;
+        // POURQUOI : les erreurs de validation sont écrites pour l'admin ; les autres (Turso) restent dans les logs.
+        if (/invalide|inconnu|Indiquez/.test(message)) return jsonResponse({ error: message }, 400);
+        console.error('[admin] shop/stock: enregistrement impossible', error);
+        return jsonResponse({ error: 'Enregistrement impossible (Turso).' }, 500);
+    }
+    return jsonResponse({ movement }, 201);
+};
+
+export const PUT: APIRoute = async ({ locals, request }) => {
+    const blocked = requireAdmin(locals);
+    if (blocked) return blocked;
+    const body = await readBody(request);
+    if (!body || typeof body.preorderEnabled !== 'boolean') {
+        return jsonResponse({ error: 'Réglages de précommande invalides.' }, 400);
+    }
+    const date = body.preorderDate === '' || body.preorderDate == null ? null : body.preorderDate;
+    if (date !== null && !isValidIsoDate(date)) {
+        return jsonResponse({ error: 'Date de livraison estimée invalide.' }, 400);
+    }
+    if (body.preorderEnabled && date === null) {
+        return jsonResponse({ error: 'Indiquez une date de livraison estimée pour activer la précommande.' }, 400);
+    }
+    if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
+    try {
+        const preorder = await savePreorderSettings(
+            modeFrom(body.mode),
+            { enabled: body.preorderEnabled, estimatedDate: date },
+            new Date(),
+        );
+        return jsonResponse({ preorder });
+    } catch (error) {
+        console.error('[admin] shop/stock: précommande impossible', error);
+        return jsonResponse({ error: 'Enregistrement impossible (Turso).' }, 500);
+    }
+};

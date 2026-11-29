@@ -1,0 +1,255 @@
+// @vitest-environment node
+import { createClient } from '@libsql/client';
+import { describe, expect, it } from 'vitest';
+import {
+    addStockMovement,
+    decideAvailability,
+    formatEstimatedDate,
+    getPreorderSettings,
+    getShopAvailability,
+    getShopMode,
+    getStockLevel,
+    getStockSummary,
+    isValidIsoDate,
+    listOrders,
+    listStockMovements,
+    orderFromCheckoutSession,
+    parseShopMode,
+    recordPaidOrder,
+    savePreorderSettings,
+    updateOrder,
+    type PaidOrderInput,
+} from './inventory';
+import type { ShopDatabase } from './shop-database';
+
+function memoryDatabase(): ShopDatabase {
+    return createClient({ url: ':memory:' }) as unknown as ShopDatabase;
+}
+
+const NOW = new Date('2026-11-29T10:00:00Z');
+const NO_PREORDER = { enabled: false, estimatedDate: null };
+
+function order(overrides: Partial<PaidOrderInput> = {}): PaidOrderInput {
+    return {
+        id: 'cs_test_aaaaaaaaaa1',
+        mode: 'test',
+        createdAt: NOW.toISOString(),
+        carrierId: 'mondial_relay',
+        carrierType: 'relay',
+        quantity: 2,
+        amountTotal: 7801,
+        customerName: 'Camille',
+        customerEmail: 'camille@example.org',
+        customerPhone: '+33600000000',
+        relay: 'Tabac de la Gare, 1 rue de la Gare, 75001 PARIS',
+        pickupRequestId: null,
+        isPreorder: false,
+        preorderDate: null,
+        ...overrides,
+    };
+}
+
+describe('mode, dates et disponibilité (logique pure)', () => {
+    it('déduit le mode de la clé Stripe', () => {
+        expect(getShopMode('sk_live_x')).toBe('live');
+        expect(getShopMode('rk_live_x')).toBe('live');
+        expect(getShopMode('sk_test_x')).toBe('test');
+        expect(getShopMode('')).toBe('test');
+        expect(parseShopMode('live')).toBe('live');
+        expect(parseShopMode('prod')).toBeNull();
+    });
+
+    it('valide et met en forme les dates estimées', () => {
+        expect(isValidIsoDate('2027-01-15')).toBe(true);
+        expect(isValidIsoDate('2027-02-30')).toBe(false);
+        expect(isValidIsoDate('15/01/2027')).toBe(false);
+        expect(isValidIsoDate(20270115)).toBe(false);
+        expect(formatEstimatedDate('2027-01-15')).toBe('15 janvier 2027');
+        expect(formatEstimatedDate(null)).toBeNull();
+    });
+
+    it.each([
+        [{ stock: 5, quantity: 2, preorder: NO_PREORDER }, 'available'],
+        [{ stock: 2, quantity: 2, preorder: NO_PREORDER }, 'available'],
+        [{ stock: 1, quantity: 2, preorder: NO_PREORDER }, 'insufficient'],
+        [{ stock: 0, quantity: 1, preorder: NO_PREORDER }, 'sold_out'],
+        [{ stock: -3, quantity: 1, preorder: NO_PREORDER }, 'sold_out'],
+        [{ stock: 0, quantity: 1, preorder: { enabled: true, estimatedDate: '2027-01-15' } }, 'preorder'],
+        [{ stock: 1, quantity: 3, preorder: { enabled: true, estimatedDate: '2027-01-15' } }, 'preorder'],
+    ])('décide %o → %s', (input, status) => {
+        expect(decideAvailability(input).status).toBe(status);
+    });
+
+    it('extrait une commande d’une session Stripe terminée', () => {
+        const session = {
+            id: 'cs_live_bbbbbbbbbb2',
+            livemode: true,
+            created: NOW.getTime() / 1000,
+            status: 'complete',
+            amount_total: 3901,
+            customer_details: { email: 'a@b.fr', name: 'Alex', phone: null },
+            metadata: {
+                carrier_id: 'mondial_relay',
+                carrier_type: 'relay',
+                quantity: '1',
+                relay_name: 'Tabac',
+                relay_address: '1 rue X',
+                relay_zipcode: '75001',
+                relay_city: 'PARIS',
+                is_preorder: 'true',
+                preorder_date: '2027-01-15',
+            },
+        };
+        expect(orderFromCheckoutSession(session)).toMatchObject({
+            id: 'cs_live_bbbbbbbbbb2',
+            mode: 'live',
+            createdAt: NOW.toISOString(),
+            quantity: 1,
+            relay: 'Tabac, 1 rue X, 75001 PARIS',
+            customerPhone: '',
+            isPreorder: true,
+            preorderDate: '2027-01-15',
+        });
+        expect(orderFromCheckoutSession({ ...session, status: 'open' })).toBeNull();
+        expect(orderFromCheckoutSession({ ...session, metadata: { carrier_type: 'relay' } })).toBeNull();
+        expect(orderFromCheckoutSession({ ...session, metadata: null })).toBeNull();
+        expect(
+            orderFromCheckoutSession({
+                ...session,
+                livemode: false,
+                customer_details: null,
+                metadata: {
+                    carrier_id: 'remise_main_propre',
+                    carrier_type: 'pickup',
+                    quantity: '1',
+                    pickup_request_id: 'r1',
+                },
+            }),
+        ).toMatchObject({ mode: 'test', carrierType: 'pickup', relay: '', pickupRequestId: 'r1', isPreorder: false });
+    });
+});
+
+describe('stock et commandes (SQL réel, base en mémoire)', () => {
+    it('additionne les mouvements et sépare les modes', async () => {
+        const database = memoryDatabase();
+        await addStockMovement('live', { kind: 'restock', quantity: 20, note: 'Imprimeur' }, NOW, database);
+        await addStockMovement('live', { kind: 'gift', quantity: 2, recipient: 'Observatoire' }, NOW, database);
+        await addStockMovement('live', { kind: 'return', quantity: 1 }, NOW, database);
+        await addStockMovement('live', { kind: 'adjustment', quantity: -1, note: 'Abîmé' }, NOW, database);
+        await addStockMovement('test', { kind: 'restock', quantity: 3 }, NOW, database);
+        expect(await getStockLevel('live', database)).toBe(18);
+        expect(await getStockLevel('test', database)).toBe(3);
+        const [last] = await listStockMovements('live', 10, database);
+        expect(last).toMatchObject({ kind: 'adjustment', quantity: -1, note: 'Abîmé' });
+        const gift = (await listStockMovements('live', 10, database)).find((movement) => movement.kind === 'gift');
+        expect(gift).toMatchObject({ quantity: -2, recipient: 'Observatoire' });
+    });
+
+    it.each([
+        [{ kind: 'sale', quantity: 1 }],
+        [{ kind: 'restock', quantity: 0 }],
+        [{ kind: 'restock', quantity: 1.5 }],
+        [{ kind: 'gift', quantity: -1 }],
+        [{ kind: 'restock', quantity: 100_000 }],
+        [{ kind: 'adjustment', quantity: 2 }],
+    ])('refuse le mouvement %o', async (input) => {
+        await expect(addStockMovement('test', input, NOW, memoryDatabase())).rejects.toThrow();
+    });
+
+    it('enregistre une vente une seule fois et la compte par mode de livraison', async () => {
+        const database = memoryDatabase();
+        await addStockMovement('test', { kind: 'restock', quantity: 10 }, NOW, database);
+        expect(await recordPaidOrder(order(), database)).toBe(true);
+        expect(await recordPaidOrder(order(), database)).toBe(false);
+        await recordPaidOrder(
+            order({ id: 'cs_test_cccccccccc3', carrierType: 'pickup', carrierId: 'remise_main_propre', quantity: 1 }),
+            database,
+        );
+        await addStockMovement('test', { kind: 'gift', quantity: 1 }, NOW, database);
+        expect(await getStockSummary('test', database)).toEqual({
+            stock: 6,
+            restocked: 10,
+            soldShipped: 2,
+            soldPickup: 1,
+            gifted: 1,
+            pendingPreorders: 0,
+        });
+        const orders = await listOrders('test', 10, database);
+        expect(orders.map((item) => item.status).sort()).toEqual(['to_hand', 'to_ship']);
+        expect(await listOrders('live', 10, database)).toEqual([]);
+    });
+
+    it('fait passer le stock sous zéro avec les précommandes, puis les sert à l’arrivée', async () => {
+        const database = memoryDatabase();
+        await recordPaidOrder(order({ isPreorder: true, preorderDate: '2027-01-15' }), database);
+        let summary = await getStockSummary('test', database);
+        expect(summary.stock).toBe(-2);
+        expect(summary.pendingPreorders).toBe(2);
+        await addStockMovement('test', { kind: 'restock', quantity: 10 }, NOW, database);
+        await updateOrder('test', 'cs_test_aaaaaaaaaa1', 'ship', { trackingNumber: 'MR123' }, NOW, database);
+        summary = await getStockSummary('test', database);
+        expect(summary).toMatchObject({ stock: 8, pendingPreorders: 0 });
+    });
+
+    it('suit les envois, les remises et les annulations', async () => {
+        const database = memoryDatabase();
+        await addStockMovement('test', { kind: 'restock', quantity: 5 }, NOW, database);
+        await recordPaidOrder(order(), database);
+        await recordPaidOrder(
+            order({ id: 'cs_test_dddddddddd4', carrierType: 'pickup', carrierId: 'remise_main_propre', quantity: 1 }),
+            database,
+        );
+
+        expect(await updateOrder('test', 'cs_test_aaaaaaaaaa1', 'hand', {}, NOW, database)).toBeNull();
+        const shipped = await updateOrder(
+            'test',
+            'cs_test_aaaaaaaaaa1',
+            'ship',
+            { trackingNumber: ' MR123\n' },
+            NOW,
+            database,
+        );
+        expect(shipped).toMatchObject({
+            status: 'shipped',
+            trackingNumber: 'MR123',
+            statusChangedAt: NOW.toISOString(),
+        });
+
+        expect(await updateOrder('test', 'cs_test_dddddddddd4', 'ship', {}, NOW, database)).toBeNull();
+        expect((await updateOrder('test', 'cs_test_dddddddddd4', 'hand', {}, NOW, database))?.status).toBe('handed');
+        expect(await updateOrder('test', 'cs_test_dddddddddd4', 'hand', {}, NOW, database)).toBeNull();
+
+        expect((await updateOrder('test', 'cs_test_aaaaaaaaaa1', 'cancel', {}, NOW, database))?.status).toBe(
+            'cancelled',
+        );
+        expect(await updateOrder('test', 'cs_test_aaaaaaaaaa1', 'cancel', {}, NOW, database)).toBeNull();
+        expect(await updateOrder('test', 'cs_test_aaaaaaaaaa1', 'ship', {}, NOW, database)).toBeNull();
+        expect(await updateOrder('live', 'cs_test_dddddddddd4', 'cancel', {}, NOW, database)).toBeNull();
+
+        const summary = await getStockSummary('test', database);
+        expect(summary).toMatchObject({ stock: 4, soldShipped: 0, soldPickup: 1 });
+    });
+
+    it('enregistre la précommande, exige une date pour l’activer', async () => {
+        const database = memoryDatabase();
+        expect(await getPreorderSettings('live', database)).toEqual({ enabled: false, estimatedDate: null });
+        await expect(
+            savePreorderSettings('live', { enabled: true, estimatedDate: null }, NOW, database),
+        ).rejects.toThrow('date');
+        await expect(
+            savePreorderSettings('live', { enabled: false, estimatedDate: '2027-13-01' }, NOW, database),
+        ).rejects.toThrow('invalide');
+        expect(
+            await savePreorderSettings('live', { enabled: true, estimatedDate: '2027-01-15' }, NOW, database),
+        ).toEqual({ enabled: true, estimatedDate: '2027-01-15' });
+        expect(await getPreorderSettings('test', database)).toEqual({ enabled: false, estimatedDate: null });
+        expect(await getShopAvailability('live', database)).toEqual({
+            stock: 0,
+            preorder: { enabled: true, estimatedDate: '2027-01-15' },
+        });
+        expect(await savePreorderSettings('live', { enabled: false, estimatedDate: null }, NOW, database)).toEqual({
+            enabled: false,
+            estimatedDate: null,
+        });
+    });
+});

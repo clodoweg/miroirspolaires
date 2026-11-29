@@ -1,0 +1,23 @@
+---
+/**
+ * Commandes de la boutique (Turso) : envois, remises en main propre, précommandes.
+ * Fonctionne en local et sur l'admin distant.
+ */
+import { isAdminGranted } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import ShopOrdersPanel from "@/components/Admin/ShopOrdersPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+---
+
+<AdminLayout
+    title="Admin · Commandes"
+    description="Commandes de la boutique (Turso) : envois, remises en main propre, précommandes."
+    active="shop-orders"
+>
+    <ShopOrdersPanel client:only="react" />
+</AdminLayout>

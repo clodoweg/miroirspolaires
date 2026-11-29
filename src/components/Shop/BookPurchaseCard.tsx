@@ -21,15 +21,19 @@ import {
     Loader2,
     Truck,
 } from 'lucide-react';
-import { SHOP_CONFIG, type ShippingCarrier } from '../../config/shop';
+import { LOW_STOCK_THRESHOLD, SHOP_CONFIG, type BookAvailability, type ShippingCarrier } from '../../config/shop';
 import { MondialRelayModal, type RelayPoint } from './MondialRelayModal';
 import { PickupCodeSection } from './PickupCodeSection';
 
 interface BookPurchaseCardProps {
     brandId?: string;
+    /** Stock et précommande ; `null` si Turso n'a pas répondu (le serveur tranchera au paiement). */
+    availability?: BookAvailability | null;
 }
 
-export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'BDTEST13' }) => {
+const MAX_QUANTITY = 10;
+
+export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'BDTEST13', availability = null }) => {
     const activeCarriers = SHOP_CONFIG.shippingCarriers.filter((c) => c.enabled);
     const [selectedCarrierId, setSelectedCarrierId] = useState<string>(activeCarriers[0]?.id ?? 'mondial_relay');
     const [quantity, setQuantity] = useState<number>(1);
@@ -44,6 +48,14 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
     const shippingPrice = selectedCarrier?.price ?? 0;
     const subtotal = unitPrice * quantity;
     const grandTotal = (subtotal + shippingPrice).toFixed(2);
+
+    const stock = availability?.stock ?? null;
+    const preorderEnabled = availability?.preorderEnabled ?? false;
+    const isSoldOut = stock !== null && stock <= 0 && !preorderEnabled;
+    // POURQUOI : sans précommande, on ne laisse pas choisir plus d'exemplaires qu'il n'en reste.
+    const maxQuantity = stock !== null && !preorderEnabled ? Math.max(1, Math.min(MAX_QUANTITY, stock)) : MAX_QUANTITY;
+    const isPreorder = stock !== null && preorderEnabled && quantity > stock;
+    const isLowStock = stock !== null && stock > 0 && stock <= LOW_STOCK_THRESHOLD;
 
     const handleCheckout = async () => {
         setErrorMessage(null);
@@ -116,6 +128,34 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 </div>
             </div>
 
+            {(isLowStock || isSoldOut || (stock !== null && preorderEnabled && stock < MAX_QUANTITY)) && (
+                <div className="space-y-1 mt-3! text-xs">
+                    {isLowStock && (
+                        <p className="font-semibold text-mp-accent">
+                            Plus que {stock} exemplaire{stock > 1 ? 's' : ''} avant réapprovisionnement
+                        </p>
+                    )}
+                    {isSoldOut && (
+                        <p className="font-semibold text-mp-text-heading">
+                            Épuisé pour le moment. De nouveaux exemplaires arrivent bientôt.
+                        </p>
+                    )}
+                    {isPreorder && (
+                        <p className="rounded-lg border border-mp-accent/30 bg-mp-accent/10 p-3 text-mp-text-body">
+                            <strong className="text-mp-text-heading">Précommande</strong>
+                            {availability?.preorderDate
+                                ? ` · livraison estimée le ${availability.preorderDate}.`
+                                : ' · date de livraison communiquée par e-mail.'}
+                        </p>
+                    )}
+                    {!isPreorder && stock !== null && stock > 0 && preorderEnabled && (
+                        <p className="text-mp-text-muted">
+                            Au-delà de {stock} exemplaire{stock > 1 ? 's' : ''}, la commande devient une précommande.
+                        </p>
+                    )}
+                </div>
+            )}
+
             {/* Sélecteur de Quantité */}
             {/* POURQUOI `mt-3!` : `space-y-6` de la carte impose 24 px au-dessus de chaque bloc ; on resserre seulement
                 la ligne de quantité et le bloc qui la suit. */}
@@ -136,8 +176,8 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     </span>
                     <button
                         type="button"
-                        onClick={() => setQuantity((q) => Math.min(10, q + 1))}
-                        disabled={quantity >= 10}
+                        onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
+                        disabled={quantity >= maxQuantity}
                         aria-label="Augmenter la quantité"
                         className="flex h-8 w-8 items-center justify-center rounded-full text-mp-text-muted transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
                     >
@@ -281,7 +321,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 <button
                     type="button"
                     onClick={handleCheckout}
-                    disabled={isLoading}
+                    disabled={isLoading || isSoldOut}
                     className="hover:shadow-glowStrong relative flex w-full items-center justify-center gap-3 rounded-full bg-mp-accent px-8 py-4 text-xs font-medium tracking-uppercase text-white uppercase shadow-glow transition-all hover:bg-mp-accent/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {isLoading ? (
@@ -292,7 +332,11 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     ) : (
                         <>
                             <ShoppingBag className="h-4 w-4" />
-                            <span>Commander · {grandTotal} €</span>
+                            <span>
+                                {isSoldOut
+                                    ? 'Épuisé'
+                                    : `${isPreorder ? 'Précommander' : 'Commander'} · ${grandTotal} €`}
+                            </span>
                             <ChevronRight className="h-4 w-4 opacity-75" />
                         </>
                     )}

@@ -66,6 +66,8 @@ export type AdminPageId =
     | 'cache'
     | 'scripts'
     | 'shop-pickup'
+    | 'shop-orders'
+    | 'shop-stock'
     | 'publication'
     | 'journal'
     | 'diagnostic';
@@ -275,6 +277,20 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 description: 'Demandes de remise en main propre : accepter, refuser, codes envoyés.',
                 availability: 'both',
                 inNavbar: true,
+            },
+            {
+                id: 'shop-orders',
+                label: 'Commandes',
+                href: '/admin/boutique/commandes',
+                description: 'Commandes payées : envois Mondial Relay, remises en main propre, précommandes.',
+                availability: 'both',
+            },
+            {
+                id: 'shop-stock',
+                label: 'Stock & précommande',
+                href: '/admin/boutique/stock',
+                description: 'Stock, arrivées de livres, dons, corrections et mode précommande.',
+                availability: 'both',
             },
         ],
     },

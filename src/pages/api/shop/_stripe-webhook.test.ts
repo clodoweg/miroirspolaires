@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { constructEvent, markUsed } = vi.hoisted(() => ({ constructEvent: vi.fn(), markUsed: vi.fn() }));
+const { constructEvent, markUsed, recordPaidOrder } = vi.hoisted(() => ({
+    constructEvent: vi.fn(),
+    markUsed: vi.fn(),
+    recordPaidOrder: vi.fn(),
+}));
 
 vi.mock('stripe', () => {
     function Stripe() {
@@ -9,6 +13,10 @@ vi.mock('stripe', () => {
     return { default: Stripe };
 });
 vi.mock('../../../lib/shop/pickup-codes', () => ({ markPickupCodeUsed: markUsed }));
+vi.mock('../../../lib/shop/inventory', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../lib/shop/inventory')>()),
+    recordPaidOrder,
+}));
 
 import { POST } from './stripe-webhook';
 
@@ -24,7 +32,10 @@ function callRoute(signature: string | null = 't=1,v1=abc') {
 }
 
 function completed(metadata: Record<string, string>) {
-    return { type: 'checkout.session.completed', data: { object: { id: 'cs_test_1', metadata } } };
+    return {
+        type: 'checkout.session.completed',
+        data: { object: { id: 'cs_test_1', livemode: false, created: 1_800_000_000, status: 'complete', metadata } },
+    };
 }
 
 describe('POST /api/shop/stripe-webhook', () => {
@@ -34,6 +45,8 @@ describe('POST /api/shop/stripe-webhook', () => {
         constructEvent.mockReset();
         markUsed.mockReset();
         markUsed.mockResolvedValue(true);
+        recordPaidOrder.mockReset();
+        recordPaidOrder.mockResolvedValue(true);
         vi.spyOn(console, 'error').mockImplementation(() => {});
         vi.spyOn(console, 'warn').mockImplementation(() => {});
     });
@@ -68,10 +81,29 @@ describe('POST /api/shop/stripe-webhook', () => {
         expect(markUsed).toHaveBeenCalledWith('r1', 'cs_test_1', expect.any(Date));
     });
 
-    it('ignore une commande Mondial Relay', async () => {
-        constructEvent.mockResolvedValue(completed({ carrier_id: 'mondial_relay' }));
+    it('enregistre la commande et sa sortie de stock, sans code pour Mondial Relay', async () => {
+        constructEvent.mockResolvedValue(
+            completed({ carrier_id: 'mondial_relay', carrier_type: 'relay', quantity: '2' }),
+        );
         expect((await callRoute()).status).toBe(200);
+        expect(recordPaidOrder).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'cs_test_1', mode: 'test', quantity: 2, carrierType: 'relay' }),
+        );
         expect(markUsed).not.toHaveBeenCalled();
+    });
+
+    it('n’enregistre rien pour une session sans métadonnées de la boutique', async () => {
+        constructEvent.mockResolvedValue(completed({}));
+        expect((await callRoute()).status).toBe(200);
+        expect(recordPaidOrder).not.toHaveBeenCalled();
+    });
+
+    it('renvoie 500 si l’enregistrement de la commande échoue', async () => {
+        constructEvent.mockResolvedValue(
+            completed({ carrier_id: 'mondial_relay', carrier_type: 'relay', quantity: '1' }),
+        );
+        recordPaidOrder.mockRejectedValue(new Error('turso down'));
+        expect((await callRoute()).status).toBe(500);
     });
 
     it('renvoie 500 pour que Stripe réessaie si Turso échoue', async () => {
