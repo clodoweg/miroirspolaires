@@ -43,7 +43,7 @@ describe('API admin du stock', () => {
     it('renvoie le stock du mode demandé, ou celui de la clé Stripe par défaut', async () => {
         inventory.getStockSummary.mockResolvedValue({ stock: 3 });
         inventory.listStockMovements.mockResolvedValue([]);
-        inventory.getPreorderSettings.mockResolvedValue({ enabled: false, estimatedMonth: null });
+        inventory.getPreorderSettings.mockResolvedValue({ enabled: false, estimatedMonth: null, limit: null });
         const body = await (await call(GET, 'GET', undefined, '?mode=live')).json();
         expect(body).toMatchObject({ mode: 'live', environmentMode: 'test', summary: { stock: 3 } });
         expect(inventory.getStockSummary).toHaveBeenCalledWith('live');
@@ -86,17 +86,25 @@ describe('API admin du stock', () => {
     });
 
     it('enregistre la précommande après validation', async () => {
-        inventory.savePreorderSettings.mockResolvedValue({ enabled: true, estimatedMonth: '2027-01' });
-        const response = await call(PUT, 'PUT', { mode: 'live', preorderEnabled: true, preorderMonth: '2027-01' });
-        expect((await response.json()).preorder).toEqual({ enabled: true, estimatedMonth: '2027-01' });
-        expect(inventory.savePreorderSettings).toHaveBeenCalledWith(
-            'live',
-            { enabled: true, estimatedMonth: '2027-01' },
-            expect.any(Date),
-        );
+        const on = { enabled: true, estimatedMonth: '2027-01', limit: 50 };
+        inventory.savePreorderSettings.mockResolvedValue(on);
+        const response = await call(PUT, 'PUT', {
+            mode: 'live',
+            preorderEnabled: true,
+            preorderMonth: '2027-01',
+            preorderLimit: 50,
+        });
+        expect((await response.json()).preorder).toEqual(on);
+        expect(inventory.savePreorderSettings).toHaveBeenCalledWith('live', on, expect.any(Date));
         expect((await call(PUT, 'PUT', { preorderEnabled: 'oui' })).status).toBe(400);
-        expect((await call(PUT, 'PUT', { preorderEnabled: true, preorderMonth: '' })).status).toBe(400);
+        expect((await call(PUT, 'PUT', { preorderEnabled: true, preorderMonth: '', preorderLimit: 50 })).status).toBe(
+            400,
+        );
         expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: '01/2027' })).status).toBe(400);
+        const missingLimit = await call(PUT, 'PUT', { preorderEnabled: true, preorderMonth: '2027-01' });
+        expect((await missingLimit.json()).error).toContain('maximum');
+        const badLimit = await call(PUT, 'PUT', { preorderEnabled: false, preorderLimit: 0 });
+        expect(badLimit.status).toBe(400);
         inventory.savePreorderSettings.mockRejectedValueOnce(new Error('x'));
         expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: null })).status).toBe(500);
     });

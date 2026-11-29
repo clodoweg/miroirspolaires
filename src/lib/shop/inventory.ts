@@ -46,7 +46,15 @@ export interface PreorderSettings {
     enabled: boolean;
     /** Mois de livraison estimé (`AAAA-MM`), affiché sur la page et dans Stripe. */
     estimatedMonth: string | null;
+    /**
+     * Nombre maximal d'exemplaires en précommande : le tirage commandé à l'imprimeur. Les précommandes en cours
+     * (stock négatif) s'y imputent ; `null` si la précommande n'a jamais été réglée.
+     */
+    limit: number | null;
 }
+
+/** Plafond accepté pour le maximum de précommandes. */
+export const MAX_PREORDER_LIMIT = 10_000;
 
 export interface StockSummary {
     /** Somme des mouvements ; négative = précommandes à servir. */
@@ -99,7 +107,8 @@ export interface PaidOrderInput {
 export type Availability =
     | { status: 'available'; stock: number }
     | { status: 'preorder'; stock: number; estimatedMonth: string | null }
-    | { status: 'insufficient'; stock: number }
+    /** `remaining` : exemplaires encore commandables (stock, plus les places de précommande s'il y en a). */
+    | { status: 'insufficient'; stock: number; remaining: number }
     | { status: 'sold_out'; stock: number };
 
 const MOVEMENTS = 'shop_stock_movements';
@@ -240,8 +249,9 @@ export function formatEstimatedMonth(value: string | null | undefined): string |
  * @param input.stock - Stock courant (peut être négatif).
  * @param input.quantity - Quantité demandée.
  * @param input.preorder - Réglages de précommande.
- * @returns `available` si le stock suffit ; sinon `preorder` si elle est active, `insufficient` s'il reste des
- *   exemplaires mais pas assez, `sold_out` s'il n'en reste aucun.
+ * @returns `available` si le stock suffit ; sinon `preorder` si elle est active et que la commande tient dans le
+ *   maximum de précommandes (stock + maximum, le stock négatif comptant les précommandes déjà prises) ;
+ *   sinon `insufficient` s'il reste des exemplaires commandables mais pas assez, `sold_out` s'il n'en reste aucun.
  */
 export function decideAvailability(input: {
     stock: number;
@@ -250,8 +260,23 @@ export function decideAvailability(input: {
 }): Availability {
     const { stock, quantity, preorder } = input;
     if (quantity <= stock) return { status: 'available', stock };
-    if (preorder.enabled) return { status: 'preorder', stock, estimatedMonth: preorder.estimatedMonth };
-    return stock > 0 ? { status: 'insufficient', stock } : { status: 'sold_out', stock };
+    const remaining = getOrderableQuantity(stock, preorder);
+    if (preorder.enabled && quantity <= remaining) {
+        return { status: 'preorder', stock, estimatedMonth: preorder.estimatedMonth };
+    }
+    return remaining > 0 ? { status: 'insufficient', stock, remaining } : { status: 'sold_out', stock };
+}
+
+/**
+ * Nombre d'exemplaires qu'on peut encore commander : le stock, plus les places de précommande restantes.
+ *
+ * @param stock - Stock courant (négatif = précommandes déjà prises).
+ * @param preorder - Réglages de précommande.
+ * @returns Le nombre, jamais négatif.
+ */
+export function getOrderableQuantity(stock: number, preorder: PreorderSettings): number {
+    const preorderPlaces = preorder.enabled ? (preorder.limit ?? 0) : 0;
+    return Math.max(0, stock + preorderPlaces);
 }
 
 /**
@@ -264,25 +289,39 @@ export function decideAvailability(input: {
 export async function getPreorderSettings(mode: ShopMode, database?: ShopDatabase): Promise<PreorderSettings> {
     const target = await requireDatabase(database);
     const result = await target.execute({
-        sql: `SELECT key, value FROM ${SETTINGS} WHERE mode = ? AND key IN ('preorder_enabled', 'preorder_date')`,
+        sql: `SELECT key, value FROM ${SETTINGS}
+              WHERE mode = ? AND key IN ('preorder_enabled', 'preorder_date', 'preorder_limit')`,
         args: [mode],
     });
     const values = new Map(Array.from(result.rows, (row) => [String(row.key), String(row.value)]));
     return {
         enabled: values.get('preorder_enabled') === 'true',
         estimatedMonth: normalizeEstimatedMonth(values.get('preorder_date')),
+        limit: parsePreorderLimit(values.get('preorder_limit')),
     };
+}
+
+/**
+ * Lit un maximum de précommandes.
+ *
+ * @param value - Valeur brute (nombre ou texte).
+ * @returns Un entier entre 1 et `MAX_PREORDER_LIMIT`, ou `null` s'il est absent ou invalide.
+ */
+export function parsePreorderLimit(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    const limit = Number(value);
+    return Number.isInteger(limit) && limit >= 1 && limit <= MAX_PREORDER_LIMIT ? limit : null;
 }
 
 /**
  * Enregistre les réglages de précommande.
  *
  * @param mode - Jeu de données.
- * @param settings - Nouveaux réglages ; le mois est obligatoire pour activer la précommande.
+ * @param settings - Nouveaux réglages ; le mois et le maximum sont obligatoires pour activer la précommande.
  * @param now - Instant de la modification.
  * @param database - Base (par défaut, Turso).
  * @returns Les réglages enregistrés.
- * @throws Error si la précommande est activée sans mois valide.
+ * @throws Error si le mois ou le maximum est invalide, ou absent alors que la précommande est activée.
  */
 export async function savePreorderSettings(
     mode: ShopMode,
@@ -297,10 +336,18 @@ export async function savePreorderSettings(
     if (settings.enabled && !estimatedMonth) {
         throw new Error('Indiquez un mois de livraison estimé pour activer la précommande');
     }
+    const limit = settings.limit === null ? null : parsePreorderLimit(settings.limit);
+    if (settings.limit !== null && limit === null) {
+        throw new Error('Maximum de précommandes invalide');
+    }
+    if (settings.enabled && limit === null) {
+        throw new Error('Indiquez un maximum de précommandes pour activer la précommande');
+    }
     const target = await requireDatabase(database);
     const entries: [string, string][] = [
         ['preorder_enabled', String(settings.enabled)],
         ['preorder_date', estimatedMonth ?? ''],
+        ['preorder_limit', limit === null ? '' : String(limit)],
     ];
     for (const [key, value] of entries) {
         await target.execute({

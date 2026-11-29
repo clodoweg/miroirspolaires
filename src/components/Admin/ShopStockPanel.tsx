@@ -86,9 +86,10 @@ function ShopStockInner() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [form, setForm] = useState({ kind: 'restock' as ManualMovementKind, quantity: '', note: '', recipient: '' });
-    const [preorderDraft, setPreorderDraft] = useState<{ enabled: boolean; date: string }>({
+    const [preorderDraft, setPreorderDraft] = useState<{ enabled: boolean; date: string; limit: string }>({
         enabled: false,
         date: '',
+        limit: '',
     });
 
     const apply = useCallback((result: StockResponse | { error: string }) => {
@@ -98,7 +99,11 @@ function ShopStockInner() {
         }
         setData(result);
         setMode(result.mode);
-        setPreorderDraft({ enabled: result.preorder.enabled, date: result.preorder.estimatedMonth ?? '' });
+        setPreorderDraft({
+            enabled: result.preorder.enabled,
+            date: result.preorder.estimatedMonth ?? '',
+            limit: result.preorder.limit === null ? '' : String(result.preorder.limit),
+        });
         setLoadError(null);
     }, []);
 
@@ -164,7 +169,13 @@ function ShopStockInner() {
             confirmLabel: 'Enregistrer',
         });
         if (!accepted) return;
-        if (await send('PUT', { preorderEnabled: preorderDraft.enabled, preorderMonth: preorderDraft.date || null })) {
+        if (
+            await send('PUT', {
+                preorderEnabled: preorderDraft.enabled,
+                preorderMonth: preorderDraft.date || null,
+                preorderLimit: preorderDraft.limit === '' ? null : Number(preorderDraft.limit),
+            })
+        ) {
             toast.success('Précommande enregistrée.');
         }
     };
@@ -211,8 +222,8 @@ function ShopStockInner() {
                     <h2 className="font-sans text-base font-semibold text-mp-text-heading">Précommande</h2>
                     <p className="text-sm text-mp-text-secondary">
                         Active : quand le stock est épuisé, le site prend toujours les commandes et les présente comme
-                        des précommandes, avec le mois de livraison estimé. Inactive : sans stock, le livre est « Épuisé
-                        ».
+                        des précommandes, avec le mois de livraison estimé, jusqu’au maximum indiqué. Inactive : sans
+                        stock, le livre est « Épuisé ».
                     </p>
                     <div className="flex flex-wrap items-center gap-4">
                         <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-primary">
@@ -231,12 +242,25 @@ function ShopStockInner() {
                             <input
                                 type="month"
                                 placeholder="AAAA-MM"
-                                pattern="\\d{4}-\\d{2}"
+                                pattern="\d{4}-\d{2}"
                                 value={preorderDraft.date}
                                 onChange={(event) =>
                                     setPreorderDraft((current) => ({ ...current, date: event.target.value }))
                                 }
                                 className={INPUT_CLASSES}
+                            />
+                        </label>
+                        <label className="flex items-center gap-2 text-sm text-mp-text-secondary">
+                            Maximum en précommande
+                            <input
+                                type="number"
+                                min={1}
+                                step={1}
+                                value={preorderDraft.limit}
+                                onChange={(event) =>
+                                    setPreorderDraft((current) => ({ ...current, limit: event.target.value }))
+                                }
+                                className={`${INPUT_CLASSES} w-24`}
                             />
                         </label>
                         <button
@@ -253,7 +277,15 @@ function ShopStockInner() {
                         {data.preorder.estimatedMonth
                             ? `, livraison estimée en ${formatMonth(data.preorder.estimatedMonth)}`
                             : ''}
+                        {data.preorder.limit !== null
+                            ? `, ${data.summary.pendingPreorders} précommande(s) en cours sur ${data.preorder.limit} maximum`
+                            : ''}
                         .
+                    </p>
+                    <p className="text-xs text-mp-text-muted">
+                        Le maximum correspond au tirage commandé à l’imprimeur. À l’arrivée des livres, enregistrez-les
+                        comme une arrivée : les précommandes sont servies en premier. Pour le tirage suivant, mettez à
+                        jour le maximum (ou désactivez la précommande).
                     </p>
                 </section>
             )}
