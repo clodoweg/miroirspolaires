@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { escapeHtml, notifyAuthorOfPickupRequest, sendPickupCodeToBuyer } from './pickup-mailer';
+import { escapeHtml, notifyAuthorOfPickupRequest, sendPickupCodeToBuyer, sendRestockEmails } from './pickup-mailer';
 import type { PickupRequest } from './pickup-codes';
 
 const REQUEST: PickupRequest = {
@@ -96,5 +96,20 @@ describe('pickup-mailer', () => {
         expect(await sendPickupCodeToBuyer(REQUEST, 'https://x.fr')).toBe(false);
         fetchMock.mockRejectedValueOnce(new Error('timeout'));
         expect(await sendPickupCodeToBuyer(REQUEST, 'https://x.fr')).toBe(false);
+    });
+
+    it('annonce le retour en stock, un e-mail par personne, en un envoi groupé', async () => {
+        expect(await sendRestockEmails(['a@b.fr', 'c@d.fr'], 'https://www.miroirspolaires.fr/')).toBe(true);
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('https://api.resend.com/emails/batch');
+        const batch = JSON.parse(init.body as string);
+        expect(batch.map((email: { to: string[] }) => email.to)).toEqual([['a@b.fr'], ['c@d.fr']]);
+        expect(batch[0].text).toContain('https://www.miroirspolaires.fr/boutique/parmi-les-etoiles');
+        expect(batch[0].reply_to).toBe('auteur@example.org');
+    });
+
+    it('ne fait rien pour une liste vide', async () => {
+        expect(await sendRestockEmails([], 'https://x.fr')).toBe(true);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

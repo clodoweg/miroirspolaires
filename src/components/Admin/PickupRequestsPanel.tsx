@@ -5,7 +5,7 @@
  * statut, et les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
  * (`POST /api/admin/shop/pickup-requests/:id`). Signale aussi la configuration e-mail manquante.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
@@ -68,17 +68,18 @@ async function fetchPickupRequests(): Promise<LoadResult> {
 /**
  * Panneau des demandes, avec ses propres fournisseurs (îlot autonome).
  *
+ * @param props.children - Mode d'emploi de la page, rendu sous le titre.
  * @returns Le panneau.
  */
-export default function PickupRequestsPanel() {
+export default function PickupRequestsPanel({ children }: { children?: ReactNode }) {
     return (
         <AdminProviders>
-            <PickupRequestsInner />
+            <PickupRequestsInner>{children}</PickupRequestsInner>
         </AdminProviders>
     );
 }
 
-function PickupRequestsInner() {
+function PickupRequestsInner({ children }: { children?: ReactNode }) {
     const toast = useToast();
     const confirm = useConfirm();
     const [requests, setRequests] = useState<PickupRequest[] | null>(null);
@@ -202,6 +203,7 @@ function PickupRequestsInner() {
                     </button>
                 }
             />
+            {children}
 
             {missingConfig.length > 0 && (
                 <section className="rounded-xl border border-mp-accent/30 bg-mp-accent/5 p-4 text-sm text-mp-text-body">

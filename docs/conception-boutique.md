@@ -235,6 +235,17 @@ Le widget utilise l'API de sélection officielle Mondial Relay (Parcelshop Picke
 
 Prérequis : en production, le jeton Turso (`TURSO_AUTH_TOKEN`) doit autoriser l'écriture, puisque les demandes et les sessions sont enregistrées depuis le site public.
 
+### 4.6 Stock, commandes et précommande
+
+- **Registre** (`src/lib/shop/inventory.ts`, table Turso `shop_stock_movements`) : le stock est la somme des mouvements. Arrivées de livres, dons (avec destinataire), retours et corrections (raison obligatoire) se saisissent dans `/admin/boutique/stock` ; les ventes et les annulations s'ajoutent seules. On ne supprime jamais un mouvement : une erreur se corrige par une correction.
+- **Commandes** (`shop_orders`) : enregistrées au paiement par le webhook Stripe et, en secours, par `/boutique/confirmation` (relecture de la session, `src/lib/shop/confirm-order.ts`). La clé primaire est l'identifiant de session Stripe : une vente n'est comptée qu'une fois. `/admin/boutique/commandes` les fait avancer : point relais « À envoyer » → « Envoyé » (numéro de suivi), remise en main propre « À remettre » → « Remis », ou « Annulée » (les exemplaires reviennent en stock ; le remboursement se fait dans Stripe).
+- **Vente** : `create-checkout-session` lit le stock. Quantité disponible → commande normale. Sinon, précommande active → précommande (`is_preorder`, `preorder_month` dans les métadonnées, « Précommande · … » et mois estimé sur la ligne Stripe). Sinon → refus 409 (« épuisé » ou « il ne reste que N exemplaires »). Une précommande fait passer le stock sous zéro : la valeur négative est le nombre d'exemplaires à servir à la prochaine arrivée.
+- **Page du livre** : pastille de disponibilité sous « Commander votre exemplaire » (vert « En stock », orange « Plus que N exemplaires avant réapprovisionnement », doré « En précommande », rouge « Épuisé ») ; en rupture, étiquette « Épuisé » et photo grisée, prix en gris, et le bloc « Me prévenir du retour en stock » remplace quantité, livraison, total et bouton. Seuil du « Plus que N » : `LOW_STOCK_THRESHOLD` (5, `src/config/shop.ts`). En précommande, encadré « Précommande · livraison estimée en … » et bouton « Précommander ». Le nombre d'exemplaires choisi est plafonné à ce qui reste commandable.
+- **Précommande** : case, mois de livraison estimé (`AAAA-MM`) et maximum (tirage commandé à l'imprimeur) dans `/admin/boutique/stock` (table `shop_settings`) ; mois et maximum sont obligatoires pour l'activer. On peut commander tant que la quantité tient dans stock + maximum (`getOrderableQuantity`) : le stock négatif compte les précommandes déjà prises. À l'arrivée du tirage, l'enregistrer comme une arrivée de livres, puis mettre à jour le maximum pour le tirage suivant ou couper la précommande. La page affiche « Plus que N exemplaires en précommande » sous 5 places. Une date complète enregistrée auparavant est ramenée à son mois.
+- **Alertes de retour en stock** (`src/lib/shop/restock-alerts.ts`, table `shop_restock_alerts`) : `POST /api/shop/restock-alert` enregistre l'e-mail (une fois par adresse et par mode, 5 inscriptions par client et par heure, champ piège). `/admin/boutique/alertes` liste les inscrits et « Prévenir tout le monde » envoie l'e-mail de retour par Resend (envoi groupé, un e-mail par personne, lots de 100), puis efface les adresses prévenues. Mentions légales : section `#alertes-stock`.
+- **Test et réel** : chaque ligne porte un `mode` (`test` ou `live`, d'après la clé Stripe ou `livemode` de la session), car la Preview et la production partagent Turso. L'admin bascule entre « Ventes réelles » et « Paiements de test ».
+- Limite connue : le stock est vérifié à la création de la session, pas réservé. Deux acheteurs qui paient le dernier exemplaire en même temps sont acceptés tous les deux ; le stock passe alors à −1 dans l'admin.
+
 ---
 
 ## 5. Modèle Économique & Analyse des Coûts
@@ -282,7 +293,7 @@ Tant que la boutique est en test, tout se fait en **mode test Stripe** (`sk_test
 
 **Pendant les tests**
 
-- [ ] **Webhook Stripe de test** (facultatif, remise en main propre) : Stripe (mode test) › Développeurs › Webhooks, endpoint `<URL du déploiement testé>/api/shop/stripe-webhook`, événement `checkout.session.completed` ; secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET` de l'environnement Vercel correspondant (Production si le test se fait sur www, Preview pour la Preview de `dev`, qui doit alors laisser passer Stripe malgré la Deployment Protection). En local : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook`. Sans webhook, un code payé reste refusé au paiement suivant, mais `/admin/boutique` l'affiche « Code envoyé » au lieu de « Commandé ». Voir § 4.5.
+- [ ] **Webhook Stripe de test** : Stripe (mode test) › Développeurs › Webhooks, endpoint `<URL du déploiement testé>/api/shop/stripe-webhook`, événement `checkout.session.completed` ; secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET` de l'environnement Vercel correspondant (Production si le test se fait sur www, Preview pour la Preview de `dev`, qui doit alors laisser passer Stripe malgré la Deployment Protection). En local : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook`. Désormais **recommandé** : il enregistre les ventes et sorties de stock (§ 4.6). Sans lui, une vente n'est comptée que si l'acheteur revient sur la page de confirmation après le paiement, et un code payé reste affiché « Code envoyé » au lieu de « Commandé ». Voir § 4.5.
 - [ ] **Resend** : domaine `miroirspolaires.fr` « Verified », clé `Sending access` limitée au domaine, variables `RESEND_API_KEY`, `SHOP_EMAIL_FROM` (Production + Preview), `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` (Production).
 - [ ] **Turso** : jeton en écriture pour la Production (le site public enregistre les demandes de remise en main propre).
 
@@ -293,8 +304,9 @@ Tant que la boutique est en test, tout se fait en **mode test Stripe** (`sk_test
 3. [ ] Créer un **nouveau webhook en mode live** (les webhooks de test ne reçoivent rien en live) vers `https://www.miroirspolaires.fr/api/shop/stripe-webhook`, événement `checkout.session.completed`, et remplacer `STRIPE_WEBHOOK_SECRET` par son `whsec_…`.
 4. [ ] Remplacer `PUBLIC_MONDIAL_RELAY_BRAND_ID` (`BDTEST13`) par le code enseigne réel.
 5. [ ] Vérifier `ENABLE_BOUTIQUE=true` en Production, puis redéployer.
-6. [ ] Révoquer dans `/admin/boutique` les codes de remise en main propre émis pendant les tests (la table Turso est partagée entre test et production).
-7. [ ] Faire **un achat réel** avec sa propre carte, si possible en remise en main propre avec un code : vérifier le reçu Stripe, l'e-mail du code, le passage en « Commandé » ; puis rembourser depuis Stripe (les frais, environ 0,85 €, ne sont pas rendus).
+6. [ ] Enregistrer le stock réel dans `/admin/boutique/stock` (bascule « Ventes réelles » : arrivée de livres) et régler la précommande en mode réel.
+7. [ ] Révoquer dans `/admin/boutique` les codes de remise en main propre émis pendant les tests (la table Turso est partagée entre test et production).
+8. [ ] Faire **un achat réel** avec sa propre carte, si possible en remise en main propre avec un code : vérifier le reçu Stripe, l'e-mail du code, le passage en « Commandé » ; puis rembourser depuis Stripe (les frais, environ 0,85 €, ne sont pas rendus).
 
 ---
 

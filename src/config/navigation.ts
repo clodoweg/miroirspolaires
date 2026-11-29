@@ -8,10 +8,15 @@ import type { AdminAccessMode } from '../lib/admin/auth/config';
 import { BOOK_PAGE_PATH, isBoutiqueEnabled } from './shop';
 import { ADMIN_PAGES, isAdminPageAvailable } from './admin-sections';
 
+/** Icônes des menus (`src/components/navbar/NavIcon.astro`). */
+export type NavIconName = 'portfolio' | 'contenus' | 'boutique' | 'outils' | 'infos' | 'admin';
+
 export interface NavItem {
     label: string;
     href?: string;
     children?: { label: string; href: string }[];
+    /** Icône de la carte du menu mobile. */
+    icon?: NavIconName;
 }
 
 /**
@@ -20,6 +25,7 @@ export interface NavItem {
 const baseNavItems: NavItem[] = [
     {
         label: 'Portfolio',
+        icon: 'portfolio',
         children: [
             { label: 'Astrophotographies', href: '/astrophotographies' },
             { label: 'Voyages', href: '/voyages' },
@@ -27,6 +33,7 @@ const baseNavItems: NavItem[] = [
     },
     {
         label: 'Contenus',
+        icon: 'contenus',
         children: [
             { label: 'Blog', href: '/blog' },
             { label: 'Vidéos', href: '/videos' },
@@ -34,10 +41,12 @@ const baseNavItems: NavItem[] = [
     },
     {
         label: 'Boutique',
+        icon: 'boutique',
         children: [{ label: 'Parmi les étoiles', href: BOOK_PAGE_PATH }],
     },
     {
         label: 'Outils',
+        icon: 'outils',
         children: [
             { label: 'Carte du Ciel', href: '/carte-du-ciel' },
             { label: 'Objets du ciel', href: '/objets' },
@@ -51,6 +60,7 @@ const baseNavItems: NavItem[] = [
     },
     {
         label: 'En savoir plus',
+        icon: 'infos',
         children: [
             { label: 'À propos', href: '/a-propos' },
             { label: 'Observatoires', href: '/observatoires' },
@@ -92,5 +102,32 @@ export function getAdminNavItem(mode: AdminAccessMode): NavItem | null {
     if (mode === 'disabled') return null;
     // POURQUOI : quelques raccourcis seulement ; la navigation complète est la barre latérale de l'admin.
     const entries = ADMIN_PAGES.filter((page) => page.inNavbar && isAdminPageAvailable(page, mode));
-    return { label: 'Admin', children: entries.map((page) => ({ label: page.group ?? page.label, href: page.href })) };
+    return {
+        label: 'Admin',
+        icon: 'admin',
+        children: entries.map((page) => ({ label: page.navbarLabel ?? page.group ?? page.label, href: page.href })),
+    };
+}
+
+/**
+ * Indique si un lien de menu correspond à la page affichée.
+ *
+ * @param href - Lien du menu.
+ * @param currentPath - Chemin de la page (`Astro.url.pathname`).
+ * @returns `true` pour la page elle-même ou l'une de ses sous-pages ; l'accueil seulement sur `/`.
+ */
+export function isNavHrefActive(href: string, currentPath: string): boolean {
+    if (href === '/') return currentPath === '/';
+    return currentPath === href || currentPath.startsWith(href.endsWith('/') ? href : `${href}/`);
+}
+
+/**
+ * Aperçu des pages d'un menu, affiché sous son titre dans le menu mobile.
+ *
+ * @param children - Pages du menu.
+ * @returns Les noms séparés par « · » jusqu'à trois pages ; au-delà, le nombre et les deux premières.
+ */
+export function describeNavChildren(children: { label: string }[]): string {
+    if (children.length <= 3) return children.map((child) => child.label).join(' · ');
+    return `${children.length} pages · ${children[0].label}, ${children[1].label}…`;
 }

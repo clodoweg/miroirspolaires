@@ -54,8 +54,15 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'GET', pattern: /^\/api\/admin\/release\/redeploy\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/release\/redeploy\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/shop\/pickup-requests\/?$/ },
-    // POURQUOI ouvert à distance : ces routes n'écrivent que dans Turso, partagé avec la production.
+    // POURQUOI ouvert à distance : les routes de la boutique n'écrivent que dans Turso, partagé avec la production.
     { method: 'POST', pattern: /^\/api\/admin\/shop\/pickup-requests\/[0-9a-f-]{36}\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/shop\/stock\/?$/ },
+    { method: 'POST', pattern: /^\/api\/admin\/shop\/stock\/?$/ },
+    { method: 'PUT', pattern: /^\/api\/admin\/shop\/stock\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/shop\/restock-alerts\/?$/ },
+    { method: 'POST', pattern: /^\/api\/admin\/shop\/restock-alerts\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/shop\/orders\/?$/ },
+    { method: 'POST', pattern: /^\/api\/admin\/shop\/orders\/cs_(test|live)_[A-Za-z0-9]{10,200}\/?$/ },
     // POURQUOI ouvert à distance : lecture du contenu du build et écriture dans Turso et Resend uniquement.
     { method: 'GET', pattern: /^\/api\/admin\/newsletter\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/newsletter\/?$/ },

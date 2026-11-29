@@ -1,8 +1,9 @@
 /**
- * E-mails de la remise en main propre, envoyés par l'API Resend.
+ * E-mails de la boutique, envoyés par l'API Resend.
  *
- * Responsabilité : prévenir l'auteur d'une nouvelle demande (avec le lien vers `/admin/boutique`) et
- * envoyer à l'acheteur le code accepté. Aucun SDK : un seul `fetch` vers `api.resend.com`, côté serveur,
+ * Responsabilité : prévenir l'auteur d'une nouvelle demande de remise en main propre (avec le lien vers
+ * `/admin/boutique`), envoyer à l'acheteur le code accepté, et annoncer le retour en stock aux personnes inscrites
+ * (`sendRestockEmails`). Aucun SDK : un seul `fetch` vers `api.resend.com`, côté serveur,
  * donc hors CSP.
  *
  * Variables (serveur uniquement) :
@@ -39,24 +40,32 @@ function readEnv(name: string): string | undefined {
     return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
+function toResendPayload(email: OutgoingEmail): Record<string, unknown> {
+    return {
+        from: readEnv('SHOP_EMAIL_FROM') ?? DEFAULT_FROM,
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+        ...(email.replyTo && { reply_to: email.replyTo }),
+    };
+}
+
 async function sendEmail(email: OutgoingEmail): Promise<boolean> {
+    return postToResend(RESEND_ENDPOINT, toResendPayload(email), email.subject);
+}
+
+async function postToResend(endpoint: string, payload: unknown, subject: string): Promise<boolean> {
     const apiKey = readEnv('RESEND_API_KEY');
     if (!apiKey) {
-        console.warn('[shop-mail] clé Resend absente : e-mail non envoyé', { subject: email.subject });
+        console.warn('[shop-mail] clé Resend absente : e-mail non envoyé', { subject });
         return false;
     }
     try {
-        const response = await fetch(RESEND_ENDPOINT, {
+        const response = await fetch(endpoint, {
             method: 'POST',
             headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                from: readEnv('SHOP_EMAIL_FROM') ?? DEFAULT_FROM,
-                to: [email.to],
-                subject: email.subject,
-                text: email.text,
-                html: email.html,
-                ...(email.replyTo && { reply_to: email.replyTo }),
-            }),
+            body: JSON.stringify(payload),
             signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS.lookup),
         });
         if (!response.ok) {
@@ -141,4 +150,36 @@ export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: str
             escapeHtml(lines[4]),
         ]),
     });
+}
+
+/**
+ * Annonce le retour en stock, un e-mail par personne (aucune adresse n'est visible des autres).
+ *
+ * @param emails - Adresses inscrites (100 au plus : limite d'un envoi groupé Resend).
+ * @param siteUrl - URL de base du site public.
+ * @returns `true` si Resend a accepté le lot.
+ */
+export async function sendRestockEmails(emails: string[], siteUrl: string): Promise<boolean> {
+    if (emails.length === 0) return true;
+    const bookUrl = `${siteUrl.replace(/\/+$/, '')}${BOOK_PAGE_PATH}`;
+    const notifyEmail = readEnv('SHOP_NOTIFY_EMAIL');
+    const subject = 'Parmi les étoiles est de retour · Miroirs Polaires';
+    const lines = [
+        'Bonjour,',
+        'Vous avez demandé à être prévenu : le livre Parmi les étoiles est de nouveau disponible.',
+        `Pour le commander : ${bookUrl}`,
+        'Votre adresse a été effacée après cet envoi ; vous ne recevrez pas d’autre message.',
+    ];
+    const html = [
+        escapeHtml(lines[0]),
+        'Vous avez demandé à être prévenu : le livre <strong>Parmi les étoiles</strong> est de nouveau disponible.',
+        `<a href="${escapeHtml(bookUrl)}">Commander le livre</a>`,
+        escapeHtml(lines[3]),
+    ]
+        .map((line) => `<p>${line}</p>`)
+        .join('\n');
+    const batch = emails.map((to) =>
+        toResendPayload({ to, subject, text: lines.join('\n\n'), html, replyTo: notifyEmail }),
+    );
+    return postToResend(`${RESEND_ENDPOINT}/batch`, batch, subject);
 }

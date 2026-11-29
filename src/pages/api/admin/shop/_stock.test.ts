@@ -1,0 +1,112 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { inventory, resolveShopDatabase } = vi.hoisted(() => ({
+    inventory: {
+        addStockMovement: vi.fn(),
+        getPreorderSettings: vi.fn(),
+        getStockSummary: vi.fn(),
+        listStockMovements: vi.fn(),
+        savePreorderSettings: vi.fn(),
+    },
+    resolveShopDatabase: vi.fn(),
+}));
+
+vi.mock('@/lib/shop/inventory', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/shop/inventory')>()),
+    ...inventory,
+}));
+vi.mock('@/lib/shop/shop-database', () => ({ resolveShopDatabase }));
+vi.mock('@/lib/shop/restock-alerts', () => ({ listRestockAlerts: vi.fn().mockResolvedValue([{ id: 1 }]) }));
+
+import { GET, POST, PUT } from './stock';
+
+const GRANTED = { adminAccess: { mode: 'local' } } as App.Locals;
+
+function call(handler: typeof POST, method: string, body?: unknown, query = '') {
+    const url = new URL(`http://localhost/api/admin/shop/stock${query}`);
+    const request = new Request(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    return handler({ request, url, locals: GRANTED } as unknown as Parameters<typeof POST>[0]);
+}
+
+describe('API admin du stock', () => {
+    beforeEach(() => {
+        Object.values(inventory).forEach((mock) => mock.mockReset());
+        resolveShopDatabase.mockReset();
+        resolveShopDatabase.mockResolvedValue({});
+        vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy');
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+    });
+
+    it('renvoie le stock du mode demandé, ou celui de la clé Stripe par défaut', async () => {
+        inventory.getStockSummary.mockResolvedValue({ stock: 3 });
+        inventory.listStockMovements.mockResolvedValue([]);
+        inventory.getPreorderSettings.mockResolvedValue({ enabled: false, estimatedMonth: null, limit: null });
+        const body = await (await call(GET, 'GET', undefined, '?mode=live')).json();
+        expect(body).toMatchObject({ mode: 'live', environmentMode: 'test', summary: { stock: 3 }, pendingAlerts: 1 });
+        expect(inventory.getStockSummary).toHaveBeenCalledWith('live');
+        expect((await (await call(GET, 'GET', undefined, '?mode=autre')).json()).mode).toBe('test');
+    });
+
+    it('signale Turso absent ou en échec', async () => {
+        resolveShopDatabase.mockResolvedValueOnce(null);
+        expect((await call(GET, 'GET')).status).toBe(503);
+        inventory.getStockSummary.mockRejectedValueOnce(new Error('x'));
+        expect((await call(GET, 'GET')).status).toBe(500);
+        resolveShopDatabase.mockResolvedValueOnce(null);
+        expect((await call(POST, 'POST', { kind: 'restock', quantity: 1 })).status).toBe(503);
+        resolveShopDatabase.mockResolvedValueOnce(null);
+        expect((await call(PUT, 'PUT', { preorderEnabled: false })).status).toBe(503);
+    });
+
+    it('ajoute un mouvement et renvoie les erreurs de validation lisibles', async () => {
+        inventory.addStockMovement.mockResolvedValue({ id: 1, kind: 'restock', quantity: 20 });
+        const response = await call(POST, 'POST', { mode: 'live', kind: 'restock', quantity: 20, note: 'x' });
+        expect(response.status).toBe(201);
+        expect(inventory.addStockMovement).toHaveBeenCalledWith(
+            'live',
+            { kind: 'restock', quantity: 20, note: 'x', recipient: undefined },
+            expect.any(Date),
+        );
+        inventory.addStockMovement.mockRejectedValueOnce(new Error('Quantité invalide'));
+        const invalid = await call(POST, 'POST', { kind: 'restock', quantity: 0 });
+        expect(invalid.status).toBe(400);
+        expect((await invalid.json()).error).toBe('Quantité invalide');
+        inventory.addStockMovement.mockRejectedValueOnce(new Error('SQLITE secret'));
+        const failed = await call(POST, 'POST', { kind: 'restock', quantity: 1 });
+        expect(failed.status).toBe(500);
+        expect(JSON.stringify(await failed.json())).not.toContain('secret');
+        const notJson = await POST({
+            request: new Request('http://localhost/x', { method: 'POST', body: 'pas du json' }),
+            locals: GRANTED,
+        } as unknown as Parameters<typeof POST>[0]);
+        expect(notJson.status).toBe(400);
+    });
+
+    it('enregistre la précommande après validation', async () => {
+        const on = { enabled: true, estimatedMonth: '2027-01', limit: 50 };
+        inventory.savePreorderSettings.mockResolvedValue(on);
+        const response = await call(PUT, 'PUT', {
+            mode: 'live',
+            preorderEnabled: true,
+            preorderMonth: '2027-01',
+            preorderLimit: 50,
+        });
+        expect((await response.json()).preorder).toEqual(on);
+        expect(inventory.savePreorderSettings).toHaveBeenCalledWith('live', on, expect.any(Date));
+        expect((await call(PUT, 'PUT', { preorderEnabled: 'oui' })).status).toBe(400);
+        expect((await call(PUT, 'PUT', { preorderEnabled: true, preorderMonth: '', preorderLimit: 50 })).status).toBe(
+            400,
+        );
+        expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: '01/2027' })).status).toBe(400);
+        const missingLimit = await call(PUT, 'PUT', { preorderEnabled: true, preorderMonth: '2027-01' });
+        expect((await missingLimit.json()).error).toContain('maximum');
+        const badLimit = await call(PUT, 'PUT', { preorderEnabled: false, preorderLimit: 0 });
+        expect(badLimit.status).toBe(400);
+        inventory.savePreorderSettings.mockRejectedValueOnce(new Error('x'));
+        expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: null })).status).toBe(500);
+    });
+});

@@ -1,0 +1,39 @@
+---
+/**
+ * Encadré « Mode d'emploi » repliable, en tête d'une page de l'admin.
+ *
+ * Responsabilité : rappeler à quoi sert la page, l'ordre des gestes et les pièges, pour ne pas dépendre de la
+ * mémoire de l'utilisateur. Le contenu est passé en slot (titres `h3`, paragraphes, listes), mis en forme par `prose`.
+ *
+ * POURQUOI `<details
+    open={open}
+    class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 p-4 text-sm text-mp-text-secondary"
+>` : repliable sans JavaScript ; ouvert par défaut, il se referme d'un clic.
+ */
+interface Props {
+    /** Ouvert au chargement (par défaut). */
+    open?: boolean;
+    /** Résumé affiché à côté du titre, visible même replié. */
+    summary?: string;
+}
+
+const { open = true, summary } = Astro.props;
+---
+
+<details
+    open={open}
+    class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 p-4 text-sm text-mp-text-secondary [&_h3]:mt-4 [&_h3]:mb-1 [&_h3]:font-semibold [&_h3]:text-mp-text-heading [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mt-2 [&_strong]:text-mp-text-primary [&_ul]:list-disc [&_ul]:pl-5"
+>
+    <summary class="flex min-h-touch cursor-pointer list-none items-center gap-2 text-mp-text-heading">
+        <span class="font-mono text-mp-accent transition-transform group-open:rotate-90" aria-hidden="true">
+            ›
+        </span>
+        <span class="font-semibold">Mode d'emploi</span>
+        {summary && <span class="text-mp-text-secondary">· {summary}</span>}
+    </summary>
+    <!-- POURQUOI prose et [&_li] : base.css met les h3 en grand et les <li> en flex sans puce ; on rétablit ici une
+         mise en forme de texte courant (titres à l'échelle, listes à puces ou numérotées). -->
+    <div class="prose prose-sm prose-slate max-w-none pt-1 [&_li]:list-item [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 prose-headings:mt-4 prose-headings:mb-1 prose-headings:font-sans prose-headings:text-sm prose-headings:font-semibold prose-headings:text-mp-text-heading prose-p:my-1 prose-p:text-mp-text-secondary prose-a:text-mp-accent prose-strong:text-mp-text-heading prose-ol:my-1 prose-ul:my-1 prose-li:my-0.5 prose-li:text-mp-text-secondary prose-code:text-mp-text-heading">
+        <slot />
+    </div>
+</details>

@@ -24,6 +24,19 @@
  */
 export const BOOK_PAGE_PATH = '/boutique/parmi-les-etoiles';
 
+/** Sous ce stock, la page du livre affiche « Plus que N exemplaires avant réapprovisionnement ». */
+export const LOW_STOCK_THRESHOLD = 5;
+
+/** Ce que la page du livre sait du stock (lu dans Turso par `getShopAvailability`). */
+export interface BookAvailability {
+    stock: number;
+    preorderEnabled: boolean;
+    /** Mois de livraison estimé des précommandes, déjà mis en forme (« janvier 2027 »). */
+    preorderMonth: string | null;
+    /** Exemplaires encore commandables : stock, plus les places de précommande restantes (`getOrderableQuantity`). */
+    orderable: number;
+}
+
 export interface ShippingCarrier {
     /** Identifiant technique du transporteur (utilisé dans les métadonnées Stripe) */
     id: 'mondial_relay' | 'remise_main_propre' | string;
@@ -59,6 +72,7 @@ export interface BookProduct {
     weightGrams: number;
     /** Texte de présentation du livre, un paragraphe par élément. */
     description: string[];
+    /** Caractéristiques ; la page n'en affiche plus la liste, seulement la pagination dans son en-tête. */
     specs: BookSpec[];
     images: {
         src: string;
