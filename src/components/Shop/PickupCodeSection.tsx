@@ -16,7 +16,7 @@ interface PickupCodeSectionProps {
 }
 
 const INPUT_CLASSES =
-    'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-mp-text-heading placeholder:text-mp-text-muted focus:border-mp-accent focus:outline-none';
+    'w-full rounded-lg border border-mp-border-hover bg-mp-surface px-3 py-2 text-sm text-mp-text-heading placeholder:text-mp-text-muted focus:border-mp-accent focus:outline-none';
 
 export const PickupCodeSection: React.FC<PickupCodeSectionProps> = ({ code, onCodeChange }) => {
     const [isRequestOpen, setIsRequestOpen] = useState(false);
@@ -79,7 +79,7 @@ export const PickupCodeSection: React.FC<PickupCodeSectionProps> = ({ code, onCo
                     Pas encore de code ? Demander une remise en main propre
                 </button>
             ) : (
-                <form onSubmit={submitRequest} className="space-y-2.5 border-t border-white/10 pt-3">
+                <form onSubmit={submitRequest} className="space-y-2.5 border-t border-mp-border-hover pt-3">
                     <p className="text-mp-text-muted">
                         Présentez votre demande dans le message (où et quand vous aimeriez récupérer le livre). Si c’est
                         possible, vous recevrez un code par e-mail.

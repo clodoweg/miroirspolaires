@@ -65,6 +65,7 @@ const baseNavItems: NavItem[] = [
             { label: 'À propos', href: '/a-propos' },
             { label: 'Observatoires', href: '/observatoires' },
             { label: 'Statistiques', href: '/statistiques' },
+            { label: "S'abonner", href: '/newsletter' },
         ],
     },
 ];

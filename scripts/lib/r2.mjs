@@ -24,21 +24,24 @@ import { loadEnv } from './env.mjs';
  *
  * WARNING: pas de bucket par défaut, pour ne jamais lire ni écrire dans un mauvais bucket.
  *
+ * @param {Object} [options]
+ * @param {string} [options.bucketVariable='R2_BUCKET_NAME'] - Variable qui nomme le bucket
+ *   (`R2_BACKUP_BUCKET_NAME` pour les sauvegardes Turso, rangées hors du bucket public des images).
  * @returns {R2Config} La configuration complète.
  */
-export function requireR2Config() {
+export function requireR2Config({ bucketVariable = 'R2_BUCKET_NAME' } = {}) {
     loadEnv();
     const config = {
         accountId: process.env.R2_ACCOUNT_ID,
         accessKeyId: process.env.R2_ACCESS_KEY_ID,
         secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
-        bucketName: process.env.R2_BUCKET_NAME,
+        bucketName: process.env[bucketVariable],
     };
     const missing = [
         ['R2_ACCOUNT_ID', config.accountId],
         ['R2_ACCESS_KEY_ID', config.accessKeyId],
         ['R2_SECRET_ACCESS_KEY', config.secretAccessKey],
-        ['R2_BUCKET_NAME', config.bucketName],
+        [bucketVariable, config.bucketName],
     ]
         .filter(([, value]) => !value)
         .map(([name]) => name);

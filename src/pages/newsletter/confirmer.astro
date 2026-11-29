@@ -1,0 +1,47 @@
+---
+/**
+ * Page ouverte depuis le lien de l'e-mail de confirmation (`?token=…`).
+ *
+ * POURQUOI un bouton au lieu d'une confirmation à l'ouverture : les antivirus de messagerie ouvrent les liens
+ * des e-mails. Ouvrir la page ne fait que vérifier le jeton ; l'inscription part du POST du bouton.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+import { isSignupTokenValid } from "@/lib/newsletter/subscription";
+
+export const prerender = false;
+
+const token = Astro.url.searchParams.get("token") ?? "";
+const isValid = isSignupTokenValid(token);
+Astro.response.headers.set("Cache-Control", "no-store");
+// POURQUOI : le jeton figure dans l'URL ; il ne doit pas fuiter vers un site tiers par l'en-tête Referer.
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+---
+
+<BaseLayout
+    title="Confirmer l'inscription"
+    description="Confirmez votre inscription à la lettre d'information de Miroirs Polaires."
+    breadcrumbLabel="Confirmer l'inscription"
+    noindex
+>
+    <main class="container-mp pb-16">
+        <PageHeader title="Confirmer l'inscription" align="center" />
+        <div class="max-w-screen-md mx-auto flex flex-col items-center gap-8 text-center text-mp-text-body">
+            {isValid ? (
+                <>
+                    <p>Un dernier clic pour recevoir un e-mail à chaque nouvelle publication de Miroirs Polaires.</p>
+                    <form action="/api/newsletter/confirm" method="POST">
+                        <input type="hidden" name="token" value={token} />
+                        <PrimaryButton type="submit" label="Confirmer mon inscription" />
+                    </form>
+                </>
+            ) : (
+                <>
+                    <p>Ce lien de confirmation est invalide ou a expiré (il reste valable 7 jours).</p>
+                    <PrimaryButton href="/newsletter" label="Recommencer l'inscription" />
+                </>
+            )}
+        </div>
+    </main>
+</BaseLayout>

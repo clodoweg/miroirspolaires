@@ -60,6 +60,18 @@ describe('scripts/lib', () => {
         expect(exitSpy).toHaveBeenCalledWith(1);
     });
 
+    it('requireR2Config lit le bucket dans la variable demandée', () => {
+        vi.stubEnv('R2_ACCOUNT_ID', 'acc');
+        vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
+        vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
+        vi.stubEnv('R2_BUCKET_NAME', 'images');
+        vi.stubEnv('R2_BACKUP_BUCKET_NAME', '');
+        expect(() => requireR2Config({ bucketVariable: 'R2_BACKUP_BUCKET_NAME' })).toThrow('exit 1');
+        expect(console.error).toHaveBeenCalledWith(expect.stringContaining('R2_BACKUP_BUCKET_NAME'));
+        vi.stubEnv('R2_BACKUP_BUCKET_NAME', 'backups');
+        expect(requireR2Config({ bucketVariable: 'R2_BACKUP_BUCKET_NAME' }).bucketName).toBe('backups');
+    });
+
     it('createR2Client vise le point d’accès R2 du compte', () => {
         const client = createR2Client({ accountId: 'acc', accessKeyId: 'k', secretAccessKey: 's', bucketName: 'b' });
         expect(client.options).toEqual({

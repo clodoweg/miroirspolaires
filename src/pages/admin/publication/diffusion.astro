@@ -1,0 +1,19 @@
+---
+/**
+ * Diffusion des nouvelles publications aux abonnés (lettre d'information par e-mail).
+ * En local, seul l'envoi de test part ; la diffusion réelle se fait depuis l'admin distant.
+ */
+import { isAdminGranted } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import NewsletterPanel from "@/components/Admin/NewsletterPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+---
+
+<AdminLayout title="Admin · Diffusion" description="Annoncer une publication aux abonnés." active="newsletter">
+    <NewsletterPanel client:only="react" />
+</AdminLayout>

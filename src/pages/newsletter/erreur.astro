@@ -1,0 +1,35 @@
+---
+/**
+ * Résultat en échec de l'inscription ou de sa confirmation (`?raison=adresse|lien|indisponible`).
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+
+export const prerender = false;
+
+const MESSAGES = {
+    adresse: "Cette adresse e-mail ne semble pas valide. Vérifiez-la et réessayez.",
+    lien: "Ce lien de confirmation est invalide ou a expiré (il reste valable 7 jours). Recommencez l'inscription pour en recevoir un nouveau.",
+    indisponible: "L'inscription est momentanément indisponible. Réessayez un peu plus tard.",
+} as const;
+
+const reason = Astro.url.searchParams.get("raison");
+const message = reason && reason in MESSAGES ? MESSAGES[reason as keyof typeof MESSAGES] : MESSAGES.indisponible;
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+
+<BaseLayout
+    title="Inscription impossible"
+    description="L'inscription à la lettre d'information de Miroirs Polaires n'a pas abouti."
+    breadcrumbLabel="Inscription impossible"
+    noindex
+>
+    <main class="container-mp pb-16">
+        <PageHeader title="Inscription impossible" align="center" />
+        <div class="max-w-screen-md mx-auto flex flex-col items-center gap-8 text-center text-mp-text-body">
+            <p>{message}</p>
+            <PrimaryButton href="/newsletter" label="Revenir au formulaire" />
+        </div>
+    </main>
+</BaseLayout>

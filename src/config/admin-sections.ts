@@ -72,6 +72,7 @@ export type AdminPageId =
     | 'shop-stock'
     | 'shop-alerts'
     | 'publication'
+    | 'newsletter'
     | 'journal'
     | 'diagnostic';
 
@@ -317,6 +318,13 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 description: 'Publier sur le site public les modifications validées sur dev.',
                 availability: 'remote',
                 inNavbar: true,
+            },
+            {
+                id: 'newsletter',
+                label: 'Diffusion',
+                href: '/admin/publication/diffusion',
+                description: 'Annoncer une nouvelle publication aux abonnés par e-mail (test en local).',
+                availability: 'both',
             },
             {
                 id: 'journal',

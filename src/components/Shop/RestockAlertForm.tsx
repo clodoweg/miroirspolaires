@@ -36,7 +36,7 @@ export const RestockAlertForm: React.FC = () => {
 
     if (status === 'sent') {
         return (
-            <p className="flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-mp-text-body">
+            <p className="flex items-start gap-2 rounded-xl border border-mp-border-hover bg-mp-surface p-4 text-sm text-mp-text-body">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                 <span>
                     C’est noté : vous recevrez un e-mail à <strong>{email}</strong> dès le retour du livre.
@@ -46,7 +46,7 @@ export const RestockAlertForm: React.FC = () => {
     }
 
     return (
-        <form onSubmit={submit} className="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+        <form onSubmit={submit} className="space-y-3 rounded-xl border border-mp-border-hover bg-mp-surface p-4">
             <p className="text-sm font-semibold text-mp-text-heading">Victime de son succès</p>
             <p className="text-xs leading-relaxed text-mp-text-muted">
                 Un nouveau tirage est prévu. Laissez votre e-mail : vous serez prévenu dès son arrivée, une seule fois.

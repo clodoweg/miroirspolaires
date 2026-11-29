@@ -1,0 +1,53 @@
+# Abonnements : lettre d'information et flux RSS
+
+Les visiteurs suivent les nouvelles publications (articles de blog, récits de voyage, astrophotos, vidéos) de deux façons :
+
+- **Flux RSS** (`/rss.xml`, `src/pages/rss.xml.ts`) : prérendu au build, il se met à jour à chaque mise en production, sans rien faire dans l'admin.
+- **E-mail** : inscription sur `/newsletter`, puis annonce envoyée depuis l'admin (`/admin/publication/diffusion`).
+
+Les deux lisent la même liste, `loadPublications()` (`src/lib/newsletter/publications.ts`). Elle exclut les brouillons et trie par date.
+
+## Inscription (production)
+
+1. Le formulaire de `/newsletter` (`NewsletterForm.astro`, sans JavaScript) poste sur `POST /api/newsletter/subscribe`.
+2. La route envoie un e-mail de confirmation par Resend. Le lien contient un jeton HMAC signé (`signup-token.ts`, valable 7 jours) : l'adresse n'est enregistrée nulle part avant confirmation.
+3. Le lien ouvre `/newsletter/confirmer`. Cette page vérifie seulement le jeton ; c'est le bouton qui poste `POST /api/newsletter/confirm`. Ce bouton existe parce que les antivirus de messagerie ouvrent les liens des e-mails.
+4. La confirmation ajoute l'adresse au segment Resend des abonnés (`subscribeContact`). Un ancien abonné désinscrit y est réabonné.
+
+Garde-fous :
+- champ piège `website` ;
+- plafonds de 3 demandes par adresse sur 24 h et de 10 par client sur 1 h (`newsletter_signups` dans Turso, empreintes SHA-256 seulement, purgées après 7 jours) ;
+- même réponse que l'adresse soit nouvelle, déjà abonnée ou plafonnée.
+
+La désinscription est gérée par Resend (lien `{{{RESEND_UNSUBSCRIBE_URL}}}` de chaque diffusion).
+
+## Diffusion (admin)
+
+`/admin/publication/diffusion` liste les 40 publications les plus récentes, avec leur dernier test et leur diffusion.
+
+- **En local (`npm run dev`)** : un seul bouton, « Envoyer le test ». Il envoie l'annonce à `NEWSLETTER_TEST_EMAIL` (à défaut `SHOP_NOTIFY_EMAIL`), avec le sujet préfixé `[Test]`. La diffusion est refusée (403), même si les variables de production sont dans `.env`.
+- **Sur l'admin distant (Preview de `dev`)** : « Tester » et « Diffuser ». La diffusion :
+  - exige que la page réponde 200 en production (mettre en production d'abord) ;
+  - ne part qu'une fois par publication : index unique partiel sur `newsletter_dispatches`, la réservation est posée avant l'appel à Resend et libérée si Resend refuse ;
+  - crée un broadcast Resend sur le segment, envoyé aussitôt.
+
+L'image de l'e-mail est la version web 800 px, la `mini/` d'une astrophoto ou le `-thumb.jpg` (`cover-image.ts`). Les vidéos, dont les images sont versionnées dans git, partent sans image.
+
+## Variables d'environnement (Vercel)
+
+| Variable | Production | Preview `dev` | Local |
+|---|---|---|---|
+| `RESEND_API_KEY` | oui | oui | oui (tests) |
+| `NEWSLETTER_SEGMENT_ID` (segment Resend des abonnés) | oui | oui | non |
+| `NEWSLETTER_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`) | oui | non | non |
+| `NEWSLETTER_EMAIL_FROM` (ex. `Miroirs Polaires <nouvelles@miroirspolaires.fr>`, sinon `SHOP_EMAIL_FROM`) | oui | oui | facultatif |
+| `NEWSLETTER_TEST_EMAIL` (sinon `SHOP_NOTIFY_EMAIL`) | non | oui | oui |
+
+Les diffusions (offre « Marketing » de Resend, gratuite jusqu'à 1 000 contacts) ne comptent pas dans le quota des e-mails transactionnels (100 par jour en offre gratuite). Seuls les e-mails de confirmation et de test y comptent.
+
+## Fichiers
+
+- `src/lib/newsletter/` : `publications.ts`, `publication-kinds.ts`, `config.ts`, `signup-token.ts`, `subscription.ts`, `resend-client.ts`, `emails.ts`, `store.ts`, `dispatch.ts`, `cover-image.ts`
+- `src/pages/api/newsletter/` (public), `src/pages/api/admin/newsletter/` (admin, ouverte à distance dans `remote-capabilities.ts`)
+- `src/pages/newsletter/` (formulaire et pages de résultat), `src/components/Newsletter/NewsletterForm.astro`, `src/components/Admin/NewsletterPanel.tsx`
+- Mentions légales : section `#lettre-information`

@@ -1,0 +1,41 @@
+---
+/**
+ * Page d'abonnement : lettre d'information par e-mail et flux RSS.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import NewsletterForm from "@/components/Newsletter/NewsletterForm.astro";
+---
+
+<BaseLayout
+    title="S'abonner"
+    description="Recevez un e-mail à chaque nouvel article, récit de voyage, astrophotographie ou vidéo de Miroirs Polaires, ou suivez le flux RSS."
+    breadcrumbLabel="S'abonner"
+>
+    <main class="container-mp pb-16">
+        <PageHeader title="S'abonner" align="center" />
+
+        <div class="max-w-screen-md mx-auto flex flex-col gap-12">
+            <section class="flex flex-col gap-4">
+                <h2>Par e-mail</h2>
+                <p class="text-mp-text-body">
+                    Un e-mail à chaque nouvelle publication : articles, récits de voyage, astrophotographies et vidéos.
+                    Pas d'autre envoi, pas de publicité.
+                </p>
+                <NewsletterForm />
+            </section>
+
+            <section class="flex flex-col gap-4">
+                <h2>Par flux RSS</h2>
+                <p class="text-mp-text-body">
+                    Ajoutez l'adresse suivante dans votre lecteur de flux (Feedly, Inoreader, NetNewsWire…) :
+                </p>
+                <p>
+                    <a href="/rss.xml" class="break-all text-mp-accent underline hover:text-mp-text-primary">
+                        https://www.miroirspolaires.fr/rss.xml
+                    </a>
+                </p>
+            </section>
+        </div>
+    </main>
+</BaseLayout>

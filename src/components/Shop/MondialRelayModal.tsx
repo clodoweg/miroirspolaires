@@ -176,7 +176,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         >
             <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-mp-accent/30 bg-mp-bg shadow-2xl">
                 {/* En-tête de la modale */}
-                <div className="flex items-center justify-between border-b border-white/10 bg-mp-ui-black/60 px-6 py-4">
+                <div className="flex items-center justify-between border-b border-mp-border-hover bg-mp-ui-black/60 px-6 py-4">
                     <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-full border border-mp-accent/30 bg-mp-accent/10 text-mp-accent">
                             <MapPin className="h-5 w-5" />
@@ -193,7 +193,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-full p-2 text-mp-text-muted transition-colors hover:bg-white/10 hover:text-white"
+                        className="rounded-full p-2 text-mp-text-muted transition-colors hover:bg-mp-surface hover:text-mp-text-heading"
                         aria-label="Fermer la fenêtre"
                     >
                         <X className="h-5 w-5" />
@@ -205,8 +205,8 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                     {/* Si le widget a rencontré une erreur ou est bloqué par un bloqueur de pub */}
                     {loadError ? (
                         <div className="space-y-4">
-                            <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
-                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                            <div className="flex items-start gap-3 rounded-xl border border-mp-accent/30 bg-mp-accent/10 p-4 text-xs text-mp-text-body">
+                                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-mp-accent" />
                                 <div>
                                     <p className="mb-1 font-semibold">Carte interactive indisponible</p>
                                     <p>
@@ -232,7 +232,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                                         placeholder="Ex: Tabac Presse des Étoiles"
                                         value={manualName}
                                         onChange={(e) => setManualName(e.target.value)}
-                                        className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
+                                        className="w-full rounded-lg border border-mp-border-hover bg-mp-surface px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
                                     />
                                 </div>
                                 <div>
@@ -249,7 +249,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                                         placeholder="Ex: 14 rue de la République"
                                         value={manualAddress}
                                         onChange={(e) => setManualAddress(e.target.value)}
-                                        className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
+                                        className="w-full rounded-lg border border-mp-border-hover bg-mp-surface px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
                                     />
                                 </div>
                                 <div className="grid grid-cols-2 gap-3">
@@ -267,7 +267,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                                             placeholder="Ex: 75001"
                                             value={manualZip}
                                             onChange={(e) => setManualZip(e.target.value)}
-                                            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
+                                            className="w-full rounded-lg border border-mp-border-hover bg-mp-surface px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
                                         />
                                     </div>
                                     <div>
@@ -284,7 +284,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                                             placeholder="Ex: Paris"
                                             value={manualCity}
                                             onChange={(e) => setManualCity(e.target.value)}
-                                            className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
+                                            className="w-full rounded-lg border border-mp-border-hover bg-mp-surface px-4 py-2.5 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-hidden"
                                         />
                                     </div>
                                 </div>
@@ -292,7 +292,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                                     <button
                                         type="button"
                                         onClick={onClose}
-                                        className="rounded-full border border-white/20 px-5 py-2.5 text-xs tracking-wider text-mp-text-muted uppercase hover:text-white"
+                                        className="rounded-full border border-mp-border-light px-5 py-2.5 text-xs tracking-wider text-mp-text-muted uppercase hover:text-mp-text-heading"
                                     >
                                         Annuler
                                     </button>
@@ -321,7 +321,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 </div>
 
                 {/* Pied de modale informatif */}
-                <div className="flex items-center justify-between border-t border-white/10 bg-mp-ui-black/60 px-6 py-3 text-xs text-mp-text-muted">
+                <div className="flex items-center justify-between border-t border-mp-border-hover bg-mp-ui-black/60 px-6 py-3 text-xs text-mp-text-muted">
                     <span>Réseau officiel Mondial Relay France</span>
                     <button
                         type="button"

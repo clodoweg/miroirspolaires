@@ -20,11 +20,14 @@
     "crossmatch-gaia": "node scripts/pipeline/crossmatch-variable-stars.mjs",
     "check-variable-stars": "node scripts/pipeline/check-variable-stars.mjs",
     "sync-asset-years": "node scripts/pipeline/migrate-asset-years.mjs",
+    "backup-db": "node scripts/db/backup-db.mjs",
+    "restore-db": "node scripts/db/restore-db.mjs",
     "update-catalogues": "node scripts/build/update-catalogue-snapshots.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.0",
     "@astrojs/react": "^7.1.2",
+    "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.4",
     "@astrojs/vercel": "^11.0.10",
     "@aws-sdk/client-s3": "^3.956.0",

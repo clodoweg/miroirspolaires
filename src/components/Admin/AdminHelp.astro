@@ -5,24 +5,21 @@
  * Responsabilité : rappeler à quoi sert la page, l'ordre des gestes et les pièges, pour ne pas dépendre de la
  * mémoire de l'utilisateur. Le contenu est passé en slot (titres `h3`, paragraphes, listes), mis en forme par `prose`.
  *
- * POURQUOI `<details
-    open={open}
-    class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 p-4 text-sm text-mp-text-secondary"
->` : repliable sans JavaScript ; ouvert par défaut, il se referme d'un clic.
+ * POURQUOI `<details>` : repliable sans JavaScript ; replié par défaut, il s'ouvre d'un clic sur « Mode d'emploi ».
  */
 interface Props {
-    /** Ouvert au chargement (par défaut). */
+    /** Ouvert au chargement (replié par défaut). */
     open?: boolean;
     /** Résumé affiché à côté du titre, visible même replié. */
     summary?: string;
 }
 
-const { open = true, summary } = Astro.props;
+const { open = false, summary } = Astro.props;
 ---
 
 <details
     open={open}
-    class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 p-4 text-sm text-mp-text-secondary [&_h3]:mt-4 [&_h3]:mb-1 [&_h3]:font-semibold [&_h3]:text-mp-text-heading [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mt-2 [&_strong]:text-mp-text-primary [&_ul]:list-disc [&_ul]:pl-5"
+    class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 px-4 py-1 text-sm text-mp-text-secondary open:pb-4"
 >
     <summary class="flex min-h-touch cursor-pointer list-none items-center gap-2 text-mp-text-heading">
         <span class="font-mono text-mp-accent transition-transform group-open:rotate-90" aria-hidden="true">
