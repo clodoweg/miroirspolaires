@@ -25,7 +25,7 @@ const SESSION = {
         carrier_type: 'relay',
         quantity: '1',
         is_preorder: 'true',
-        preorder_date: '2027-01-15',
+        preorder_month: '2027-01',
     },
 };
 
@@ -42,7 +42,7 @@ describe('confirmCheckoutSession', () => {
         retrieve.mockResolvedValue(SESSION);
         expect(await confirmCheckoutSession('cs_test_abcdefghij1', 'sk_test_x')).toEqual({
             isPreorder: true,
-            preorderDate: '2027-01-15',
+            preorderMonth: '2027-01',
             carrierType: 'relay',
         });
         expect(recordPaidOrder).toHaveBeenCalledWith(
