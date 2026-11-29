@@ -99,6 +99,7 @@ describe('Activation de la Boutique (isBoutiqueEnabled & getNavItems)', () => {
             // POURQUOI : le menu Boutique est une liste déroulante de produits, pour l'instant le seul livre.
             expect(items.find((i) => i.label === 'Boutique')).toEqual({
                 label: 'Boutique',
+                icon: 'boutique',
                 children: [{ label: 'Parmi les étoiles', href: '/boutique/parmi-les-etoiles' }],
             });
         } finally {
