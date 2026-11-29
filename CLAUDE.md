@@ -65,6 +65,7 @@ Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-va
 - Plusieurs scripts R2 ou Turso sont destructifs : `delete-dirs.mjs`, `upload_local_to_r2.js --delete-first` (entrée `mirror-r2` de l'admin), les imports Turso. Lire `.claude/rules/scripts.md` avant d'en lancer un.
 - Catalogues du ciel profond : le site lit `src/data/catalogues/<slug>.json` et n'interroge le CDS (`fetchCatalogueEntriesLive`) que pour un catalogue sans instantané. Modifier une requête ou la normalisation dans `src/lib/catalogues/fetch.ts` ne change rien au site tant que `npm run update-catalogues` n'a pas été relancé et son résultat committé.
 - CDS (SIMBAD, VizieR, Sesame, hips2fits, Aladin) : toujours passer par les routes de `src/config/upstream-routes.ts` (`querySimbadTap`, `queryVizierTable` de `src/lib/upstream/clients.ts`, `withUpstreamFailover`), jamais par une URL en dur. L'ordre choisi dans `/admin/donnees/routes-cds` est écrit dans `src/data/upstream-priority.json` et n'atteint la production qu'une fois committé. Les miroirs VizieR passent par ASU : une colonne absente répond 200 sans données, d'où l'erreur levée par `parseAsuTsv`.
+- Lettre d'information : la diffusion à tous les abonnés n'existe que sur l'admin distant (403 en `npm run dev`, qui n'envoie qu'à l'adresse de test), exige la page en ligne en production et ne part qu'une fois par publication (`src/lib/newsletter/dispatch.ts`, voir `docs/newsletter.md`). Le flux `/rss.xml` et l'admin lisent la même liste, `loadPublications()`.
 - La CSP est posée par `src/integrations/security-headers.mjs` (pas par `vercel.json` ni `public/_headers`, ignorés avec l'adaptateur). Toute nouvelle ressource externe chargée par le navigateur doit être ajoutée à `CSP_DIRECTIVES`, sinon elle est bloquée en production. Pas de gestionnaire inline (`onerror="…"`, `onclick`) ni d'URL `javascript:` : le build échoue (`script-src` sans `'unsafe-inline'`, empreintes des scripts inline calculées au build, voir `docs/architecture.md`).
 
 ## Standards de code
@@ -88,6 +89,7 @@ Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-va
 
 - `docs/conception-boutique.md` : conception de la boutique (Stripe Checkout, Mondial Relay).
 - `docs/admin-distant.md` : admin sur la Preview de `dev` (GitHub App, variables, phases à venir).
+- `docs/newsletter.md` : flux RSS, inscription par e-mail (double opt-in, Resend) et diffusion depuis `/admin/publication/diffusion`.
 - `docs/architecture.md` : rendu, pipeline d'images, worker, plugins, carte du ciel, admin, Turso, problèmes connus.
 - `docs/style-guide.md` : tokens, classes, typographie, thèmes.
 - `docs/audits/2026-05-performance-audit.md` : archive historique, ne fait pas autorité.

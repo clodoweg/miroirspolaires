@@ -1,0 +1,23 @@
+---
+/**
+ * Résultat de la confirmation : l'adresse est abonnée.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+---
+
+<BaseLayout
+    title="Inscription confirmée"
+    description="Votre inscription à la lettre d'information de Miroirs Polaires est confirmée."
+    breadcrumbLabel="Inscription confirmée"
+    noindex
+>
+    <main class="container-mp pb-16">
+        <PageHeader title="Inscription confirmée" align="center" />
+        <div class="max-w-screen-md mx-auto flex flex-col items-center gap-8 text-center text-mp-text-body">
+            <p>Merci ! Vous recevrez un e-mail à chaque nouvelle publication de Miroirs Polaires.</p>
+            <PrimaryButton href="/" label="Retour à l'accueil" />
+        </div>
+    </main>
+</BaseLayout>

@@ -18,6 +18,10 @@
 import { UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
 import { BOOK_PAGE_PATH } from '@/config/shop';
 import type { PickupRequest } from './pickup-codes';
+import { escapeHtml } from '@/utils/html';
+
+// POURQUOI : réexporté pour les appelants et tests existants ; la définition vit dans `@/utils/html`.
+export { escapeHtml };
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const DEFAULT_FROM = 'Miroirs Polaires <onboarding@resend.dev>';
@@ -33,21 +37,6 @@ interface OutgoingEmail {
 function readEnv(name: string): string | undefined {
     const value = (typeof process !== 'undefined' ? process.env[name] : undefined) ?? import.meta.env?.[name];
     return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
-}
-
-/**
- * Échappe une valeur avant de l'insérer dans du HTML.
- *
- * @param value - Texte brut.
- * @returns Le texte, sans caractère interprétable comme balise ou attribut.
- */
-export function escapeHtml(value: string): string {
-    return value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
 }
 
 async function sendEmail(email: OutgoingEmail): Promise<boolean> {

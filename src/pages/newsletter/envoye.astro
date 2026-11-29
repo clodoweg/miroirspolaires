@@ -1,0 +1,31 @@
+---
+/**
+ * Résultat de la demande d'inscription : l'e-mail de confirmation est parti.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+---
+
+<BaseLayout
+    title="Vérifiez votre boîte e-mail"
+    description="Confirmez votre inscription à la lettre d'information de Miroirs Polaires."
+    breadcrumbLabel="Vérifiez votre boîte e-mail"
+    noindex
+>
+    <main class="container-mp pb-16">
+        <PageHeader title="Vérifiez votre boîte e-mail" align="center" />
+        <div class="max-w-screen-md mx-auto flex flex-col gap-4 text-mp-text-body">
+            <p>
+                Si l'adresse est valide, un e-mail de confirmation vient de vous être envoyé. Ouvrez le lien qu'il
+                contient (valable 7 jours) pour terminer votre inscription.
+            </p>
+            <p class="text-mp-text-muted">
+                Rien reçu après quelques minutes ? Regardez dans les indésirables, ou
+                <a href="/newsletter" class="underline hover:text-mp-text-primary">
+                    réessayez
+                </a>
+                .
+            </p>
+        </div>
+    </main>
+</BaseLayout>

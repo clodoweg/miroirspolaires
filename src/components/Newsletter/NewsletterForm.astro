@@ -1,0 +1,48 @@
+---
+/**
+ * Formulaire d'inscription à la lettre d'information.
+ *
+ * Responsabilité : formulaire HTML classique (sans JavaScript) posté sur `/api/newsletter/subscribe`, qui
+ * redirige vers la page de résultat. Le champ `website` est un piège à robots, masqué pour les humains.
+ */
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+
+interface Props {
+    /** Identifiant du champ e-mail, unique dans la page. */
+    inputId?: string;
+}
+
+const { inputId = "newsletter-email" } = Astro.props;
+---
+
+<form action="/api/newsletter/subscribe" method="POST" class="flex flex-col gap-4">
+    <label for={inputId} class="block text-sm font-medium text-mp-text-body uppercase tracking-wider">
+        Votre adresse e-mail
+    </label>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+        <input
+            type="email"
+            name="email"
+            id={inputId}
+            required
+            maxlength="254"
+            autocomplete="email"
+            inputmode="email"
+            placeholder="prenom@exemple.fr"
+            class="min-h-touch w-full flex-1 bg-transparent border-b border-mp-text-muted/30 focus:border-mp-accent outline-hidden py-2 transition-colors duration-300 text-mp-text-body"
+        />
+        <PrimaryButton type="submit" label="S'abonner" class="min-h-touch shrink-0" />
+    </div>
+    <div class="hidden" aria-hidden="true">
+        <label for={`${inputId}-website`}>Ne pas remplir</label>
+        <input type="text" name="website" id={`${inputId}-website`} tabindex="-1" autocomplete="off" />
+    </div>
+    <p class="text-xs text-mp-text-muted">
+        Un e-mail de confirmation vous sera envoyé. Désinscription en un clic depuis chaque e-mail. Votre adresse sert
+        uniquement à ces envois (voir les{" "}
+        <a href="/mentions-legales#lettre-information" class="underline hover:text-mp-text-primary">
+            mentions légales
+        </a>
+        ).
+    </p>
+</form>
