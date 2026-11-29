@@ -35,6 +35,8 @@ export interface AdminPage {
     legacyHrefs?: string[];
     /** Présente dans le menu « Admin » de la barre de navigation du site. */
     inNavbar?: boolean;
+    /** Libellé dans ce menu, s'il diffère du groupe ou du libellé de la page. */
+    navbarLabel?: string;
 }
 
 export interface AdminSection {
@@ -277,6 +279,8 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 description: 'Demandes de remise en main propre : accepter, refuser, codes envoyés.',
                 availability: 'both',
                 inNavbar: true,
+                // POURQUOI : dans le menu du site, l'entrée mène à toute la boutique, pas seulement aux remises.
+                navbarLabel: 'Boutique',
             },
             {
                 id: 'shop-orders',

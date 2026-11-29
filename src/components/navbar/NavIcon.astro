@@ -1,0 +1,68 @@
+---
+/**
+ * Icône d'un menu de navigation (tracés au trait, style Lucide), pour les cartes du menu mobile.
+ *
+ * POURQUOI en SVG inline : le menu mobile est rendu côté serveur, sans React ni JavaScript.
+ */
+import type { NavIconName } from "../../config/navigation";
+
+interface Props {
+    name?: NavIconName;
+    class?: string;
+}
+
+const { name, class: className = "h-5 w-5" } = Astro.props;
+---
+
+<svg
+    class={className}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+>
+    {name === "portfolio" && (
+        <>
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="9" cy="9" r="2" />
+            <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+        </>
+    )}
+    {name === "contenus" && (
+        <>
+            <path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5" />
+            <path d="M8 7h8M8 11h6" />
+        </>
+    )}
+    {name === "boutique" && (
+        <>
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+            <path d="M3 6h18" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+        </>
+    )}
+    {name === "outils" && (
+        <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="m15.5 8.5-2 5-5 2 2-5Z" />
+        </>
+    )}
+    {name === "infos" && (
+        <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 16v-4M12 8h.01" />
+        </>
+    )}
+    {name === "admin" && (
+        <>
+            <rect x="3" y="3" width="7" height="9" rx="1" />
+            <rect x="14" y="3" width="7" height="5" rx="1" />
+            <rect x="14" y="12" width="7" height="9" rx="1" />
+            <rect x="3" y="16" width="7" height="5" rx="1" />
+        </>
+    )}
+    {!name && <circle cx="12" cy="12" r="3" />}
+</svg>
