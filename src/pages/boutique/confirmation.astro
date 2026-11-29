@@ -7,6 +7,8 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { CheckCircle2, Package, Mail, Sparkles, Compass, Home } from "lucide-react";
 import { SHOP_CONFIG, isBoutiqueEnabled } from "@/config/shop";
+import { confirmCheckoutSession } from "@/lib/shop/confirm-order";
+import { formatEstimatedMonth } from "@/lib/shop/inventory";
 
 export const prerender = false;
 
@@ -17,6 +19,12 @@ if (!isBoutiqueEnabled()) {
 }
 
 const book = SHOP_CONFIG.book;
+// POURQUOI : enregistre la vente même si le webhook Stripe a raté l'événement (idempotent).
+const confirmed = await confirmCheckoutSession(
+    Astro.url.searchParams.get("session_id"),
+    import.meta.env.STRIPE_SECRET_KEY || process.env.STRIPE_SECRET_KEY,
+);
+const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.preorderMonth) : null;
 ---
 
 <BaseLayout
@@ -39,8 +47,20 @@ const book = SHOP_CONFIG.book;
                 Merci pour votre commande !
             </h1>
             <p class="text-base sm:text-lg text-mp-text-body max-w-xl mx-auto">
-                Votre exemplaire de <strong class="text-mp-accent font-serif font-normal">{book.title}</strong> est
-                désormais réservé et en cours de préparation.
+                {confirmed?.isPreorder ? (
+                    <>
+                        Votre précommande de <strong class="text-mp-accent font-serif font-normal">{book.title}</strong>{" "}
+                        est enregistrée.
+                        {preorderMonth
+                            ? ` Livraison estimée : ${preorderMonth}.`
+                            : " Vous serez prévenu dès l'arrivée des exemplaires."}
+                    </>
+                ) : (
+                    <>
+                        Votre exemplaire de <strong class="text-mp-accent font-serif font-normal">{book.title}</strong>{" "}
+                        est désormais réservé et en cours de préparation.
+                    </>
+                )}
             </p>
         </div>
 

@@ -1,10 +1,10 @@
 /**
  * @file src/pages/api/shop/stripe-webhook.ts
- * @description Webhook Stripe de la boutique : marque `used` le code de remise en main propre d'une
- * commande terminée, pour que `/admin/boutique` l'affiche comme commandé.
+ * @description Webhook Stripe de la boutique : à chaque commande payée, enregistre la commande et sa sortie de stock
+ * (`recordPaidOrder`, `src/lib/shop/inventory.ts`) et marque `used` le code de remise en main propre.
  *
- * POURQUOI facultatif : `create-checkout-session.ts` refuse déjà un code dont la session est payée. Le
- * webhook tient seulement le tableau de bord à jour sans attendre une nouvelle tentative.
+ * POURQUOI la page de confirmation enregistre aussi la commande : si un événement se perd, la vente est quand
+ * même comptée quand l'acheteur revient de Stripe. Les deux chemins sont idempotents.
  *
  * OPTIONS ET EXEMPLES :
  * - Stripe › Développeurs › Webhooks › Ajouter un endpoint :
@@ -18,6 +18,7 @@
 import type { APIRoute } from 'astro';
 import Stripe from 'stripe';
 import { errorResponse, jsonResponse } from '../../../lib/api/http';
+import { orderFromCheckoutSession, recordPaidOrder } from '../../../lib/shop/inventory';
 import { markPickupCodeUsed } from '../../../lib/shop/pickup-codes';
 
 export const prerender = false;
@@ -50,15 +51,16 @@ export const POST: APIRoute = async ({ request }) => {
         return jsonResponse({ received: true });
     }
     const session = event.data.object;
+    const order = orderFromCheckoutSession(session);
     const pickupRequestId = session.metadata?.pickup_request_id;
-    if (!pickupRequestId) return jsonResponse({ received: true });
 
     try {
-        await markPickupCodeUsed(pickupRequestId, session.id, new Date());
+        if (order) await recordPaidOrder(order);
+        if (pickupRequestId) await markPickupCodeUsed(pickupRequestId, session.id, new Date());
         return jsonResponse({ received: true });
     } catch (error) {
         // POURQUOI 500 : Stripe renvoie l'événement plus tard, Turso aura peut-être répondu.
-        console.error('[api] stripe-webhook: mise à jour du code impossible', error);
+        console.error('[api] stripe-webhook: enregistrement de la commande impossible', error);
         return errorResponse(500, 'Erreur interne du serveur');
     }
 };

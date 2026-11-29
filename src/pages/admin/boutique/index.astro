@@ -5,6 +5,7 @@
  */
 import { isAdminGranted } from "@/lib/admin/auth/access";
 import AdminLayout from "@/layouts/AdminLayout.astro";
+import AdminHelp from "@/components/Admin/AdminHelp.astro";
 import PickupRequestsPanel from "@/components/Admin/PickupRequestsPanel";
 
 export const prerender = false;
@@ -19,5 +20,60 @@ if (!isAdminGranted(Astro.locals)) {
     description="Demandes de remise en main propre du livre."
     active="shop-pickup"
 >
-    <PickupRequestsPanel client:only="react" />
+    <PickupRequestsPanel client:only="react">
+        <AdminHelp summary="la remise gratuite, réservée aux personnes que vous acceptez">
+            <h3>Le parcours</h3>
+            <ol>
+                <li>
+                    Sur la page du livre, la personne choisit « Remise en main propre » puis « Demander une remise en
+                    main propre » : nom, e-mail et message (où et quand).
+                </li>
+                <li>
+                    Vous recevez un e-mail (adresse <code>SHOP_NOTIFY_EMAIL</code>) avec un lien vers cette page.
+                </li>
+                <li>
+                    <strong>Accepter</strong> : un code <code>MP-XXXX-XXXX</code>, valable 30 jours, part
+                    automatiquement par e-mail à la personne. Si l'e-mail n'a pas pu partir, le code s'affiche ici :
+                    transmettez-le vous-même.
+                </li>
+                <li>
+                    Elle saisit le code au moment de commander. Le paiement Stripe est lié à son e-mail et le code ne
+                    sert qu'à une seule commande payée.
+                </li>
+                <li>
+                    La commande apparaît dans <a href="/admin/boutique/commandes">Commandes</a> (« À remettre ») :
+                    convenez du lieu et de la date en répondant à son e-mail.
+                </li>
+            </ol>
+            <h3>Les boutons</h3>
+            <ul>
+                <li>
+                    <strong>Refuser</strong> : aucun e-mail ne part, prévenez la personne vous-même si besoin.
+                </li>
+                <li>
+                    <strong>Renvoyer le code</strong> : si la personne ne l'a pas reçu (pensez aux indésirables).
+                </li>
+                <li>
+                    <strong>Révoquer</strong> : le code ne marche plus. Un paiement déjà ouvert avec ce code reste
+                    payable.
+                </li>
+            </ul>
+            <h3>Les statuts</h3>
+            <p>
+                En attente → Code envoyé → Commandé (après le paiement, grâce au webhook Stripe). Ou Refusée, ou Code
+                révoqué.
+            </p>
+            <h3>À savoir</h3>
+            <ul>
+                <li>
+                    Contrairement au stock et aux commandes, les demandes ne sont pas séparées entre test et réel :
+                    <strong>avant le lancement, révoquez les codes créés pendant les tests</strong>.
+                </li>
+                <li>
+                    L'encadré « Configuration incomplète » liste les variables Vercel manquantes (Resend, webhook) sur
+                    ce déploiement.
+                </li>
+            </ul>
+        </AdminHelp>
+    </PickupRequestsPanel>
 </AdminLayout>

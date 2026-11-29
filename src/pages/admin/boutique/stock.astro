@@ -1,0 +1,89 @@
+---
+/**
+ * Stock du livre (registre Turso), arrivées, dons, corrections et précommande.
+ * Fonctionne en local et sur l'admin distant.
+ */
+import { isAdminGranted } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import AdminHelp from "@/components/Admin/AdminHelp.astro";
+import ShopStockPanel from "@/components/Admin/ShopStockPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+---
+
+<AdminLayout
+    title="Admin · Stock"
+    description="Stock du livre (registre Turso), arrivées, dons, corrections et précommande."
+    active="shop-stock"
+>
+    <ShopStockPanel client:only="react">
+        <AdminHelp summary="ce qui est disponible, et ce que la page du livre affiche">
+            <h3>Comment le stock est calculé</h3>
+            <p>
+                Le stock est la somme du <strong>registre</strong> en bas de page. On ne le modifie jamais directement :
+                on ajoute un mouvement. Une erreur se corrige par une « Correction », jamais en effaçant.
+            </p>
+            <ul>
+                <li>
+                    <strong>Arrivée de livres</strong> : exemplaires reçus de l'imprimeur.
+                </li>
+                <li>
+                    <strong>Don</strong> : exemplaire offert (indiquez à qui).
+                </li>
+                <li>
+                    <strong>Retour</strong> : livre revenu (rétractation, colis non retiré).
+                </li>
+                <li>
+                    <strong>Correction</strong> : écart d'inventaire, livre abîmé ou perdu. Nombre positif ou négatif,
+                    raison obligatoire.
+                </li>
+                <li>
+                    Les <strong>ventes</strong> et les <strong>annulations</strong> s'ajoutent toutes seules.
+                </li>
+            </ul>
+            <h3>Ce que voit le visiteur</h3>
+            <ul>
+                <li>Plus de 5 exemplaires : « En stock » (point vert).</li>
+                <li>5 ou moins : « Plus que N exemplaires avant réapprovisionnement » (orange).</li>
+                <li>
+                    Plus rien : « Épuisé » et le formulaire « Me prévenir du retour en stock » (voir
+                    <a href="/admin/boutique/alertes">Alertes de retour en stock</a>), sauf si la précommande est
+                    active.
+                </li>
+            </ul>
+            <h3>La précommande</h3>
+            <ul>
+                <li>
+                    Active : une fois le stock épuisé, le site prend encore des commandes, présentées comme des
+                    précommandes avec le <strong>mois de livraison estimé</strong>.
+                </li>
+                <li>
+                    Le <strong>maximum</strong> est le nombre de livres commandés à l'imprimeur. Au-delà, le livre passe
+                    en « Épuisé ». Sous 5 places, la page affiche « Plus que N exemplaires en précommande ».
+                </li>
+                <li>Inactive : sans stock, plus aucune commande.</li>
+            </ul>
+            <h3>Quand le tirage arrive</h3>
+            <ol>
+                <li>Enregistrez une « Arrivée de livres » : les précommandes sont servies en premier.</li>
+                <li>Mettez à jour le maximum pour le tirage suivant, ou désactivez la précommande.</li>
+                <li>
+                    Envoyez les précommandes depuis <a href="/admin/boutique/commandes">Commandes</a>.
+                </li>
+                <li>
+                    Prévenez les personnes inscrites depuis <a href="/admin/boutique/alertes">Alertes</a>.
+                </li>
+            </ol>
+            <h3>Test ou réel</h3>
+            <p>
+                La bascule en haut sépare les deux. Le site public (clé Stripe live) ne lit que le stock réel :
+                <strong>avant le lancement, saisissez le stock réel côté « Ventes réelles »</strong> et réglez la
+                précommande de ce côté-là aussi.
+            </p>
+        </AdminHelp>
+    </ShopStockPanel>
+</AdminLayout>

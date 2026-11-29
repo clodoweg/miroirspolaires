@@ -14,13 +14,10 @@
  * sert qu'à une commande payée.
  */
 
-/** Sous-ensemble du client libSQL utilisé ici (injectable dans les tests). */
-export interface PickupDatabase {
-    execute(statement: { sql: string; args?: (string | number | null)[] } | string): Promise<{
-        rows: ArrayLike<Record<string, unknown>>;
-        rowsAffected?: number;
-    }>;
-}
+import { resolveShopDatabase, type ShopDatabase } from './shop-database';
+
+/** Base de la boutique (alias conservé pour les appelants existants). */
+export type PickupDatabase = ShopDatabase;
 
 export type PickupRequestStatus = 'pending' | 'approved' | 'rejected' | 'revoked' | 'used';
 
@@ -57,7 +54,6 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_GROUP_LENGTH = 4;
 const CODE_PREFIX = 'MP';
 
-let defaultDatabase: Promise<PickupDatabase | null> | null = null;
 const preparedDatabases = new WeakSet<PickupDatabase>();
 
 /**
@@ -67,14 +63,7 @@ const preparedDatabases = new WeakSet<PickupDatabase>();
  * @returns La base à utiliser.
  */
 export async function resolvePickupDatabase(database?: PickupDatabase): Promise<PickupDatabase | null> {
-    if (database) return database;
-    // POURQUOI import dynamique : `@/lib/db` lève une exception sans TURSO_DATABASE_URL ; la boutique doit
-    // alors refuser proprement la remise en main propre au lieu de faire échouer toute la route.
-    defaultDatabase ??= import('@/lib/db').then(
-        (module) => module.db as unknown as PickupDatabase,
-        () => null,
-    );
-    return defaultDatabase;
+    return resolveShopDatabase(database);
 }
 
 async function ensureTable(database: PickupDatabase): Promise<void> {

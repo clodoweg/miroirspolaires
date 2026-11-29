@@ -1,0 +1,56 @@
+---
+/**
+ * Alertes « Me prévenir du retour en stock » : liste des inscrits (Turso) et envoi de l'e-mail de retour.
+ * Fonctionne en local et sur l'admin distant.
+ */
+import { isAdminGranted } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import AdminHelp from "@/components/Admin/AdminHelp.astro";
+import RestockAlertsPanel from "@/components/Admin/RestockAlertsPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+---
+
+<AdminLayout
+    title="Admin · Alertes de retour en stock"
+    description="Personnes à prévenir quand le livre revient en stock."
+    active="shop-alerts"
+>
+    <RestockAlertsPanel client:only="react">
+        <AdminHelp summary="les personnes à prévenir quand le livre revient">
+            <h3>D'où viennent ces adresses</h3>
+            <p>
+                Quand le livre est épuisé (et que la précommande est coupée ou pleine), la page du livre propose « Me
+                prévenir du retour en stock ». Chaque adresse n'est inscrite qu'une fois.
+            </p>
+            <h3>Quand le tirage arrive</h3>
+            <ol>
+                <li>
+                    Enregistrez l'arrivée des livres dans <a href="/admin/boutique/stock">Stock &amp; précommande</a>.
+                </li>
+                <li>Vérifiez que la page du livre n'affiche plus « Épuisé ».</li>
+                <li>
+                    Cliquez sur <strong>Prévenir tout le monde</strong> : chacun reçoit son propre e-mail « Parmi les
+                    étoiles est de retour » avec le lien vers la page du livre.
+                </li>
+            </ol>
+            <h3>À savoir</h3>
+            <ul>
+                <li>
+                    Après l'envoi, les adresses sont <strong>effacées</strong>, comme promis dans les mentions légales.
+                    En cas d'échec d'envoi, elles restent ici : réessayez.
+                </li>
+                <li>Si quelqu'un demande à être retiré de la liste : « Supprimer » sur sa ligne.</li>
+                <li>
+                    L'envoi passe par Resend : <code>RESEND_API_KEY</code> et <code>SHOP_EMAIL_FROM</code> doivent être
+                    définies sur ce déploiement.
+                </li>
+                <li>La bascule en haut sépare les inscriptions faites en test de celles du site réel.</li>
+            </ul>
+        </AdminHelp>
+    </RestockAlertsPanel>
+</AdminLayout>

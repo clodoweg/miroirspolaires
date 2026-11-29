@@ -35,6 +35,8 @@ export interface AdminPage {
     legacyHrefs?: string[];
     /** Présente dans le menu « Admin » de la barre de navigation du site. */
     inNavbar?: boolean;
+    /** Libellé dans ce menu, s'il diffère du groupe ou du libellé de la page. */
+    navbarLabel?: string;
 }
 
 export interface AdminSection {
@@ -66,6 +68,9 @@ export type AdminPageId =
     | 'cache'
     | 'scripts'
     | 'shop-pickup'
+    | 'shop-orders'
+    | 'shop-stock'
+    | 'shop-alerts'
     | 'publication'
     | 'journal'
     | 'diagnostic';
@@ -275,6 +280,29 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 description: 'Demandes de remise en main propre : accepter, refuser, codes envoyés.',
                 availability: 'both',
                 inNavbar: true,
+                // POURQUOI : dans le menu du site, l'entrée mène à toute la boutique, pas seulement aux remises.
+                navbarLabel: 'Boutique',
+            },
+            {
+                id: 'shop-orders',
+                label: 'Commandes',
+                href: '/admin/boutique/commandes',
+                description: 'Commandes payées : envois Mondial Relay, remises en main propre, précommandes.',
+                availability: 'both',
+            },
+            {
+                id: 'shop-stock',
+                label: 'Stock & précommande',
+                href: '/admin/boutique/stock',
+                description: 'Stock, arrivées de livres, dons, corrections et mode précommande.',
+                availability: 'both',
+            },
+            {
+                id: 'shop-alerts',
+                label: 'Alertes de retour en stock',
+                href: '/admin/boutique/alertes',
+                description: 'Personnes à prévenir quand le livre revient en stock, et envoi de l’e-mail.',
+                availability: 'both',
             },
         ],
     },
