@@ -5,6 +5,7 @@ import {
     addStockMovement,
     decideAvailability,
     formatEstimatedMonth,
+    getOrderableQuantity,
     getPreorderSettings,
     getShopAvailability,
     getShopMode,
@@ -14,6 +15,7 @@ import {
     listOrders,
     listStockMovements,
     orderFromCheckoutSession,
+    parsePreorderLimit,
     parseShopMode,
     recordPaidOrder,
     savePreorderSettings,
@@ -27,7 +29,7 @@ function memoryDatabase(): ShopDatabase {
 }
 
 const NOW = new Date('2026-11-29T10:00:00Z');
-const NO_PREORDER = { enabled: false, estimatedMonth: null };
+const NO_PREORDER = { enabled: false, estimatedMonth: null, limit: null };
 
 function order(overrides: Partial<PaidOrderInput> = {}): PaidOrderInput {
     return {
@@ -71,16 +73,48 @@ describe('mode, dates et disponibilité (logique pure)', () => {
         expect(formatEstimatedMonth(null)).toBeNull();
     });
 
+    const PREORDER_50 = { enabled: true, estimatedMonth: '2027-01', limit: 50 };
+
     it.each([
         [{ stock: 5, quantity: 2, preorder: NO_PREORDER }, 'available'],
         [{ stock: 2, quantity: 2, preorder: NO_PREORDER }, 'available'],
         [{ stock: 1, quantity: 2, preorder: NO_PREORDER }, 'insufficient'],
         [{ stock: 0, quantity: 1, preorder: NO_PREORDER }, 'sold_out'],
         [{ stock: -3, quantity: 1, preorder: NO_PREORDER }, 'sold_out'],
-        [{ stock: 0, quantity: 1, preorder: { enabled: true, estimatedMonth: '2027-01' } }, 'preorder'],
-        [{ stock: 1, quantity: 3, preorder: { enabled: true, estimatedMonth: '2027-01' } }, 'preorder'],
+        [{ stock: 0, quantity: 1, preorder: PREORDER_50 }, 'preorder'],
+        [{ stock: 1, quantity: 3, preorder: PREORDER_50 }, 'preorder'],
+        [{ stock: -49, quantity: 1, preorder: PREORDER_50 }, 'preorder'],
+        [{ stock: -49, quantity: 2, preorder: PREORDER_50 }, 'insufficient'],
+        [{ stock: -50, quantity: 1, preorder: PREORDER_50 }, 'sold_out'],
+        [{ stock: 0, quantity: 1, preorder: { ...PREORDER_50, limit: null } }, 'sold_out'],
     ])('décide %o → %s', (input, status) => {
         expect(decideAvailability(input).status).toBe(status);
+    });
+
+    it('compte les exemplaires encore commandables, précommandes comprises', () => {
+        expect(getOrderableQuantity(3, NO_PREORDER)).toBe(3);
+        expect(getOrderableQuantity(-2, NO_PREORDER)).toBe(0);
+        expect(getOrderableQuantity(-10, PREORDER_50)).toBe(40);
+        expect(getOrderableQuantity(2, PREORDER_50)).toBe(52);
+        expect(getOrderableQuantity(-60, PREORDER_50)).toBe(0);
+        expect(decideAvailability({ stock: -48, quantity: 5, preorder: PREORDER_50 })).toEqual({
+            status: 'insufficient',
+            stock: -48,
+            remaining: 2,
+        });
+    });
+
+    it.each([
+        [50, 50],
+        ['12', 12],
+        [0, null],
+        [1.5, null],
+        [10_001, null],
+        ['', null],
+        [null, null],
+        ['beaucoup', null],
+    ])('lit le maximum de précommandes %o → %o', (value, expected) => {
+        expect(parsePreorderLimit(value)).toBe(expected);
     });
 
     it('extrait une commande d’une session Stripe terminée', () => {
@@ -244,26 +278,26 @@ describe('stock et commandes (SQL réel, base en mémoire)', () => {
         expect(summary).toMatchObject({ stock: 4, soldShipped: 0, soldPickup: 1 });
     });
 
-    it('enregistre la précommande, exige un mois pour l’activer', async () => {
+    it('enregistre la précommande, exige un mois et un maximum pour l’activer', async () => {
         const database = memoryDatabase();
-        expect(await getPreorderSettings('live', database)).toEqual({ enabled: false, estimatedMonth: null });
+        const off = { enabled: false, estimatedMonth: null, limit: null };
+        expect(await getPreorderSettings('live', database)).toEqual(off);
         await expect(
-            savePreorderSettings('live', { enabled: true, estimatedMonth: null }, NOW, database),
+            savePreorderSettings('live', { enabled: true, estimatedMonth: null, limit: 50 }, NOW, database),
         ).rejects.toThrow('mois');
         await expect(
-            savePreorderSettings('live', { enabled: false, estimatedMonth: '2027-13' }, NOW, database),
+            savePreorderSettings('live', { enabled: true, estimatedMonth: '2027-01', limit: null }, NOW, database),
+        ).rejects.toThrow('maximum');
+        await expect(
+            savePreorderSettings('live', { enabled: false, estimatedMonth: '2027-13', limit: null }, NOW, database),
         ).rejects.toThrow('invalide');
-        expect(await savePreorderSettings('live', { enabled: true, estimatedMonth: '2027-01' }, NOW, database)).toEqual(
-            { enabled: true, estimatedMonth: '2027-01' },
-        );
-        expect(await getPreorderSettings('test', database)).toEqual({ enabled: false, estimatedMonth: null });
-        expect(await getShopAvailability('live', database)).toEqual({
-            stock: 0,
-            preorder: { enabled: true, estimatedMonth: '2027-01' },
-        });
-        expect(await savePreorderSettings('live', { enabled: false, estimatedMonth: null }, NOW, database)).toEqual({
-            enabled: false,
-            estimatedMonth: null,
-        });
+        await expect(
+            savePreorderSettings('live', { enabled: false, estimatedMonth: null, limit: -1 }, NOW, database),
+        ).rejects.toThrow('invalide');
+        const on = { enabled: true, estimatedMonth: '2027-01', limit: 50 };
+        expect(await savePreorderSettings('live', on, NOW, database)).toEqual(on);
+        expect(await getPreorderSettings('test', database)).toEqual(off);
+        expect(await getShopAvailability('live', database)).toEqual({ stock: 0, preorder: on });
+        expect(await savePreorderSettings('live', off, NOW, database)).toEqual(off);
     });
 });

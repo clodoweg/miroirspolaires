@@ -33,6 +33,8 @@ export interface BookAvailability {
     preorderEnabled: boolean;
     /** Mois de livraison estimé des précommandes, déjà mis en forme (« janvier 2027 »). */
     preorderMonth: string | null;
+    /** Exemplaires encore commandables : stock, plus les places de précommande restantes (`getOrderableQuantity`). */
+    orderable: number;
 }
 
 export interface ShippingCarrier {

@@ -2,7 +2,8 @@
  * GET /api/admin/shop/stock?mode=test|live : stock, chiffres, registre des mouvements et réglages de précommande.
  * POST /api/admin/shop/stock : ajoute un mouvement saisi à la main.
  *   Body JSON `{ mode, kind: 'restock' | 'gift' | 'return' | 'adjustment', quantity, note?, recipient? }`.
- * PUT /api/admin/shop/stock : enregistre la précommande. Body JSON `{ mode, preorderEnabled, preorderMonth: 'AAAA-MM' }`.
+ * PUT /api/admin/shop/stock : enregistre la précommande. Body JSON `{ mode, preorderEnabled, preorderMonth: 'AAAA-MM', preorderLimit }` ; le mois et le maximum
+ *   (tirage commandé à l'imprimeur) sont obligatoires pour activer la précommande.
  *
  * Admin local et distant (Turso partagé avec la production). `mode` sépare les paiements de test des ventes réelles ;
  * absent, c'est celui de la clé Stripe du déploiement.
@@ -16,7 +17,9 @@ import {
     getPreorderSettings,
     getShopMode,
     getStockSummary,
+    MAX_PREORDER_LIMIT,
     normalizeEstimatedMonth,
+    parsePreorderLimit,
     listStockMovements,
     parseShopMode,
     savePreorderSettings,
@@ -93,11 +96,22 @@ export const PUT: APIRoute = async ({ locals, request }) => {
     if (body.preorderEnabled && month === null) {
         return jsonResponse({ error: 'Indiquez un mois de livraison estimé pour activer la précommande.' }, 400);
     }
+    const rawLimit = body.preorderLimit === '' || body.preorderLimit == null ? null : body.preorderLimit;
+    const limit = rawLimit === null ? null : parsePreorderLimit(rawLimit);
+    if (rawLimit !== null && limit === null) {
+        return jsonResponse(
+            { error: `Le maximum de précommandes doit être un entier entre 1 et ${MAX_PREORDER_LIMIT}.` },
+            400,
+        );
+    }
+    if (body.preorderEnabled && limit === null) {
+        return jsonResponse({ error: 'Indiquez un maximum de précommandes pour activer la précommande.' }, 400);
+    }
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
     try {
         const preorder = await savePreorderSettings(
             modeFrom(body.mode),
-            { enabled: body.preorderEnabled, estimatedMonth: month },
+            { enabled: body.preorderEnabled, estimatedMonth: month, limit },
             new Date(),
         );
         return jsonResponse({ preorder });

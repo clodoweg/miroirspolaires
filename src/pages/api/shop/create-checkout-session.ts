@@ -101,8 +101,8 @@ export const POST: APIRoute = async ({ request, url }) => {
         return errorResponse(409, 'Le livre est épuisé pour le moment.');
     }
     if (availability.status === 'insufficient') {
-        const plural = availability.stock > 1 ? 's' : '';
-        return errorResponse(409, `Il ne reste que ${availability.stock} exemplaire${plural} disponible${plural}.`);
+        const plural = availability.remaining > 1 ? 's' : '';
+        return errorResponse(409, `Il ne reste que ${availability.remaining} exemplaire${plural} disponible${plural}.`);
     }
     const preorderMonth = availability.status === 'preorder' ? availability.estimatedMonth : null;
 

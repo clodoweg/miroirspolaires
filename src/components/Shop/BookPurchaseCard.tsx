@@ -51,11 +51,14 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
 
     const stock = availability?.stock ?? null;
     const preorderEnabled = availability?.preorderEnabled ?? false;
-    const isSoldOut = stock !== null && stock <= 0 && !preorderEnabled;
-    // POURQUOI : sans précommande, on ne laisse pas choisir plus d'exemplaires qu'il n'en reste.
-    const maxQuantity = stock !== null && !preorderEnabled ? Math.max(1, Math.min(MAX_QUANTITY, stock)) : MAX_QUANTITY;
-    const isPreorder = stock !== null && preorderEnabled && quantity > stock;
+    // POURQUOI : stock, plus les places de précommande restantes ; on ne laisse pas choisir au-delà.
+    const orderable = availability?.orderable ?? MAX_QUANTITY;
+    const isSoldOut = availability !== null && orderable <= 0;
+    const maxQuantity = Math.max(1, Math.min(MAX_QUANTITY, orderable));
+    const isPreorder = stock !== null && preorderEnabled && !isSoldOut && quantity > stock;
     const isLowStock = stock !== null && stock > 0 && stock <= LOW_STOCK_THRESHOLD;
+    const preorderPlacesLeft = stock !== null ? orderable - Math.max(stock, 0) : 0;
+    const isLastPreorderPlaces = isPreorder && preorderPlacesLeft <= LOW_STOCK_THRESHOLD;
 
     const handleCheckout = async () => {
         setErrorMessage(null);
@@ -128,7 +131,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 </div>
             </div>
 
-            {(isLowStock || isSoldOut || (stock !== null && preorderEnabled && stock < MAX_QUANTITY)) && (
+            {(isLowStock || isSoldOut || (stock !== null && preorderEnabled && !isSoldOut && stock < MAX_QUANTITY)) && (
                 <div className="space-y-1 mt-3! text-xs">
                     {isLowStock && (
                         <p className="font-semibold text-mp-accent">
@@ -146,9 +149,11 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                             {availability?.preorderMonth
                                 ? ` · livraison estimée en ${availability.preorderMonth}.`
                                 : ' · mois de livraison communiqué par e-mail.'}
+                            {isLastPreorderPlaces &&
+                                ` Plus que ${preorderPlacesLeft} exemplaire${preorderPlacesLeft > 1 ? 's' : ''} en précommande.`}
                         </p>
                     )}
-                    {!isPreorder && stock !== null && stock > 0 && preorderEnabled && (
+                    {!isPreorder && stock !== null && stock > 0 && preorderEnabled && orderable > stock && (
                         <p className="text-mp-text-muted">
                             Au-delà de {stock} exemplaire{stock > 1 ? 's' : ''}, la commande devient une précommande.
                         </p>
@@ -196,14 +201,18 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 </span>
                 <div className="space-y-2.5" role="radiogroup" aria-labelledby="book-shipping-mode-label">
                     {activeCarriers.map((carrier: ShippingCarrier) => {
-                        const isSelected = selectedCarrierId === carrier.id;
+                        // POURQUOI : en rupture de stock, aucun mode de livraison n'est sélectionnable.
+                        const isSelected = !isSoldOut && selectedCarrierId === carrier.id;
                         return (
                             <label
                                 key={carrier.id}
-                                className={`relative flex cursor-pointer items-start gap-4 rounded-xl border p-4 transition-all duration-200 ${
-                                    isSelected
-                                        ? 'border-mp-accent bg-mp-accent/10 shadow-glow'
-                                        : 'border-white/10 bg-white/5 hover:border-white/20'
+                                aria-disabled={isSoldOut}
+                                className={`relative flex items-start gap-4 rounded-xl border p-4 transition-all duration-200 ${
+                                    isSoldOut
+                                        ? 'cursor-not-allowed border-white/10 bg-white/5 opacity-50'
+                                        : isSelected
+                                          ? 'cursor-pointer border-mp-accent bg-mp-accent/10 shadow-glow'
+                                          : 'cursor-pointer border-white/10 bg-white/5 hover:border-white/20'
                                 }`}
                             >
                                 <input
@@ -211,6 +220,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                                     name="carrier"
                                     value={carrier.id}
                                     checked={isSelected}
+                                    disabled={isSoldOut}
                                     onChange={() => setSelectedCarrierId(carrier.id)}
                                     className="mt-1 accent-[#D4B483]"
                                 />
@@ -276,7 +286,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 </div>
 
                 {/* POURQUOI hors du label du transporteur : le bloc a ses propres champs et labels, qu'on ne peut pas imbriquer. */}
-                {selectedCarrier?.requiresPriorAgreement && (
+                {selectedCarrier?.requiresPriorAgreement && !isSoldOut && (
                     <PickupCodeSection
                         code={pickupCode}
                         onCodeChange={(code) => {
