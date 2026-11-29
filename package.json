@@ -20,6 +20,8 @@
     "crossmatch-gaia": "node scripts/pipeline/crossmatch-variable-stars.mjs",
     "check-variable-stars": "node scripts/pipeline/check-variable-stars.mjs",
     "sync-asset-years": "node scripts/pipeline/migrate-asset-years.mjs",
+    "backup-db": "node scripts/db/backup-db.mjs",
+    "restore-db": "node scripts/db/restore-db.mjs",
     "update-catalogues": "node scripts/build/update-catalogue-snapshots.mjs"
   },
   "dependencies": {

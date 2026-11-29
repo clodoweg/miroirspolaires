@@ -28,7 +28,7 @@ node scripts/build/generate-web-images.mjs [--dry-run] [--upload] [--only=astro,
 node scripts/audit/lighthouse-runner.mjs [--target=local|prod]   # prod par défaut
 ```
 
-Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-variable-stars`, `crossmatch-gaia`, `check-variable-stars` (lecture seule), `sync-asset-years` (`-- --dry-run`). `update-catalogues` (`-- --missing`, `-- --only=messier`) écrit les instantanés de `src/data/catalogues/`, sans toucher Turso.
+Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-variable-stars`, `crossmatch-gaia`, `check-variable-stars` (lecture seule), `sync-asset-years` (`-- --dry-run`). `backup-db` (lecture seule sur Turso ; `-- --upload` vers le bucket R2 privé des sauvegardes) et `restore-db` (`-- --dry-run` ou `-- --confirm`, voir `docs/architecture.md`). `update-catalogues` (`-- --missing`, `-- --only=messier`) écrit les instantanés de `src/data/catalogues/`, sans toucher Turso.
 
 ## Carte des dossiers
 
