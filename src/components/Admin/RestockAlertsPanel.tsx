@@ -5,7 +5,7 @@
  * (`GET /api/admin/shop/restock-alerts`), leur envoyer l'e-mail de retour en une fois, ce qui efface leurs adresses,
  * ou supprimer une inscription à la demande de la personne (`POST`).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
@@ -40,17 +40,18 @@ async function fetchAlerts(mode: ShopMode | null): Promise<AlertsResponse | { er
 /**
  * Panneau des alertes, avec ses propres fournisseurs (îlot autonome).
  *
+ * @param props.children - Mode d'emploi de la page, rendu sous le titre.
  * @returns Le panneau.
  */
-export default function RestockAlertsPanel() {
+export default function RestockAlertsPanel({ children }: { children?: ReactNode }) {
     return (
         <AdminProviders>
-            <RestockAlertsInner />
+            <RestockAlertsInner>{children}</RestockAlertsInner>
         </AdminProviders>
     );
 }
 
-function RestockAlertsInner() {
+function RestockAlertsInner({ children }: { children?: ReactNode }) {
     const toast = useToast();
     const confirm = useConfirm();
     const [mode, setMode] = useState<ShopMode | null>(null);
@@ -148,6 +149,7 @@ function RestockAlertsInner() {
                     </button>
                 }
             />
+            {children}
             {mode && <ShopModeToggle value={mode} environmentMode={data?.environmentMode ?? null} onChange={setMode} />}
 
             {loadError ? (

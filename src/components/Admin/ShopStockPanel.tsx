@@ -5,7 +5,7 @@
  * (arrivée de livres, don, retour, correction : `POST`), activer ou couper la précommande avec son mois de livraison
  * estimée (`PUT`), et montrer le registre des mouvements. Les ventes s'y ajoutent seules au paiement.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
@@ -69,17 +69,18 @@ async function fetchStock(mode: ShopMode | null): Promise<StockResponse | { erro
 /**
  * Panneau du stock, avec ses propres fournisseurs (îlot autonome).
  *
+ * @param props.children - Mode d'emploi de la page, rendu sous le titre.
  * @returns Le panneau.
  */
-export default function ShopStockPanel() {
+export default function ShopStockPanel({ children }: { children?: ReactNode }) {
     return (
         <AdminProviders>
-            <ShopStockInner />
+            <ShopStockInner>{children}</ShopStockInner>
         </AdminProviders>
     );
 }
 
-function ShopStockInner() {
+function ShopStockInner({ children }: { children?: ReactNode }) {
     const toast = useToast();
     const confirm = useConfirm();
     const [mode, setMode] = useState<ShopMode | null>(null);
@@ -198,6 +199,7 @@ function ShopStockInner() {
                     </button>
                 }
             />
+            {children}
 
             {mode && <ShopModeToggle value={mode} environmentMode={data?.environmentMode ?? null} onChange={setMode} />}
 
