@@ -125,7 +125,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
     return (
         <div className="space-y-6 rounded-2xl border border-mp-accent/30 bg-mp-bg/95 p-6 shadow-2xl backdrop-blur-md md:p-8">
             {/* Titre et Prix unitaire */}
-            <div className="border-b border-white/10 pb-3">
+            <div className="border-b border-mp-border-hover pb-3">
                 {SHOP_CONFIG.promoBadge && !isSoldOut && (
                     <div className="mb-3">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
@@ -182,13 +182,13 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 la ligne de quantité et le bloc qui la suit. */}
             <div className={`mt-3! items-center justify-between text-sm ${isSoldOut ? 'hidden' : 'flex'}`}>
                 <span className="font-medium text-mp-text-body">Nombre d'exemplaires</span>
-                <div className="flex items-center gap-3 rounded-full border border-white/10 bg-white/5 p-1">
+                <div className="flex items-center gap-3 rounded-full border border-mp-border-hover bg-mp-surface p-1">
                     <button
                         type="button"
                         onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                         disabled={quantity <= 1}
                         aria-label="Diminuer la quantité"
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-mp-text-muted transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-mp-text-muted transition-colors hover:bg-mp-surface hover:text-mp-text-heading disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                         -
                     </button>
@@ -200,7 +200,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                         onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
                         disabled={quantity >= maxQuantity}
                         aria-label="Augmenter la quantité"
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-mp-text-muted transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-mp-text-muted transition-colors hover:bg-mp-surface hover:text-mp-text-heading disabled:opacity-30 disabled:hover:bg-transparent"
                     >
                         +
                     </button>
@@ -228,10 +228,10 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                                 aria-disabled={isSoldOut}
                                 className={`relative flex items-start gap-4 rounded-xl border p-4 transition-all duration-200 ${
                                     isSoldOut
-                                        ? 'cursor-not-allowed border-white/10 bg-white/5 opacity-50'
+                                        ? 'cursor-not-allowed border-mp-border-hover bg-mp-surface opacity-50'
                                         : isSelected
                                           ? 'cursor-pointer border-mp-accent bg-mp-accent/10 shadow-glow'
-                                          : 'cursor-pointer border-white/10 bg-white/5 hover:border-white/20'
+                                          : 'cursor-pointer border-mp-border-hover bg-mp-surface hover:border-mp-border-light'
                                 }`}
                             >
                                 <input
@@ -248,7 +248,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                                         <span className="flex items-center gap-2 text-sm font-semibold text-mp-text-heading">
                                             {carrier.name}
                                             {carrier.estimatedDays && (
-                                                <span className="rounded-sm bg-white/10 px-2 py-0.5 text-[10px] font-normal text-mp-text-muted">
+                                                <span className="rounded-sm bg-mp-surface px-2 py-0.5 text-[10px] font-normal text-mp-text-muted">
                                                     {carrier.estimatedDays}
                                                 </span>
                                             )}
@@ -263,9 +263,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
 
                                     {/* Section spécifique Mondial Relay avec sélection du point */}
                                     {carrier.type === 'relay' && isSelected && (
-                                        <div className="mt-3 border-t border-white/10 pt-3">
+                                        <div className="mt-3 border-t border-mp-border-hover pt-3">
                                             {selectedRelay ? (
-                                                <div className="flex items-start justify-between gap-3 rounded-lg border border-emerald-500/30 bg-black/40 p-3">
+                                                <div className="flex items-start justify-between gap-3 rounded-lg border border-emerald-500/30 bg-mp-surface p-3">
                                                     <div className="flex items-start gap-2.5">
                                                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                                                         <div className="text-xs">
@@ -325,7 +325,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
             )}
 
             {/* Récapitulatif Total & Bouton de Paiement */}
-            <div className="space-y-4 border-t border-white/10 pt-3">
+            <div className="space-y-4 border-t border-mp-border-hover pt-3">
                 <div className={`space-y-1.5 text-xs text-mp-text-muted ${isSoldOut ? 'hidden' : ''}`}>
                     <div className="flex justify-between">
                         <span>
@@ -337,7 +337,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                         <span>Frais d'expédition ({selectedCarrier?.name})</span>
                         <span className="font-mono text-mp-text-body">{shippingPrice.toFixed(2)} €</span>
                     </div>
-                    <div className="flex justify-between border-t border-white/5 pt-2 font-serif text-base text-mp-text-heading">
+                    <div className="flex justify-between border-t border-mp-border pt-2 font-serif text-base text-mp-text-heading">
                         <span>Total TTC</span>
                         <span className="font-mono text-xl font-light text-mp-accent">{grandTotal} €</span>
                     </div>
@@ -378,7 +378,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                         <ShieldCheck className="h-4 w-4 text-mp-accent" />
                         <span>Paiement 100% sécurisé via Stripe</span>
                     </div>
-                    <div className="flex items-center gap-3 text-[10px] text-white/50">
+                    <div className="flex items-center gap-3 text-[10px] text-mp-text-muted">
                         <span>CB</span>
                         <span>•</span>
                         <span>Visa</span>
