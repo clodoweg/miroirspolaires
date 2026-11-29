@@ -31,4 +31,9 @@ describe('getAdminNavItem', () => {
             '/admin/publication',
         ]);
     });
+
+    it('nomme « Boutique » l’entrée de la boutique', () => {
+        const shop = getAdminNavItem('remote')?.children?.find((child) => child.href === '/admin/boutique');
+        expect(shop?.label).toBe('Boutique');
+    });
 });
