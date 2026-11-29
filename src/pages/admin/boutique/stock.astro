@@ -1,0 +1,23 @@
+---
+/**
+ * Stock du livre (registre Turso), arrivées, dons, corrections et précommande.
+ * Fonctionne en local et sur l'admin distant.
+ */
+import { isAdminGranted } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import ShopStockPanel from "@/components/Admin/ShopStockPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+---
+
+<AdminLayout
+    title="Admin · Stock"
+    description="Stock du livre (registre Turso), arrivées, dons, corrections et précommande."
+    active="shop-stock"
+>
+    <ShopStockPanel client:only="react" />
+</AdminLayout>

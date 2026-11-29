@@ -9,7 +9,8 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { BookPurchaseCard } from "@/components/Shop/BookPurchaseCard";
-import { SHOP_CONFIG, isBoutiqueEnabled } from "@/config/shop";
+import { SHOP_CONFIG, isBoutiqueEnabled, type BookAvailability } from "@/config/shop";
+import { formatEstimatedDate, getShopAvailability, getShopMode } from "@/lib/shop/inventory";
 import { ShieldCheck } from "lucide-react";
 
 export const prerender = false;
@@ -24,6 +25,19 @@ const book = SHOP_CONFIG.book;
 const brandId = import.meta.env.PUBLIC_MONDIAL_RELAY_BRAND_ID || "BDTEST13";
 const coverImage = book.images.find((img) => img.isCover) || book.images[0];
 const pageCount = parseInt(book.specs.find((spec) => spec.label === "Pagination")?.value ?? "", 10);
+
+// POURQUOI sans échec : si Turso ne répond pas, la page s'affiche quand même ; le paiement refusera proprement.
+let availability: BookAvailability | null = null;
+try {
+    const { stock, preorder } = await getShopAvailability(getShopMode());
+    availability = {
+        stock,
+        preorderEnabled: preorder.enabled,
+        preorderDate: formatEstimatedDate(preorder.estimatedDate),
+    };
+} catch (error) {
+    console.error("[boutique] lecture du stock impossible", error);
+}
 
 const headerStats = [
     { icon: "file-text", value: pageCount, label: "pages" },
@@ -86,7 +100,7 @@ const headerStats = [
             <!-- Colonne Droite : Bloc de Commande Interactif & Rassurance (5 col) -->
             <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
                 <!-- Composant React interactif de commande -->
-                <BookPurchaseCard client:idle brandId={brandId} />
+                <BookPurchaseCard client:idle brandId={brandId} availability={availability} />
 
                 <!-- Encadré d'engagement & rassurance -->
                 <div class="p-5 rounded-2xl border border-white/10 bg-mp-bg-secondary/70 text-xs space-y-3.5">

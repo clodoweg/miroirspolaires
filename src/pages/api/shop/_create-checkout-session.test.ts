@@ -12,6 +12,13 @@ const { createSession, retrieveSession, expireSession, pickup } = vi.hoisted(() 
     },
 }));
 
+const { getShopAvailability } = vi.hoisted(() => ({ getShopAvailability: vi.fn() }));
+
+vi.mock('../../../lib/shop/inventory', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../lib/shop/inventory')>()),
+    getShopAvailability,
+}));
+
 vi.mock('../../../lib/shop/pickup-codes', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../lib/shop/pickup-codes')>()),
     ...pickup,
@@ -75,6 +82,8 @@ describe('POST /api/shop/create-checkout-session', () => {
         Object.values(pickup).forEach((mock) => mock.mockReset());
         pickup.resolvePickupDatabase.mockResolvedValue({});
         pickup.findUsablePickupCode.mockResolvedValue(APPROVED);
+        getShopAvailability.mockReset();
+        getShopAvailability.mockResolvedValue({ stock: 50, preorder: { enabled: false, estimatedDate: null } });
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });
 
@@ -228,5 +237,48 @@ describe('POST /api/shop/create-checkout-session', () => {
         const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
         expect(response.status).toBe(502);
         expect(JSON.stringify(await response.json())).not.toContain('secret account detail');
+    });
+
+    describe('stock et précommande', () => {
+        it('refuse une commande quand le livre est épuisé', async () => {
+            getShopAvailability.mockResolvedValue({ stock: 0, preorder: { enabled: false, estimatedDate: null } });
+            const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
+            expect(response.status).toBe(409);
+            expect((await response.json()).error).toContain('épuisé');
+            expect(createSession).not.toHaveBeenCalled();
+        });
+
+        it('refuse une quantité supérieure au stock restant', async () => {
+            getShopAvailability.mockResolvedValue({ stock: 1, preorder: { enabled: false, estimatedDate: null } });
+            const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY, quantity: 3 });
+            expect(response.status).toBe(409);
+            expect((await response.json()).error).toContain('1 exemplaire disponible');
+        });
+
+        it('accepte une précommande et la signale à Stripe', async () => {
+            getShopAvailability.mockResolvedValue({
+                stock: 0,
+                preorder: { enabled: true, estimatedDate: '2027-01-15' },
+            });
+            const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
+            expect(response.status).toBe(200);
+            const params = createSession.mock.calls[0][0];
+            expect(params.metadata).toMatchObject({ is_preorder: 'true', preorder_date: '2027-01-15' });
+            expect(params.line_items[0].price_data.product_data.name).toMatch(/^Précommande/);
+            expect(params.line_items[0].price_data.product_data.description).toContain('15 janvier 2027');
+        });
+
+        it('lit le stock du jeu de données de la clé Stripe', async () => {
+            vi.stubEnv('STRIPE_SECRET_KEY', 'sk_live_dummy');
+            await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
+            expect(getShopAvailability).toHaveBeenCalledWith('live');
+        });
+
+        it('renvoie 503 si le stock est illisible', async () => {
+            getShopAvailability.mockRejectedValue(new Error('turso down'));
+            const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
+            expect(response.status).toBe(503);
+            expect(JSON.stringify(await response.json())).not.toContain('turso');
+        });
     });
 });

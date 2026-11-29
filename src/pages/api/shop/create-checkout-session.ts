@@ -15,6 +15,10 @@
  *   ou `{ carrierId: "remise_main_propre", quantity: 1, pickupCode: "MP-7K4Q-X9RT" }`
  *   Réponse JSON : `{ url: "https://checkout.stripe.com/c/pay/..." }`
  *
+ * STOCK : le stock et la précommande sont lus dans Turso (`src/lib/shop/inventory.ts`, jeu de données `test` ou `live`
+ * d'après la clé Stripe). Sans stock suffisant, la commande est refusée (409), sauf si la précommande est active :
+ * elle passe alors en précommande (`is_preorder`, `preorder_date` dans les métadonnées).
+ *
  * REMISE EN MAIN PROPRE : le code, délivré par l'auteur depuis `/admin/boutique`, est vérifié dans Turso
  * (`findUsablePickupCode`). La session Checkout impose l'e-mail de la demande. Une session précédente
  * encore ouverte pour ce code est expirée, une session déjà payée le rend inutilisable : le code ne sert
@@ -39,6 +43,13 @@ import {
     resolvePickupDatabase,
     type PickupRequest,
 } from '../../../lib/shop/pickup-codes';
+import {
+    decideAvailability,
+    formatEstimatedDate,
+    getShopAvailability,
+    getShopMode,
+    type Availability,
+} from '../../../lib/shop/inventory';
 
 export const prerender = false;
 
@@ -78,6 +89,23 @@ export const POST: APIRoute = async ({ request, url }) => {
         }
     }
 
+    let availability: Availability;
+    try {
+        const { stock, preorder } = await getShopAvailability(getShopMode(stripeSecretKey));
+        availability = decideAvailability({ stock, quantity: safeQuantity, preorder });
+    } catch (error) {
+        console.error('[api] create-checkout-session: lecture du stock impossible', error);
+        return errorResponse(503, 'Le paiement est momentanément indisponible.');
+    }
+    if (availability.status === 'sold_out') {
+        return errorResponse(409, 'Le livre est épuisé pour le moment.');
+    }
+    if (availability.status === 'insufficient') {
+        const plural = availability.stock > 1 ? 's' : '';
+        return errorResponse(409, `Il ne reste que ${availability.stock} exemplaire${plural} disponible${plural}.`);
+    }
+    const preorderDate = availability.status === 'preorder' ? availability.estimatedDate : null;
+
     const stripe = new Stripe(stripeSecretKey);
 
     let pickupRequest: PickupRequest | null = null;
@@ -116,6 +144,11 @@ export const POST: APIRoute = async ({ request, url }) => {
         quantity: String(safeQuantity),
     };
 
+    if (availability.status === 'preorder') {
+        metadata.is_preorder = 'true';
+        if (preorderDate) metadata.preorder_date = preorderDate;
+    }
+
     if (pickupRequest) {
         metadata.pickup_request_id = pickupRequest.id;
         metadata.pickup_code = pickupRequest.code ?? '';
@@ -142,8 +175,11 @@ export const POST: APIRoute = async ({ request, url }) => {
                 price_data: {
                     currency: 'eur',
                     product_data: {
-                        name: book.title,
-                        description: book.subtitle,
+                        name: availability.status === 'preorder' ? `Précommande · ${book.title}` : book.title,
+                        description:
+                            availability.status === 'preorder'
+                                ? `Livraison estimée : ${formatEstimatedDate(preorderDate) ?? 'date communiquée par e-mail'}`
+                                : book.subtitle,
                     },
                     unit_amount: Math.round(book.price * 100), // En centimes d'euros
                 },
