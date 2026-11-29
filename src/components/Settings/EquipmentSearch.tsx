@@ -78,13 +78,13 @@ export default function EquipmentSearch<T extends { id: string; brand: string; n
                         }}
                         onFocus={() => setOpen(true)}
                         placeholder={placeholder}
-                        className="w-full rounded-md border border-mp-glass-border bg-mp-bg-secondary py-2 pr-3 pl-9 text-sm text-mp-text-primary placeholder:text-mp-text-muted focus:border-mp-accent focus:outline-hidden"
+                        className="w-full rounded-md border border-mp-border-light bg-mp-bg-secondary py-2 pr-3 pl-9 text-sm text-mp-text-primary placeholder:text-mp-text-muted focus:border-mp-accent focus:outline-hidden"
                     />
                 </div>
             </label>
 
             {open && results.length > 0 && (
-                <ul className="absolute right-0 left-0 z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-mp-glass-border bg-mp-bg-secondary shadow-lg">
+                <ul className="absolute right-0 left-0 z-20 mt-1 max-h-64 overflow-y-auto rounded-md border border-mp-border-light bg-mp-bg-secondary shadow-lg">
                     {results.map((item) => (
                         <li key={item.id}>
                             <button
@@ -107,7 +107,7 @@ export default function EquipmentSearch<T extends { id: string; brand: string; n
             )}
 
             {open && query.trim() && results.length === 0 && (
-                <div className="absolute right-0 left-0 z-20 mt-1 rounded-md border border-mp-glass-border bg-mp-bg-secondary p-3 text-xs text-mp-text-muted">
+                <div className="absolute right-0 left-0 z-20 mt-1 rounded-md border border-mp-border-light bg-mp-bg-secondary p-3 text-xs text-mp-text-muted">
                     Aucun résultat. Saisis les valeurs manuellement.
                 </div>
             )}
