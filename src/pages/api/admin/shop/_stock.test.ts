@@ -43,7 +43,7 @@ describe('API admin du stock', () => {
     it('renvoie le stock du mode demandé, ou celui de la clé Stripe par défaut', async () => {
         inventory.getStockSummary.mockResolvedValue({ stock: 3 });
         inventory.listStockMovements.mockResolvedValue([]);
-        inventory.getPreorderSettings.mockResolvedValue({ enabled: false, estimatedDate: null });
+        inventory.getPreorderSettings.mockResolvedValue({ enabled: false, estimatedMonth: null });
         const body = await (await call(GET, 'GET', undefined, '?mode=live')).json();
         expect(body).toMatchObject({ mode: 'live', environmentMode: 'test', summary: { stock: 3 } });
         expect(inventory.getStockSummary).toHaveBeenCalledWith('live');
@@ -86,18 +86,18 @@ describe('API admin du stock', () => {
     });
 
     it('enregistre la précommande après validation', async () => {
-        inventory.savePreorderSettings.mockResolvedValue({ enabled: true, estimatedDate: '2027-01-15' });
-        const response = await call(PUT, 'PUT', { mode: 'live', preorderEnabled: true, preorderDate: '2027-01-15' });
-        expect((await response.json()).preorder).toEqual({ enabled: true, estimatedDate: '2027-01-15' });
+        inventory.savePreorderSettings.mockResolvedValue({ enabled: true, estimatedMonth: '2027-01' });
+        const response = await call(PUT, 'PUT', { mode: 'live', preorderEnabled: true, preorderMonth: '2027-01' });
+        expect((await response.json()).preorder).toEqual({ enabled: true, estimatedMonth: '2027-01' });
         expect(inventory.savePreorderSettings).toHaveBeenCalledWith(
             'live',
-            { enabled: true, estimatedDate: '2027-01-15' },
+            { enabled: true, estimatedMonth: '2027-01' },
             expect.any(Date),
         );
         expect((await call(PUT, 'PUT', { preorderEnabled: 'oui' })).status).toBe(400);
-        expect((await call(PUT, 'PUT', { preorderEnabled: true, preorderDate: '' })).status).toBe(400);
-        expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderDate: '15/01/2027' })).status).toBe(400);
+        expect((await call(PUT, 'PUT', { preorderEnabled: true, preorderMonth: '' })).status).toBe(400);
+        expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: '01/2027' })).status).toBe(400);
         inventory.savePreorderSettings.mockRejectedValueOnce(new Error('x'));
-        expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderDate: null })).status).toBe(500);
+        expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: null })).status).toBe(500);
     });
 });

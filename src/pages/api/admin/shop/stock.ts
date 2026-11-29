@@ -2,7 +2,7 @@
  * GET /api/admin/shop/stock?mode=test|live : stock, chiffres, registre des mouvements et réglages de précommande.
  * POST /api/admin/shop/stock : ajoute un mouvement saisi à la main.
  *   Body JSON `{ mode, kind: 'restock' | 'gift' | 'return' | 'adjustment', quantity, note?, recipient? }`.
- * PUT /api/admin/shop/stock : enregistre la précommande. Body JSON `{ mode, preorderEnabled, preorderDate }`.
+ * PUT /api/admin/shop/stock : enregistre la précommande. Body JSON `{ mode, preorderEnabled, preorderMonth: 'AAAA-MM' }`.
  *
  * Admin local et distant (Turso partagé avec la production). `mode` sépare les paiements de test des ventes réelles ;
  * absent, c'est celui de la clé Stripe du déploiement.
@@ -16,7 +16,7 @@ import {
     getPreorderSettings,
     getShopMode,
     getStockSummary,
-    isValidIsoDate,
+    normalizeEstimatedMonth,
     listStockMovements,
     parseShopMode,
     savePreorderSettings,
@@ -85,18 +85,19 @@ export const PUT: APIRoute = async ({ locals, request }) => {
     if (!body || typeof body.preorderEnabled !== 'boolean') {
         return jsonResponse({ error: 'Réglages de précommande invalides.' }, 400);
     }
-    const date = body.preorderDate === '' || body.preorderDate == null ? null : body.preorderDate;
-    if (date !== null && !isValidIsoDate(date)) {
-        return jsonResponse({ error: 'Date de livraison estimée invalide.' }, 400);
+    const rawMonth = body.preorderMonth === '' || body.preorderMonth == null ? null : body.preorderMonth;
+    const month = rawMonth === null ? null : normalizeEstimatedMonth(rawMonth);
+    if (rawMonth !== null && !month) {
+        return jsonResponse({ error: 'Mois de livraison estimé invalide.' }, 400);
     }
-    if (body.preorderEnabled && date === null) {
-        return jsonResponse({ error: 'Indiquez une date de livraison estimée pour activer la précommande.' }, 400);
+    if (body.preorderEnabled && month === null) {
+        return jsonResponse({ error: 'Indiquez un mois de livraison estimé pour activer la précommande.' }, 400);
     }
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
     try {
         const preorder = await savePreorderSettings(
             modeFrom(body.mode),
-            { enabled: body.preorderEnabled, estimatedDate: date },
+            { enabled: body.preorderEnabled, estimatedMonth: month },
             new Date(),
         );
         return jsonResponse({ preorder });

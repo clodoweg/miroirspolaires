@@ -43,9 +43,11 @@ const dateFormat = new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'Europe/Paris',
 });
 const euros = (cents: number) => `${(cents / 100).toFixed(2)} €`;
-// POURQUOI local : importer `formatEstimatedDate` d'`inventory.ts` tirerait le client Turso dans le bundle du navigateur.
-const formatDay = (isoDate: string) =>
-    new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`));
+// POURQUOI local : importer `formatEstimatedMonth` d'`inventory.ts` tirerait le client Turso dans le bundle du navigateur.
+const formatMonth = (month: string) =>
+    new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(`${month.slice(0, 7)}-01T00:00:00Z`),
+    );
 
 async function fetchOrders(mode: ShopMode | null): Promise<OrdersResponse | { error: string }> {
     try {
@@ -187,7 +189,8 @@ function ShopOrdersInner() {
                                     </span>
                                     {order.isPreorder && (
                                         <span className="rounded-full border border-mp-accent/40 bg-mp-accent/15 px-2 py-0.5 text-[11px] text-mp-accent">
-                                            Précommande{order.preorderDate ? ` · ${formatDay(order.preorderDate)}` : ''}
+                                            Précommande
+                                            {order.preorderMonth ? ` · ${formatMonth(order.preorderMonth)}` : ''}
                                         </span>
                                     )}
                                     <span className="text-xs text-mp-text-muted">

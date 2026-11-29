@@ -17,7 +17,7 @@
  *
  * STOCK : le stock et la précommande sont lus dans Turso (`src/lib/shop/inventory.ts`, jeu de données `test` ou `live`
  * d'après la clé Stripe). Sans stock suffisant, la commande est refusée (409), sauf si la précommande est active :
- * elle passe alors en précommande (`is_preorder`, `preorder_date` dans les métadonnées).
+ * elle passe alors en précommande (`is_preorder`, `preorder_month` dans les métadonnées).
  *
  * REMISE EN MAIN PROPRE : le code, délivré par l'auteur depuis `/admin/boutique`, est vérifié dans Turso
  * (`findUsablePickupCode`). La session Checkout impose l'e-mail de la demande. Une session précédente
@@ -45,7 +45,7 @@ import {
 } from '../../../lib/shop/pickup-codes';
 import {
     decideAvailability,
-    formatEstimatedDate,
+    formatEstimatedMonth,
     getShopAvailability,
     getShopMode,
     type Availability,
@@ -104,7 +104,7 @@ export const POST: APIRoute = async ({ request, url }) => {
         const plural = availability.stock > 1 ? 's' : '';
         return errorResponse(409, `Il ne reste que ${availability.stock} exemplaire${plural} disponible${plural}.`);
     }
-    const preorderDate = availability.status === 'preorder' ? availability.estimatedDate : null;
+    const preorderMonth = availability.status === 'preorder' ? availability.estimatedMonth : null;
 
     const stripe = new Stripe(stripeSecretKey);
 
@@ -146,7 +146,7 @@ export const POST: APIRoute = async ({ request, url }) => {
 
     if (availability.status === 'preorder') {
         metadata.is_preorder = 'true';
-        if (preorderDate) metadata.preorder_date = preorderDate;
+        if (preorderMonth) metadata.preorder_month = preorderMonth;
     }
 
     if (pickupRequest) {
@@ -178,7 +178,7 @@ export const POST: APIRoute = async ({ request, url }) => {
                         name: availability.status === 'preorder' ? `Précommande · ${book.title}` : book.title,
                         description:
                             availability.status === 'preorder'
-                                ? `Livraison estimée : ${formatEstimatedDate(preorderDate) ?? 'date communiquée par e-mail'}`
+                                ? `Livraison estimée : ${formatEstimatedMonth(preorderMonth) ?? 'communiquée par e-mail'}`
                                 : book.subtitle,
                     },
                     unit_amount: Math.round(book.price * 100), // En centimes d'euros

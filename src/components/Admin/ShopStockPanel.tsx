@@ -2,7 +2,7 @@
  * Stock et précommande du livre (`/admin/boutique/stock`).
  *
  * Responsabilité : afficher le stock et ses chiffres (`GET /api/admin/shop/stock`), saisir les mouvements manuels
- * (arrivée de livres, don, retour, correction : `POST`), activer ou couper la précommande avec sa date de livraison
+ * (arrivée de livres, don, retour, correction : `POST`), activer ou couper la précommande avec son mois de livraison
  * estimée (`PUT`), et montrer le registre des mouvements. Les ventes s'y ajoutent seules au paiement.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -46,9 +46,11 @@ const dateFormat = new Intl.DateTimeFormat('fr-FR', {
     timeStyle: 'short',
     timeZone: 'Europe/Paris',
 });
-// POURQUOI local : importer `formatEstimatedDate` d'`inventory.ts` tirerait le client Turso dans le bundle du navigateur.
-const formatDay = (isoDate: string) =>
-    new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${isoDate}T00:00:00Z`));
+// POURQUOI local : importer `formatEstimatedMonth` d'`inventory.ts` tirerait le client Turso dans le bundle du navigateur.
+const formatMonth = (month: string) =>
+    new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(`${month.slice(0, 7)}-01T00:00:00Z`),
+    );
 const INPUT_CLASSES =
     'min-h-touch rounded-md border border-mp-glass-border bg-transparent px-3 text-sm text-mp-text-primary';
 
@@ -96,7 +98,7 @@ function ShopStockInner() {
         }
         setData(result);
         setMode(result.mode);
-        setPreorderDraft({ enabled: result.preorder.enabled, date: result.preorder.estimatedDate ?? '' });
+        setPreorderDraft({ enabled: result.preorder.enabled, date: result.preorder.estimatedMonth ?? '' });
         setLoadError(null);
     }, []);
 
@@ -162,7 +164,7 @@ function ShopStockInner() {
             confirmLabel: 'Enregistrer',
         });
         if (!accepted) return;
-        if (await send('PUT', { preorderEnabled: preorderDraft.enabled, preorderDate: preorderDraft.date || null })) {
+        if (await send('PUT', { preorderEnabled: preorderDraft.enabled, preorderMonth: preorderDraft.date || null })) {
             toast.success('Précommande enregistrée.');
         }
     };
@@ -209,8 +211,8 @@ function ShopStockInner() {
                     <h2 className="font-sans text-base font-semibold text-mp-text-heading">Précommande</h2>
                     <p className="text-sm text-mp-text-secondary">
                         Active : quand le stock est épuisé, le site prend toujours les commandes et les présente comme
-                        des précommandes, avec la date de livraison estimée. Inactive : sans stock, le livre est «
-                        Épuisé ».
+                        des précommandes, avec le mois de livraison estimé. Inactive : sans stock, le livre est « Épuisé
+                        ».
                     </p>
                     <div className="flex flex-wrap items-center gap-4">
                         <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-primary">
@@ -224,9 +226,12 @@ function ShopStockInner() {
                             Précommande active
                         </label>
                         <label className="flex items-center gap-2 text-sm text-mp-text-secondary">
-                            Livraison estimée
+                            Mois de livraison estimé
+                            {/* POURQUOI placeholder : Safari et Firefox desktop affichent un champ texte à la place du sélecteur de mois. */}
                             <input
-                                type="date"
+                                type="month"
+                                placeholder="AAAA-MM"
+                                pattern="\\d{4}-\\d{2}"
                                 value={preorderDraft.date}
                                 onChange={(event) =>
                                     setPreorderDraft((current) => ({ ...current, date: event.target.value }))
@@ -245,8 +250,8 @@ function ShopStockInner() {
                     </div>
                     <p className="text-xs text-mp-text-muted">
                         Actuellement : {data.preorder.enabled ? 'active' : 'inactive'}
-                        {data.preorder.estimatedDate
-                            ? `, livraison estimée le ${formatDay(data.preorder.estimatedDate)}`
+                        {data.preorder.estimatedMonth
+                            ? `, livraison estimée en ${formatMonth(data.preorder.estimatedMonth)}`
                             : ''}
                         .
                     </p>

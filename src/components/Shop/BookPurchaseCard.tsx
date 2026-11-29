@@ -143,9 +143,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     {isPreorder && (
                         <p className="rounded-lg border border-mp-accent/30 bg-mp-accent/10 p-3 text-mp-text-body">
                             <strong className="text-mp-text-heading">Précommande</strong>
-                            {availability?.preorderDate
-                                ? ` · livraison estimée le ${availability.preorderDate}.`
-                                : ' · date de livraison communiquée par e-mail.'}
+                            {availability?.preorderMonth
+                                ? ` · livraison estimée en ${availability.preorderMonth}.`
+                                : ' · mois de livraison communiqué par e-mail.'}
                         </p>
                     )}
                     {!isPreorder && stock !== null && stock > 0 && preorderEnabled && (

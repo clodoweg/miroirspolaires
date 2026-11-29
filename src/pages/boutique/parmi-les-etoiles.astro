@@ -10,7 +10,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { BookPurchaseCard } from "@/components/Shop/BookPurchaseCard";
 import { SHOP_CONFIG, isBoutiqueEnabled, type BookAvailability } from "@/config/shop";
-import { formatEstimatedDate, getShopAvailability, getShopMode } from "@/lib/shop/inventory";
+import { formatEstimatedMonth, getShopAvailability, getShopMode } from "@/lib/shop/inventory";
 import { ShieldCheck } from "lucide-react";
 
 export const prerender = false;
@@ -33,7 +33,7 @@ try {
     availability = {
         stock,
         preorderEnabled: preorder.enabled,
-        preorderDate: formatEstimatedDate(preorder.estimatedDate),
+        preorderMonth: formatEstimatedMonth(preorder.estimatedMonth),
     };
 } catch (error) {
     console.error("[boutique] lecture du stock impossible", error);

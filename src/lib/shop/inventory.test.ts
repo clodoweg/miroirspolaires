@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest';
 import {
     addStockMovement,
     decideAvailability,
-    formatEstimatedDate,
+    formatEstimatedMonth,
     getPreorderSettings,
     getShopAvailability,
     getShopMode,
     getStockLevel,
     getStockSummary,
-    isValidIsoDate,
+    normalizeEstimatedMonth,
     listOrders,
     listStockMovements,
     orderFromCheckoutSession,
@@ -27,7 +27,7 @@ function memoryDatabase(): ShopDatabase {
 }
 
 const NOW = new Date('2026-11-29T10:00:00Z');
-const NO_PREORDER = { enabled: false, estimatedDate: null };
+const NO_PREORDER = { enabled: false, estimatedMonth: null };
 
 function order(overrides: Partial<PaidOrderInput> = {}): PaidOrderInput {
     return {
@@ -44,7 +44,7 @@ function order(overrides: Partial<PaidOrderInput> = {}): PaidOrderInput {
         relay: 'Tabac de la Gare, 1 rue de la Gare, 75001 PARIS',
         pickupRequestId: null,
         isPreorder: false,
-        preorderDate: null,
+        preorderMonth: null,
         ...overrides,
     };
 }
@@ -60,12 +60,15 @@ describe('mode, dates et disponibilité (logique pure)', () => {
     });
 
     it('valide et met en forme les dates estimées', () => {
-        expect(isValidIsoDate('2027-01-15')).toBe(true);
-        expect(isValidIsoDate('2027-02-30')).toBe(false);
-        expect(isValidIsoDate('15/01/2027')).toBe(false);
-        expect(isValidIsoDate(20270115)).toBe(false);
-        expect(formatEstimatedDate('2027-01-15')).toBe('15 janvier 2027');
-        expect(formatEstimatedDate(null)).toBeNull();
+        expect(normalizeEstimatedMonth('2027-01')).toBe('2027-01');
+        expect(normalizeEstimatedMonth('2027-01-15')).toBe('2027-01');
+        expect(normalizeEstimatedMonth('2027-13')).toBeNull();
+        expect(normalizeEstimatedMonth('2027-00')).toBeNull();
+        expect(normalizeEstimatedMonth('01/2027')).toBeNull();
+        expect(normalizeEstimatedMonth(202701)).toBeNull();
+        expect(formatEstimatedMonth('2027-01')).toBe('janvier 2027');
+        expect(formatEstimatedMonth('2027-01-15')).toBe('janvier 2027');
+        expect(formatEstimatedMonth(null)).toBeNull();
     });
 
     it.each([
@@ -74,8 +77,8 @@ describe('mode, dates et disponibilité (logique pure)', () => {
         [{ stock: 1, quantity: 2, preorder: NO_PREORDER }, 'insufficient'],
         [{ stock: 0, quantity: 1, preorder: NO_PREORDER }, 'sold_out'],
         [{ stock: -3, quantity: 1, preorder: NO_PREORDER }, 'sold_out'],
-        [{ stock: 0, quantity: 1, preorder: { enabled: true, estimatedDate: '2027-01-15' } }, 'preorder'],
-        [{ stock: 1, quantity: 3, preorder: { enabled: true, estimatedDate: '2027-01-15' } }, 'preorder'],
+        [{ stock: 0, quantity: 1, preorder: { enabled: true, estimatedMonth: '2027-01' } }, 'preorder'],
+        [{ stock: 1, quantity: 3, preorder: { enabled: true, estimatedMonth: '2027-01' } }, 'preorder'],
     ])('décide %o → %s', (input, status) => {
         expect(decideAvailability(input).status).toBe(status);
     });
@@ -97,7 +100,7 @@ describe('mode, dates et disponibilité (logique pure)', () => {
                 relay_zipcode: '75001',
                 relay_city: 'PARIS',
                 is_preorder: 'true',
-                preorder_date: '2027-01-15',
+                preorder_month: '2027-01',
             },
         };
         expect(orderFromCheckoutSession(session)).toMatchObject({
@@ -108,8 +111,19 @@ describe('mode, dates et disponibilité (logique pure)', () => {
             relay: 'Tabac, 1 rue X, 75001 PARIS',
             customerPhone: '',
             isPreorder: true,
-            preorderDate: '2027-01-15',
+            preorderMonth: '2027-01',
         });
+        // POURQUOI : sessions créées avant le passage au mois, avec une date complète.
+        expect(
+            orderFromCheckoutSession({
+                ...session,
+                metadata: {
+                    ...session.metadata,
+                    preorder_month: undefined as unknown as string,
+                    preorder_date: '2027-03-15',
+                },
+            })?.preorderMonth,
+        ).toBe('2027-03');
         expect(orderFromCheckoutSession({ ...session, status: 'open' })).toBeNull();
         expect(orderFromCheckoutSession({ ...session, metadata: { carrier_type: 'relay' } })).toBeNull();
         expect(orderFromCheckoutSession({ ...session, metadata: null })).toBeNull();
@@ -181,7 +195,7 @@ describe('stock et commandes (SQL réel, base en mémoire)', () => {
 
     it('fait passer le stock sous zéro avec les précommandes, puis les sert à l’arrivée', async () => {
         const database = memoryDatabase();
-        await recordPaidOrder(order({ isPreorder: true, preorderDate: '2027-01-15' }), database);
+        await recordPaidOrder(order({ isPreorder: true, preorderMonth: '2027-01' }), database);
         let summary = await getStockSummary('test', database);
         expect(summary.stock).toBe(-2);
         expect(summary.pendingPreorders).toBe(2);
@@ -230,26 +244,26 @@ describe('stock et commandes (SQL réel, base en mémoire)', () => {
         expect(summary).toMatchObject({ stock: 4, soldShipped: 0, soldPickup: 1 });
     });
 
-    it('enregistre la précommande, exige une date pour l’activer', async () => {
+    it('enregistre la précommande, exige un mois pour l’activer', async () => {
         const database = memoryDatabase();
-        expect(await getPreorderSettings('live', database)).toEqual({ enabled: false, estimatedDate: null });
+        expect(await getPreorderSettings('live', database)).toEqual({ enabled: false, estimatedMonth: null });
         await expect(
-            savePreorderSettings('live', { enabled: true, estimatedDate: null }, NOW, database),
-        ).rejects.toThrow('date');
+            savePreorderSettings('live', { enabled: true, estimatedMonth: null }, NOW, database),
+        ).rejects.toThrow('mois');
         await expect(
-            savePreorderSettings('live', { enabled: false, estimatedDate: '2027-13-01' }, NOW, database),
+            savePreorderSettings('live', { enabled: false, estimatedMonth: '2027-13' }, NOW, database),
         ).rejects.toThrow('invalide');
-        expect(
-            await savePreorderSettings('live', { enabled: true, estimatedDate: '2027-01-15' }, NOW, database),
-        ).toEqual({ enabled: true, estimatedDate: '2027-01-15' });
-        expect(await getPreorderSettings('test', database)).toEqual({ enabled: false, estimatedDate: null });
+        expect(await savePreorderSettings('live', { enabled: true, estimatedMonth: '2027-01' }, NOW, database)).toEqual(
+            { enabled: true, estimatedMonth: '2027-01' },
+        );
+        expect(await getPreorderSettings('test', database)).toEqual({ enabled: false, estimatedMonth: null });
         expect(await getShopAvailability('live', database)).toEqual({
             stock: 0,
-            preorder: { enabled: true, estimatedDate: '2027-01-15' },
+            preorder: { enabled: true, estimatedMonth: '2027-01' },
         });
-        expect(await savePreorderSettings('live', { enabled: false, estimatedDate: null }, NOW, database)).toEqual({
+        expect(await savePreorderSettings('live', { enabled: false, estimatedMonth: null }, NOW, database)).toEqual({
             enabled: false,
-            estimatedDate: null,
+            estimatedMonth: null,
         });
     });
 });

@@ -31,8 +31,8 @@ export const LOW_STOCK_THRESHOLD = 5;
 export interface BookAvailability {
     stock: number;
     preorderEnabled: boolean;
-    /** Date de livraison estimée des précommandes, déjà mise en forme (« 15 janvier 2027 »). */
-    preorderDate: string | null;
+    /** Mois de livraison estimé des précommandes, déjà mis en forme (« janvier 2027 »). */
+    preorderMonth: string | null;
 }
 
 export interface ShippingCarrier {

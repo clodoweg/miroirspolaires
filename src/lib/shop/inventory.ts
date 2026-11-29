@@ -44,8 +44,8 @@ export interface StockMovement {
 
 export interface PreorderSettings {
     enabled: boolean;
-    /** Date de livraison estimée (`AAAA-MM-JJ`), affichée sur la page et dans Stripe. */
-    estimatedDate: string | null;
+    /** Mois de livraison estimé (`AAAA-MM`), affiché sur la page et dans Stripe. */
+    estimatedMonth: string | null;
 }
 
 export interface StockSummary {
@@ -72,7 +72,7 @@ export interface ShopOrder {
     relay: string;
     pickupRequestId: string | null;
     isPreorder: boolean;
-    preorderDate: string | null;
+    preorderMonth: string | null;
     status: OrderStatus;
     trackingNumber: string;
     statusChangedAt: string | null;
@@ -93,19 +93,19 @@ export interface PaidOrderInput {
     relay: string;
     pickupRequestId: string | null;
     isPreorder: boolean;
-    preorderDate: string | null;
+    preorderMonth: string | null;
 }
 
 export type Availability =
     | { status: 'available'; stock: number }
-    | { status: 'preorder'; stock: number; estimatedDate: string | null }
+    | { status: 'preorder'; stock: number; estimatedMonth: string | null }
     | { status: 'insufficient'; stock: number }
     | { status: 'sold_out'; stock: number };
 
 const MOVEMENTS = 'shop_stock_movements';
 const ORDERS = 'shop_orders';
 const SETTINGS = 'shop_settings';
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_PATTERN = /^(\d{4})-(\d{2})(?:-\d{2})?$/;
 const FIELD_LIMITS = { note: 300, recipient: 120, tracking: 60 } as const;
 const MAX_MOVEMENT_QUANTITY = 10_000;
 
@@ -113,6 +113,7 @@ const preparedDatabases = new WeakSet<ShopDatabase>();
 
 async function ensureTables(database: ShopDatabase): Promise<void> {
     if (preparedDatabases.has(database)) return;
+    // POURQUOI `preorder_date` (colonne et réglage) : nom d'origine, gardé ; la valeur est désormais un mois `AAAA-MM`.
     await database.execute(
         `CREATE TABLE IF NOT EXISTS ${SETTINGS} (
             mode TEXT NOT NULL,
@@ -205,27 +206,31 @@ export function parseShopMode(value: unknown): ShopMode | null {
 }
 
 /**
- * Indique si une date est au format `AAAA-MM-JJ` et existe.
+ * Lit un mois de livraison estimé.
  *
- * @param value - Valeur brute.
- * @returns `true` pour une date valide.
+ * @param value - Valeur brute : `AAAA-MM` (champ « mois » de l'admin), ou `AAAA-MM-JJ` enregistré par une version
+ *   précédente, dont seul le mois est gardé.
+ * @returns Le mois `AAAA-MM`, ou `null` s'il est absent ou invalide.
  */
-export function isValidIsoDate(value: unknown): value is string {
-    if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return false;
-    const date = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+export function normalizeEstimatedMonth(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const match = MONTH_PATTERN.exec(value);
+    if (!match) return null;
+    const month = Number(match[2]);
+    return month >= 1 && month <= 12 ? `${match[1]}-${match[2]}` : null;
 }
 
 /**
- * Met en forme une date estimée pour l'affichage (« 15 janvier 2027 »).
+ * Met en forme un mois estimé pour l'affichage (« janvier 2027 »).
  *
- * @param isoDate - Date `AAAA-MM-JJ`.
- * @returns La date en toutes lettres, ou `null` si elle est absente ou invalide.
+ * @param value - Mois `AAAA-MM` (ou date `AAAA-MM-JJ`).
+ * @returns Le mois en toutes lettres, ou `null` s'il est absent ou invalide.
  */
-export function formatEstimatedDate(isoDate: string | null | undefined): string | null {
-    if (!isValidIsoDate(isoDate)) return null;
-    return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(
-        new Date(`${isoDate}T00:00:00Z`),
+export function formatEstimatedMonth(value: string | null | undefined): string | null {
+    const month = normalizeEstimatedMonth(value);
+    if (!month) return null;
+    return new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(`${month}-01T00:00:00Z`),
     );
 }
 
@@ -245,7 +250,7 @@ export function decideAvailability(input: {
 }): Availability {
     const { stock, quantity, preorder } = input;
     if (quantity <= stock) return { status: 'available', stock };
-    if (preorder.enabled) return { status: 'preorder', stock, estimatedDate: preorder.estimatedDate };
+    if (preorder.enabled) return { status: 'preorder', stock, estimatedMonth: preorder.estimatedMonth };
     return stock > 0 ? { status: 'insufficient', stock } : { status: 'sold_out', stock };
 }
 
@@ -263,19 +268,21 @@ export async function getPreorderSettings(mode: ShopMode, database?: ShopDatabas
         args: [mode],
     });
     const values = new Map(Array.from(result.rows, (row) => [String(row.key), String(row.value)]));
-    const date = values.get('preorder_date');
-    return { enabled: values.get('preorder_enabled') === 'true', estimatedDate: isValidIsoDate(date) ? date : null };
+    return {
+        enabled: values.get('preorder_enabled') === 'true',
+        estimatedMonth: normalizeEstimatedMonth(values.get('preorder_date')),
+    };
 }
 
 /**
  * Enregistre les réglages de précommande.
  *
  * @param mode - Jeu de données.
- * @param settings - Nouveaux réglages ; la date est obligatoire pour activer la précommande.
+ * @param settings - Nouveaux réglages ; le mois est obligatoire pour activer la précommande.
  * @param now - Instant de la modification.
  * @param database - Base (par défaut, Turso).
  * @returns Les réglages enregistrés.
- * @throws Error si la précommande est activée sans date valide.
+ * @throws Error si la précommande est activée sans mois valide.
  */
 export async function savePreorderSettings(
     mode: ShopMode,
@@ -283,16 +290,17 @@ export async function savePreorderSettings(
     now: Date,
     database?: ShopDatabase,
 ): Promise<PreorderSettings> {
-    if (settings.estimatedDate !== null && !isValidIsoDate(settings.estimatedDate)) {
-        throw new Error('Date de livraison estimée invalide');
+    const estimatedMonth = settings.estimatedMonth === null ? null : normalizeEstimatedMonth(settings.estimatedMonth);
+    if (settings.estimatedMonth !== null && !estimatedMonth) {
+        throw new Error('Mois de livraison estimé invalide');
     }
-    if (settings.enabled && !settings.estimatedDate) {
-        throw new Error('Indiquez une date de livraison estimée pour activer la précommande');
+    if (settings.enabled && !estimatedMonth) {
+        throw new Error('Indiquez un mois de livraison estimé pour activer la précommande');
     }
     const target = await requireDatabase(database);
     const entries: [string, string][] = [
         ['preorder_enabled', String(settings.enabled)],
-        ['preorder_date', settings.estimatedDate ?? ''],
+        ['preorder_date', estimatedMonth ?? ''],
     ];
     for (const [key, value] of entries) {
         await target.execute({
@@ -458,7 +466,7 @@ function rowToOrder(row: Record<string, unknown>): ShopOrder {
         relay: String(row.relay ?? ''),
         pickupRequestId: row.pickup_request_id == null ? null : String(row.pickup_request_id),
         isPreorder: Number(row.is_preorder) === 1,
-        preorderDate: row.preorder_date == null || row.preorder_date === '' ? null : String(row.preorder_date),
+        preorderMonth: normalizeEstimatedMonth(row.preorder_date),
         status: String(row.status) as OrderStatus,
         trackingNumber: String(row.tracking_number ?? ''),
         statusChangedAt: row.status_changed_at == null ? null : String(row.status_changed_at),
@@ -494,7 +502,7 @@ export async function recordPaidOrder(order: PaidOrderInput, database?: ShopData
             order.relay,
             order.pickupRequestId,
             order.isPreorder ? 1 : 0,
-            order.preorderDate,
+            order.preorderMonth,
             status,
         ],
     });
@@ -629,6 +637,6 @@ export function orderFromCheckoutSession(session: CheckoutSessionLike): PaidOrde
         relay,
         pickupRequestId: metadata.pickup_request_id || null,
         isPreorder: metadata.is_preorder === 'true',
-        preorderDate: isValidIsoDate(metadata.preorder_date) ? metadata.preorder_date : null,
+        preorderMonth: normalizeEstimatedMonth(metadata.preorder_month ?? metadata.preorder_date),
     };
 }

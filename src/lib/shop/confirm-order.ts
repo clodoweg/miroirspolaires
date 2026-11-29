@@ -17,7 +17,7 @@ const SESSION_ID_PATTERN = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 
 export interface ConfirmedOrder {
     isPreorder: boolean;
-    preorderDate: string | null;
+    preorderMonth: string | null;
     carrierType: 'relay' | 'pickup';
 }
 
@@ -39,7 +39,7 @@ export async function confirmCheckoutSession(
         const order = orderFromCheckoutSession(session);
         if (!order) return null;
         await recordPaidOrder(order);
-        return { isPreorder: order.isPreorder, preorderDate: order.preorderDate, carrierType: order.carrierType };
+        return { isPreorder: order.isPreorder, preorderMonth: order.preorderMonth, carrierType: order.carrierType };
     } catch (error) {
         console.error('[shop] confirmation: enregistrement de la commande impossible', error);
         return null;
