@@ -5,7 +5,7 @@
  * paiement, les filtrer (à traiter, précommandes, terminées) et les faire avancer : point relais envoyé avec son
  * numéro de suivi, remise en main propre faite, annulation (`POST /api/admin/shop/orders/:id`).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
@@ -63,17 +63,18 @@ async function fetchOrders(mode: ShopMode | null): Promise<OrdersResponse | { er
 /**
  * Panneau des commandes, avec ses propres fournisseurs (îlot autonome).
  *
+ * @param props.children - Mode d'emploi de la page, rendu sous le titre.
  * @returns Le panneau.
  */
-export default function ShopOrdersPanel() {
+export default function ShopOrdersPanel({ children }: { children?: ReactNode }) {
     return (
         <AdminProviders>
-            <ShopOrdersInner />
+            <ShopOrdersInner>{children}</ShopOrdersInner>
         </AdminProviders>
     );
 }
 
-function ShopOrdersInner() {
+function ShopOrdersInner({ children }: { children?: ReactNode }) {
     const toast = useToast();
     const confirm = useConfirm();
     const [mode, setMode] = useState<ShopMode | null>(null);
@@ -154,6 +155,7 @@ function ShopOrdersInner() {
                     </button>
                 }
             />
+            {children}
             {mode && <ShopModeToggle value={mode} environmentMode={data?.environmentMode ?? null} onChange={setMode} />}
             <SegmentedTabs<Filter>
                 value={filter}
