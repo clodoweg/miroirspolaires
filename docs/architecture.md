@@ -145,6 +145,15 @@ Aucun plugin remark. `rehypePlugins`, dans cet ordre :
 
 Tables `variable_stars` (~4,8 M de lignes), `variable_stars_gaia`, `exoplanets`, `comets`, `asteroids`, `database_metadata`. Alimentées par `scripts/pipeline/update-*.mjs` et `crossmatch-variable-stars.mjs` ; schéma initial `scripts/db/init-db.mjs`, index complémentaires `scripts/db/create-indexes.mjs`. Les scripts créent leur client par `createTursoClient()` (`scripts/lib/turso.mjs`).
 
+### Sauvegardes et restauration
+
+La formule gratuite de Turso ne garde qu'environ 24 h de restauration à un instant donné : le dépôt fait donc ses propres sauvegardes, dans un bucket R2 **privé** distinct du bucket des images (`R2_BACKUP_BUCKET_NAME`). Elles contiennent les données personnelles de la boutique.
+
+- `.github/workflows/backup-db.yml` lance `scripts/db/backup-db.mjs --upload` chaque jour (toutes les tables sauf `variable_stars` et `variable_stars_gaia`, régénérables : environ 82 000 lignes lues, 5 Mo ; 30 conservées sous `turso/daily/`) et le 1er du mois avec `--full` (environ 5,5 M de lignes lues ; 3 conservées sous `turso/monthly/`). Lancement manuel possible depuis l'onglet Actions.
+- Format : fichier SQLite compressé (tables sans index, `_backup_schema` avec le SQL de toutes les tables et index, `_backup_meta`). `gunzip` puis `sqlite3` suffisent pour l'inspecter.
+- Restaurer : `node scripts/db/restore-db.mjs --list`, puis `--from-r2=latest-daily --dry-run` pour comparer la sauvegarde et la base, puis `--tables=<tables> --confirm` (ou `--all`). Le script copie d'abord l'état actuel des tables visées dans `temp/backups/pre-restore-*.db.gz` (à restaurer de la même façon pour annuler), recrée tables et index manquants et vérifie les nombres de lignes. `--target=<url>` restaure dans une autre base (nouvelle base Turso, ou `file:` pour vérifier une sauvegarde en local).
+- Une table de plus de 5 000 lignes n'est pas remplacée de façon atomique. Les lignes écrites après la sauvegarde sont perdues : avant de restaurer `shop_*`, vérifier dans Stripe les commandes passées depuis.
+
 ## Catalogues du ciel profond
 
 `fetchCatalogueEntries()` (`src/lib/catalogues/fetch.ts`) lit l'instantané versionné `src/data/catalogues/<slug>.json` (`snapshot.ts`, chargement paresseux par catalogue). Sans instantané, il interroge les routes amont (voir ci-dessous). Les instantanés sont générés par `npm run update-catalogues` (`scripts/build/update-catalogue-snapshots.mjs`), qui conserve l'existant si un catalogue échoue ou revient tronqué, ou depuis la section dédiée de `/admin/donnees`. `buildRecommendations()` borne son chargement à 12 s ; un pool incomplet n'est gardé que 5 min, en mémoire comme sur le CDN.
