@@ -112,7 +112,7 @@ export function UserSettingsModal({
     // d'empilement : la modale ne couvrait alors ni la barre de navigation ni les barres flottantes.
     return createPortal(
         <div
-            className="animate-in fade-in fixed inset-0 z-fullscreen flex items-stretch justify-center bg-black/80 backdrop-blur-xs duration-200 safe-top safe-bottom sm:z-50 sm:items-center sm:p-4"
+            className="animate-in fade-in fixed inset-0 z-fullscreen flex items-stretch justify-center bg-black/80 safe-top safe-bottom backdrop-blur-xs duration-200 sm:z-50 sm:items-center sm:p-4"
             role="presentation"
             // POURQUOI : sous `sm`, la fenêtre occupe tout l'écran comme une page (pas de marge ni de coins arrondis) ;
             // elle passe alors au-dessus de la barre de navigation du site (z-navbar), qui la recouvrirait sinon.
@@ -637,7 +637,11 @@ function NumberField({
                     {/* POURQUOI : `uppercase` change « µ » en « Μ » grec, d'où « PIXEL (MM) » : l'unité garde sa casse. */}
                     {unit && <span className="normal-case"> ({unit})</span>}
                 </span>
-                {hint && <span className="font-mono tracking-normal whitespace-nowrap text-mp-accent normal-case">{hint}</span>}
+                {hint && (
+                    <span className="font-mono tracking-normal whitespace-nowrap text-mp-accent normal-case">
+                        {hint}
+                    </span>
+                )}
             </span>
             <input
                 type="number"
