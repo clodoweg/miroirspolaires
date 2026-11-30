@@ -30,4 +30,17 @@ describe('getNewsletterConfig', () => {
         expect(config.hasCustomSender).toBe(false);
         expect(config.from).toContain('onboarding@resend.dev');
     });
+
+    it.each([
+        ['https://dev.miroirspolaires.fr/', 'https://dev.miroirspolaires.fr'],
+        ['http://localhost:4321/x', 'http://localhost:4321'],
+        ['http://pirate.example', 'https://www.miroirspolaires.fr'],
+        ['pas une url', 'https://www.miroirspolaires.fr'],
+        ['', 'https://www.miroirspolaires.fr'],
+    ])('NEWSLETTER_CONFIRM_URL=%s donne %s', (value, expected) => {
+        vi.stubEnv('NEWSLETTER_CONFIRM_URL', value);
+        const config = getNewsletterConfig();
+        expect(config.confirmationSiteUrl).toBe(expected);
+        expect(config.siteUrl).toBe('https://www.miroirspolaires.fr');
+    });
 });

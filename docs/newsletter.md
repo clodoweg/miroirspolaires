@@ -39,7 +39,8 @@ L'image de l'e-mail est la version web 800 px, la `mini/` d'une astrophoto ou le
 |---|---|---|---|
 | `RESEND_API_KEY` | oui | oui | oui (tests) |
 | `NEWSLETTER_SEGMENT_ID` (segment Resend des abonnés) | oui | oui | non |
-| `NEWSLETTER_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`) | oui | non | non |
+| `NEWSLETTER_SECRET` (≥ 32 caractères, ex. `openssl rand -base64 48`, distinct par environnement) | oui | oui | facultatif |
+| `NEWSLETTER_CONFIRM_URL` (origine du lien de confirmation, sinon la production) | non | `https://dev.miroirspolaires.fr` | facultatif |
 | `NEWSLETTER_EMAIL_FROM` (ex. `Miroirs Polaires <nouvelles@miroirspolaires.fr>`, sinon `SHOP_EMAIL_FROM`) | oui | oui | facultatif |
 | `NEWSLETTER_TEST_EMAIL` (sinon `SHOP_NOTIFY_EMAIL`) | non | oui | oui |
 

@@ -87,7 +87,7 @@ export async function requestSubscription(
     if (limited) return 'sent';
 
     const token = createSignupToken(email, config.secret!, now.getTime());
-    const confirmUrl = `${config.siteUrl}/newsletter/confirmer?token=${encodeURIComponent(token)}`;
+    const confirmUrl = `${config.confirmationSiteUrl}/newsletter/confirmer?token=${encodeURIComponent(token)}`;
     const sent = await sendTransactionalEmail(config.apiKey!, {
         to: email,
         from: config.from,

@@ -18,6 +18,7 @@ const CONFIG: NewsletterConfig = {
     hasCustomSender: true,
     testRecipient: 'auteur@example.org',
     siteUrl: 'https://www.miroirspolaires.fr',
+    confirmationSiteUrl: 'https://dev.miroirspolaires.fr',
 };
 const NOW = new Date('2026-11-29T10:00:00Z');
 const fetchMock = vi.fn();
@@ -52,6 +53,7 @@ describe('subscription', () => {
             expect(result).toBe('sent');
             const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as { to: string[]; text: string };
             expect(body.to).toEqual(['camille@example.org']);
+            expect(body.text).toContain('https://dev.miroirspolaires.fr/newsletter/confirmer?token=');
             const token = decodeURIComponent(body.text.match(/token=([^\s]+)/)![1]);
             expect(isSignupTokenValid(token, CONFIG)).toBe(true);
         });
