@@ -316,6 +316,7 @@ export const tokens = {
         tooltip: '70',
         modalBackdrop: '9000',
         modal: '9001',
+        fullscreen: '10000', // Au-dessus de la barre de navigation (z-navbar) : modales plein écran sur mobile
     },
 
     charts: {
