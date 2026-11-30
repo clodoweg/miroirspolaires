@@ -18,6 +18,7 @@ const CONFIG: NewsletterConfig = {
     hasCustomSender: true,
     testRecipient: 'auteur@example.org',
     siteUrl: 'https://www.miroirspolaires.fr',
+    confirmationSiteUrl: 'https://dev.miroirspolaires.fr',
 };
 const PUBLICATION: Publication = {
     key: 'blog:2026/a',

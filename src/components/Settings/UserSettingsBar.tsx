@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Calendar,
     Camera,
@@ -106,10 +107,15 @@ export function UserSettingsModal({
 
     if (!isOpen) return null;
 
-    return (
+    // POURQUOI : rendue dans <body> via un portail. Les pages d'outils placent la modale sous un parent en
+    // `container-type` (requêtes de conteneur), qui devient le cadre des éléments `fixed` et crée un contexte
+    // d'empilement : la modale ne couvrait alors ni la barre de navigation ni les barres flottantes.
+    return createPortal(
         <div
-            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs duration-200"
+            className="animate-in fade-in fixed inset-0 z-fullscreen flex items-stretch justify-center bg-black/80 safe-top safe-bottom backdrop-blur-xs duration-200 sm:z-50 sm:items-center sm:p-4"
             role="presentation"
+            // POURQUOI : sous `sm`, la fenêtre occupe tout l'écran comme une page (pas de marge ni de coins arrondis) ;
+            // elle passe alors au-dessus de la barre de navigation du site (z-navbar), qui la recouvrirait sinon.
             // POURQUOI : seul un clic sur le fond (hors de la fenêtre) ferme la modale ; Échap est géré par l'écouteur clavier ci-dessus.
             // Les clics dans la fenêtre ne doivent pas remonter aux parents (lignes cliquables), comme avant.
             onClick={(e) => {
@@ -118,7 +124,7 @@ export function UserSettingsModal({
             }}
         >
             <div
-                className="animate-in zoom-in-95 space-y-5 flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-mp-border-light bg-mp-bg p-6 text-sm shadow-2xl duration-200"
+                className="animate-in zoom-in-95 space-y-5 flex h-full w-full flex-col bg-mp-bg p-4 text-sm duration-200 sm:h-auto sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl sm:border sm:border-mp-border-light sm:p-6 sm:shadow-2xl"
                 role="dialog"
                 aria-modal="true"
             >
@@ -160,7 +166,7 @@ export function UserSettingsModal({
                 </div>
 
                 {/* Contenu de l'onglet (Hauteur minimale fixe basée sur le menu Matériel) */}
-                <div className="space-y-4 min-h-[420px] flex-1 overflow-y-auto pr-1">
+                <div className="space-y-4 min-h-0 flex-1 overflow-y-auto pr-1 sm:min-h-[420px]">
                     {tab === 'location' && (
                         <LocationPanel
                             location={location}
@@ -194,7 +200,8 @@ export function UserSettingsModal({
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
 
@@ -490,9 +497,10 @@ function CameraPanel({
                 />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <NumberField
-                    label="Largeur (mm)"
+                    label="Largeur"
+                    unit="mm"
                     hint={`≈ ${fovDegFor(camera.sensorWidthMm, effectiveFocalLengthMm(camera)).toFixed(2)}°`}
                     value={camera.sensorWidthMm}
                     min={1}
@@ -501,7 +509,8 @@ function CameraPanel({
                     onChange={(v) => updateNumbers({ sensorWidthMm: v })}
                 />
                 <NumberField
-                    label="Hauteur (mm)"
+                    label="Hauteur"
+                    unit="mm"
                     hint={`≈ ${fovDegFor(camera.sensorHeightMm, effectiveFocalLengthMm(camera)).toFixed(2)}°`}
                     value={camera.sensorHeightMm}
                     min={1}
@@ -510,7 +519,8 @@ function CameraPanel({
                     onChange={(v) => updateNumbers({ sensorHeightMm: v })}
                 />
                 <NumberField
-                    label="Pixel (µm)"
+                    label="Pixel"
+                    unit="µm"
                     value={camera.pixelSizeUm}
                     min={0.5}
                     max={30}
@@ -518,7 +528,8 @@ function CameraPanel({
                     onChange={(v) => updateNumbers({ pixelSizeUm: v })}
                 />
                 <NumberField
-                    label="Focale (mm)"
+                    label="Focale"
+                    unit="mm"
                     value={camera.focalLengthMm}
                     min={10}
                     max={10000}
@@ -537,7 +548,8 @@ function CameraPanel({
                     onChange={(v) => updateNumbers({ focalMultiplier: v })}
                 />
                 <NumberField
-                    label="Rotation (°)"
+                    label="Rotation"
+                    unit="°"
                     value={camera.rotationDeg}
                     min={-180}
                     max={360}
@@ -599,6 +611,7 @@ function CameraPanel({
 
 function NumberField({
     label,
+    unit,
     hint,
     value,
     min,
@@ -607,6 +620,8 @@ function NumberField({
     onChange,
 }: {
     label: string;
+    /** Unité affichée entre parenthèses, hors majuscules. */
+    unit?: string;
     hint?: string;
     value: number;
     min: number;
@@ -615,10 +630,18 @@ function NumberField({
     onChange: (v: number) => void;
 }) {
     return (
-        <label className="space-y-1 block">
+        <label className="flex flex-col justify-end gap-1">
             <span className="flex items-baseline justify-between gap-2 text-xs tracking-wide text-mp-text-muted uppercase">
-                <span>{label}</span>
-                {hint && <span className="font-mono tracking-normal text-mp-accent normal-case">{hint}</span>}
+                <span>
+                    {label}
+                    {/* POURQUOI : `uppercase` change « µ » en « Μ » grec, d'où « PIXEL (MM) » : l'unité garde sa casse. */}
+                    {unit && <span className="normal-case"> ({unit})</span>}
+                </span>
+                {hint && (
+                    <span className="font-mono tracking-normal whitespace-nowrap text-mp-accent normal-case">
+                        {hint}
+                    </span>
+                )}
             </span>
             <input
                 type="number"
