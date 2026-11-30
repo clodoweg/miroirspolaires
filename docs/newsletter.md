@@ -23,7 +23,7 @@ La désinscription est gérée par Resend (lien `{{{RESEND_UNSUBSCRIBE_URL}}}` d
 
 ## Diffusion (admin)
 
-`/admin/publication/diffusion` liste les 40 publications les plus récentes, avec leur dernier test et leur diffusion.
+`/admin/publication/diffusion` affiche les abonnés du segment Resend (nombre d'actifs, liste repliable, suppression définitive après confirmation : `/api/admin/newsletter/subscribers`), puis les 40 publications les plus récentes, avec leur dernier test et leur diffusion.
 
 - **En local (`npm run dev`)** : un seul bouton, « Envoyer le test ». Il envoie l'annonce à `NEWSLETTER_TEST_EMAIL` (à défaut `SHOP_NOTIFY_EMAIL`), avec le sujet préfixé `[Test]`. La diffusion est refusée (403), même si les variables de production sont dans `.env`.
 - **Sur l'admin distant (Preview de `dev`)** : « Tester » et « Diffuser ». La diffusion :

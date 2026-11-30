@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
+import NewsletterSubscribers from './NewsletterSubscribers';
 import PageHeader from './PageHeader';
 import SegmentedTabs from './SegmentedTabs';
 import { useToast } from './Toast';
@@ -206,6 +207,8 @@ function NewsletterInner() {
                     <p className="mt-2 text-xs text-mp-text-muted">Voir docs/newsletter.md.</p>
                 </section>
             )}
+
+            <NewsletterSubscribers />
 
             {data?.historyError && <p className="text-sm text-mp-astro-red">{data.historyError}</p>}
 

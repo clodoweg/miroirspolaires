@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sendBroadcast, sendTransactionalEmail, subscribeContact } from './resend-client';
+import {
+    deleteContact,
+    listSegmentContacts,
+    sendBroadcast,
+    sendTransactionalEmail,
+    subscribeContact,
+} from './resend-client';
 
 const fetchMock = vi.fn();
 
@@ -112,6 +118,60 @@ describe('resend-client', () => {
             expect(await sendBroadcast('re_key', input)).toBeNull();
             fetchMock.mockRejectedValueOnce(new Error('réseau'));
             expect(await sendBroadcast('re_key', input)).toBeNull();
+        });
+    });
+
+    describe('listSegmentContacts', () => {
+        const contact = (id: string, extra = {}) => ({
+            id,
+            email: `${id}@example.org`,
+            created_at: '2026-11-30 10:00:00+00',
+            unsubscribed: false,
+            ...extra,
+        });
+
+        it('parcourt les pages du segment', async () => {
+            fetchMock
+                .mockResolvedValueOnce(
+                    new Response(JSON.stringify({ has_more: true, data: [contact('a'), { id: 1 }] })),
+                )
+                .mockResolvedValueOnce(
+                    new Response(JSON.stringify({ has_more: false, data: [contact('b', { unsubscribed: true })] })),
+                );
+            const contacts = await listSegmentContacts('re_key', 'seg-1');
+            expect(contacts).toEqual([
+                { id: 'a', email: 'a@example.org', createdAt: '2026-11-30 10:00:00+00', unsubscribed: false },
+                { id: 'b', email: 'b@example.org', createdAt: '2026-11-30 10:00:00+00', unsubscribed: true },
+            ]);
+            expect(call(0).url).toBe('https://api.resend.com/contacts?segment_id=seg-1&limit=100');
+            expect(call(1).url).toBe('https://api.resend.com/contacts?segment_id=seg-1&limit=100&after=a');
+        });
+
+        it('renvoie null sur un refus, une réponse illisible ou une erreur réseau', async () => {
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 401 }));
+            expect(await listSegmentContacts('re_key', 'seg-1')).toBeNull();
+            fetchMock.mockResolvedValueOnce(new Response('{"data":"x"}'));
+            expect(await listSegmentContacts('re_key', 'seg-1')).toBeNull();
+            fetchMock.mockRejectedValueOnce(new Error('réseau'));
+            expect(await listSegmentContacts('re_key', 'seg-1')).toBeNull();
+        });
+    });
+
+    describe('deleteContact', () => {
+        it('supprime le contact et tolère un contact déjà absent', async () => {
+            fetchMock.mockResolvedValueOnce(new Response('{"deleted":true}'));
+            expect(await deleteContact('re_key', 'abc')).toBe(true);
+            expect(call(0).url).toBe('https://api.resend.com/contacts/abc');
+            expect(call(0).init.method).toBe('DELETE');
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 404 }));
+            expect(await deleteContact('re_key', 'abc')).toBe(true);
+        });
+
+        it('renvoie false sur un refus ou une erreur réseau', async () => {
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 401 }));
+            expect(await deleteContact('re_key', 'abc')).toBe(false);
+            fetchMock.mockRejectedValueOnce(new Error('réseau'));
+            expect(await deleteContact('re_key', 'abc')).toBe(false);
         });
     });
 });
