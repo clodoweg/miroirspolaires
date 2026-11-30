@@ -154,7 +154,7 @@ function NewsletterInner() {
     const config = data?.config;
     const missingConfig = config
         ? [
-              !config.apiKey && 'RESEND_API_KEY (aucun e-mail ne part)',
+              !config.apiKey && 'NEWSLETTER_RESEND_API_KEY ou RESEND_API_KEY (aucun e-mail ne part)',
               !config.testRecipient && 'NEWSLETTER_TEST_EMAIL (destinataire des tests)',
               data.mode === 'broadcast' && !config.segmentId && 'NEWSLETTER_SEGMENT_ID (segment des abonnés)',
               data.mode === 'broadcast' &&

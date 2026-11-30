@@ -43,4 +43,12 @@ describe('getNewsletterConfig', () => {
         expect(config.confirmationSiteUrl).toBe(expected);
         expect(config.siteUrl).toBe('https://www.miroirspolaires.fr');
     });
+
+    it('préfère la clé Resend dédiée à la lettre d’information', () => {
+        vi.stubEnv('RESEND_API_KEY', 're_envoi');
+        vi.stubEnv('NEWSLETTER_RESEND_API_KEY', 're_complete');
+        expect(getNewsletterConfig().apiKey).toBe('re_complete');
+        vi.stubEnv('NEWSLETTER_RESEND_API_KEY', '');
+        expect(getNewsletterConfig().apiKey).toBe('re_envoi');
+    });
 });
