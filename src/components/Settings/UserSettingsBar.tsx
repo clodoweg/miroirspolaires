@@ -490,7 +490,7 @@ function CameraPanel({
                 />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <NumberField
                     label="Largeur (mm)"
                     hint={`≈ ${fovDegFor(camera.sensorWidthMm, effectiveFocalLengthMm(camera)).toFixed(2)}°`}
@@ -615,10 +615,10 @@ function NumberField({
     onChange: (v: number) => void;
 }) {
     return (
-        <label className="space-y-1 block">
+        <label className="flex flex-col justify-end gap-1">
             <span className="flex items-baseline justify-between gap-2 text-xs tracking-wide text-mp-text-muted uppercase">
                 <span>{label}</span>
-                {hint && <span className="font-mono tracking-normal text-mp-accent normal-case">{hint}</span>}
+                {hint && <span className="font-mono tracking-normal whitespace-nowrap text-mp-accent normal-case">{hint}</span>}
             </span>
             <input
                 type="number"
