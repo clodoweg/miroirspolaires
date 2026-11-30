@@ -1,9 +1,13 @@
 ---
 /**
- * Résultat de la demande d'inscription : l'e-mail de confirmation est parti.
+ * Résultat de la demande d'inscription : l'e-mail de confirmation est parti. La page renvoie vers l'accueil
+ * après `REDIRECT_SECONDS` secondes, ou tout de suite avec le bouton.
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+
+const REDIRECT_SECONDS = 5;
 ---
 
 <BaseLayout
@@ -14,18 +18,46 @@ import PageHeader from "@/components/PageHeader.astro";
 >
     <main class="container-mp pb-16">
         <PageHeader title="Vérifiez votre boîte e-mail" align="center" />
-        <div class="max-w-screen-md mx-auto flex flex-col gap-4 text-mp-text-body">
+        <div class="max-w-screen-md mx-auto flex flex-col items-center gap-8 text-center text-mp-text-body">
             <p>
                 Si l'adresse est valide, un e-mail de confirmation vient de vous être envoyé. Ouvrez le lien qu'il
                 contient (valable 7 jours) pour terminer votre inscription.
             </p>
-            <p class="text-mp-text-muted">
-                Rien reçu après quelques minutes ? Regardez dans les indésirables, ou
-                <a href="/newsletter" class="underline hover:text-mp-text-primary">
-                    réessayez
-                </a>
-                .
+            <p class="text-mp-text-muted" data-newsletter-redirect={REDIRECT_SECONDS} aria-live="polite">
+                Vous allez être redirigé vers l'accueil dans <span data-newsletter-countdown>{REDIRECT_SECONDS}</span>{" "}
+                s.
             </p>
+            <PrimaryButton href="/" label="Retour à l'accueil" />
         </div>
     </main>
 </BaseLayout>
+
+<script>
+    // POURQUOI un script et pas `<meta http-equiv="refresh">` : avec le ClientRouter, le document survit aux
+    // navigations ; un refresh déclencherait la redirection même après que le visiteur a quitté la page.
+    let redirectTimer: ReturnType<typeof setInterval> | undefined;
+
+    function stopRedirect() {
+        if (redirectTimer !== undefined) clearInterval(redirectTimer);
+        redirectTimer = undefined;
+    }
+
+    function startRedirect() {
+        stopRedirect();
+        const notice = document.querySelector<HTMLElement>("[data-newsletter-redirect]");
+        if (!notice) return;
+        const countdown = notice.querySelector<HTMLElement>("[data-newsletter-countdown]");
+        let remaining = Number(notice.dataset.newsletterRedirect) || 5;
+        redirectTimer = setInterval(() => {
+            remaining -= 1;
+            if (countdown) countdown.textContent = String(Math.max(remaining, 0));
+            if (remaining <= 0) {
+                stopRedirect();
+                window.location.assign("/");
+            }
+        }, 1000);
+    }
+
+    document.addEventListener("astro:page-load", startRedirect);
+    document.addEventListener("astro:before-swap", stopRedirect);
+</script>
