@@ -42,16 +42,17 @@ const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.pre
                 <p class="text-base sm:text-lg text-mp-text-body max-w-xl mx-auto">
                     {confirmed?.isPreorder ? (
                         <>
-                            Votre précommande de <strong class="text-mp-accent font-serif font-normal">{book.title}</strong>{" "}
-                            est enregistrée.
+                            Votre précommande de{" "}
+                            <strong class="text-mp-accent font-serif font-normal">{book.title}</strong> est enregistrée.
                             {preorderMonth
                                 ? ` Livraison estimée : ${preorderMonth}.`
                                 : " Vous serez prévenu dès l'arrivée des exemplaires."}
                         </>
                     ) : (
                         <>
-                            Votre exemplaire de <strong class="text-mp-accent font-serif font-normal">{book.title}</strong>{" "}
-                            est désormais réservé et en cours de préparation.
+                            Votre exemplaire de{" "}
+                            <strong class="text-mp-accent font-serif font-normal">{book.title}</strong> est désormais
+                            réservé et en cours de préparation.
                         </>
                     )}
                 </p>
@@ -70,8 +71,8 @@ const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.pre
                         <div>
                             <p class="font-semibold text-mp-text-heading">Reçu et confirmation par email</p>
                             <p class="text-mp-text-muted mt-0.5">
-                                Un email de confirmation contenant votre reçu de paiement ainsi que le récapitulatif complet
-                                de votre commande vous a été envoyé par Stripe.
+                                Un email de confirmation contenant votre reçu de paiement ainsi que le récapitulatif
+                                complet de votre commande vous a été envoyé par Stripe.
                             </p>
                         </div>
                     </div>
@@ -81,9 +82,9 @@ const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.pre
                         <div>
                             <p class="font-semibold text-mp-text-heading">Prise en charge et suivi postal</p>
                             <p class="text-mp-text-muted mt-0.5">
-                                Dès le dépôt de votre colis chez Mondial Relay, vous recevrez un email vous permettant de
-                                suivre son acheminement jusqu'au point relais. Pour une remise en main propre, le lieu et la
-                                date sont à convenir avec l'auteur.
+                                Dès le dépôt de votre colis chez Mondial Relay, vous recevrez un email vous permettant
+                                de suivre son acheminement jusqu'au point relais. Pour une remise en main propre, le
+                                lieu et la date sont à convenir avec moi.
                             </p>
                         </div>
                     </div>
