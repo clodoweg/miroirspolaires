@@ -12,8 +12,21 @@
 import { escapeHtml } from '@/utils/html';
 import type { Publication, PublicationKind } from './publications';
 
-/** Marque de Resend remplacée, pour chaque abonné, par son lien de désinscription en un clic. */
-export const RESEND_UNSUBSCRIBE_PLACEHOLDER = '{{{RESEND_UNSUBSCRIBE_URL}}}';
+/**
+ * Paramètres du lien de désinscription, que Resend remplit pour chaque abonné d'une diffusion : son adresse et le
+ * jeton rangé dans sa propriété `desinscription` (voir `unsubscribeWithToken`).
+ */
+export const CONTACT_UNSUBSCRIBE_QUERY = 'email={{{contact.email}}}&jeton={{{contact.desinscription}}}';
+
+/**
+ * Lien « Se désinscrire » d'une diffusion, vers la page du site qui désinscrit et le confirme.
+ *
+ * @param siteUrl - URL de base du site public.
+ * @returns L'URL, avec les marques Resend propres à chaque abonné.
+ */
+export function buildUnsubscribeUrl(siteUrl: string): string {
+    return `${trimBase(siteUrl)}/newsletter/desinscription?${CONTACT_UNSUBSCRIBE_QUERY}`;
+}
 
 /** Chemin du logo noir en PNG (le logo du site est un WebP blanc, mal affiché par Outlook). */
 export const EMAIL_LOGO_PATH = '/images/email/logo-mp-noir.png';
@@ -171,8 +184,8 @@ export interface AnnouncementOptions {
     /** URL absolue de l'image de couverture (version 800 px), si elle existe. */
     imageUrl?: string | null;
     /**
-     * Lien de désinscription. Par défaut la marque Resend ; un envoi de test le remplace par la page
-     * `/newsletter`, puisque l'adresse de test n'est pas forcément abonnée.
+     * Lien de désinscription. Par défaut la page `/newsletter/desinscription` avec les marques Resend de l'abonné ;
+     * un envoi de test le remplace par l'aperçu de cette page, puisqu'il ne passe pas par une diffusion.
      */
     unsubscribeUrl?: string;
     /** Origine qui sert le logo, `siteUrl` par défaut (la Preview de `dev` pour un test avant mise en production). */
@@ -189,15 +202,15 @@ export interface AnnouncementOptions {
 export function buildAnnouncementEmail(publication: Publication, options: AnnouncementOptions): EmailContent {
     const siteUrl = trimBase(options.siteUrl);
     const url = `${siteUrl}${publication.path}`;
-    const unsubscribeUrl = options.unsubscribeUrl ?? RESEND_UNSUBSCRIBE_PLACEHOLDER;
+    const unsubscribeUrl = options.unsubscribeUrl ?? buildUnsubscribeUrl(siteUrl);
     const description = truncate(publication.description, MAX_DESCRIPTION_LENGTH);
     const label = CALL_TO_ACTION[publication.kind];
     const prefix = SUBJECT_PREFIXES[publication.kind];
     const date = formatPublicationDate(publication.date);
     const reason = 'Vous recevez cet e-mail car vous êtes abonné aux nouvelles publications de Miroirs Polaires.';
-    // POURQUOI non échappé : la marque Resend doit rester intacte pour être remplacée à l'envoi.
-    const unsubscribeHref =
-        unsubscribeUrl === RESEND_UNSUBSCRIBE_PLACEHOLDER ? unsubscribeUrl : escapeHtml(unsubscribeUrl);
+    // POURQUOI : `escapeHtml` ne change que `&` en `&amp;`, que le navigateur relit `&` ; les marques `{{{…}}}`
+    // restent intactes pour Resend.
+    const unsubscribeHref = escapeHtml(unsubscribeUrl);
 
     const image = options.imageUrl
         ? `<a href="${escapeHtml(url)}" style="text-decoration:none"><img src="${escapeHtml(options.imageUrl)}" alt="${escapeHtml(publication.title)}" width="526" style="display:block;width:100%;max-width:526px;height:auto;margin:0 auto 28px;border:0;border-radius:12px"></a>`

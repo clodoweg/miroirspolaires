@@ -90,8 +90,8 @@ export async function sendTestAnnouncement(
     const content = buildAnnouncementEmail(publication, {
         siteUrl: config.siteUrl,
         imageUrl: dependencies.imageUrl,
-        // POURQUOI : l'adresse de test n'est pas forcément abonnée ; le lien mène à la page d'abonnement.
-        unsubscribeUrl: `${config.siteUrl}/newsletter`,
+        // POURQUOI : un test n'est pas une diffusion (pas de marques Resend) ; le lien montre l'aperçu de la page.
+        unsubscribeUrl: `${config.confirmationSiteUrl}/newsletter/desinscription?apercu=1`,
         // POURQUOI : le logo des e-mails n'existe en production qu'après la mise en production ; un test depuis la
         // Preview de `dev` le prend sur la Preview (`NEWSLETTER_CONFIRM_URL`).
         assetBaseUrl: config.confirmationSiteUrl,

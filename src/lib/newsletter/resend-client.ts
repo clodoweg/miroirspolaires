@@ -2,8 +2,8 @@
  * Appels à l'API Resend pour la lettre d'information : e-mails unitaires, contacts et diffusions (broadcasts).
  *
  * Responsabilité : un `fetch` par appel vers `api.resend.com`, côté serveur (donc hors CSP), avec délai
- * d'expiration. Les abonnés confirmés vivent dans un segment Resend (`NEWSLETTER_SEGMENT_ID`) : Resend gère la
- * désinscription en un clic (`{{{RESEND_UNSUBSCRIBE_URL}}}`) et les diffusions ne comptent pas dans le quota
+ * d'expiration. Les abonnés confirmés vivent dans un segment Resend (`NEWSLETTER_SEGMENT_ID`) : la désinscription passe
+ * par la page `/newsletter/desinscription` (jeton du contact) et les diffusions ne comptent pas dans le quota
  * des e-mails transactionnels (100 par jour en offre gratuite).
  *
  * WARNING: sécurité. La clé d'API ne figure jamais dans un log ni dans une réponse ; les erreurs de Resend ne
@@ -12,6 +12,14 @@
 import { UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
 
 const RESEND_API = 'https://api.resend.com';
+
+/**
+ * Propriété de contact Resend qui porte le jeton du lien de désinscription.
+ *
+ * WARNING: la propriété doit exister dans Resend (créée une fois, type `string`) ; sans elle, Resend refuse la
+ * création ou la mise à jour du contact et l'inscription échoue.
+ */
+export const UNSUBSCRIBE_PROPERTY = 'desinscription';
 
 export interface TransactionalEmail {
     to: string;
@@ -99,14 +107,21 @@ export async function sendTransactionalEmail(apiKey: string, email: Transactiona
  * @param apiKey - `RESEND_API_KEY`.
  * @param email - Adresse confirmée.
  * @param segmentId - `NEWSLETTER_SEGMENT_ID`.
+ * @param unsubscribeToken - Jeton aléatoire du lien de désinscription, rangé dans la propriété `desinscription`.
  * @returns `true` si le contact est abonné à l'issue de l'appel.
  */
-export async function subscribeContact(apiKey: string, email: string, segmentId: string): Promise<boolean> {
+export async function subscribeContact(
+    apiKey: string,
+    email: string,
+    segmentId: string,
+    unsubscribeToken: string,
+): Promise<boolean> {
     try {
         const created = await callResend(apiKey, 'POST', '/contacts', {
             email,
             unsubscribed: false,
             segments: [{ id: segmentId }],
+            properties: { [UNSUBSCRIBE_PROPERTY]: unsubscribeToken },
         });
         if (created.ok) return true;
         if (created.status >= 500 || created.status === 401 || created.status === 403) {
@@ -114,7 +129,10 @@ export async function subscribeContact(apiKey: string, email: string, segmentId:
             return false;
         }
         const encodedEmail = encodeURIComponent(email);
-        const updated = await callResend(apiKey, 'PATCH', `/contacts/${encodedEmail}`, { unsubscribed: false });
+        const updated = await callResend(apiKey, 'PATCH', `/contacts/${encodedEmail}`, {
+            unsubscribed: false,
+            properties: { [UNSUBSCRIBE_PROPERTY]: unsubscribeToken },
+        });
         if (!updated.ok) {
             await logFailure('réabonnement du contact', updated);
             return false;
@@ -245,6 +263,77 @@ export async function deleteContact(apiKey: string, contactId: string): Promise<
         return false;
     } catch (error) {
         console.error('[newsletter] suppression du contact impossible', error);
+        return false;
+    }
+}
+
+/** État d'un contact utile à la désinscription. */
+export interface ContactUnsubscribeState {
+    exists: boolean;
+    unsubscribed: boolean;
+    /** Jeton rangé dans la propriété `desinscription`, ou `null`. */
+    token: string | null;
+}
+
+function readPropertyValue(properties: unknown, key: string): string | null {
+    if (!properties || typeof properties !== 'object') return null;
+    const raw = (properties as Record<string, unknown>)[key];
+    // POURQUOI deux formes : la lecture d'un contact renvoie `{ value, type }`, l'écriture une valeur simple.
+    const value = raw && typeof raw === 'object' ? (raw as { value?: unknown }).value : raw;
+    return typeof value === 'string' && value !== '' ? value : null;
+}
+
+/**
+ * Lit l'état d'un contact pour vérifier un lien de désinscription.
+ *
+ * @param apiKey - Clé Resend « Full access ».
+ * @param email - Adresse du lien.
+ * @returns L'état (`exists: false` si le contact n'existe pas), ou `null` si Resend ne répond pas.
+ */
+export async function getContactUnsubscribeState(
+    apiKey: string,
+    email: string,
+): Promise<ContactUnsubscribeState | null> {
+    try {
+        const response = await callResend(apiKey, 'GET', `/contacts/${encodeURIComponent(email)}`);
+        if (response.status === 404) return { exists: false, unsubscribed: false, token: null };
+        if (!response.ok) {
+            await logFailure('lecture du contact', response);
+            return null;
+        }
+        const body = (await response.json().catch(() => null)) as {
+            unsubscribed?: unknown;
+            properties?: unknown;
+        } | null;
+        if (!body) return null;
+        return {
+            exists: true,
+            unsubscribed: body.unsubscribed === true,
+            token: readPropertyValue(body.properties, UNSUBSCRIBE_PROPERTY),
+        };
+    } catch (error) {
+        console.error('[newsletter] lecture du contact impossible', error);
+        return null;
+    }
+}
+
+/**
+ * Désinscrit un contact de toutes les diffusions (il reste visible dans l'admin, marqué « désinscrit »).
+ *
+ * @param apiKey - Clé Resend « Full access ».
+ * @param email - Adresse à désinscrire.
+ * @returns `true` si Resend a enregistré la désinscription.
+ */
+export async function unsubscribeContact(apiKey: string, email: string): Promise<boolean> {
+    try {
+        const response = await callResend(apiKey, 'PATCH', `/contacts/${encodeURIComponent(email)}`, {
+            unsubscribed: true,
+        });
+        if (response.ok) return true;
+        await logFailure('désinscription du contact', response);
+        return false;
+    } catch (error) {
+        console.error('[newsletter] désinscription impossible', error);
         return false;
     }
 }

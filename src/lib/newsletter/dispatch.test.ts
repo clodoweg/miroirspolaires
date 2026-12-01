@@ -72,7 +72,7 @@ describe('dispatch', () => {
             expect(fetchMock.mock.calls[0][0]).toBe('https://api.resend.com/emails');
             expect(body.to).toEqual(['auteur@example.org']);
             expect(body.subject).toBe('[Test] Nouvel article : A');
-            expect(body.html).toContain('https://www.miroirspolaires.fr/newsletter');
+            expect(body.html).toContain('https://dev.miroirspolaires.fr/newsletter/desinscription?apercu=1');
             expect(body.html).toContain('https://dev.miroirspolaires.fr/images/email/logo-mp-noir.png');
             expect((await listDispatches(5, database))[0]).toMatchObject({ mode: 'test', status: 'sent' });
         });
@@ -113,7 +113,7 @@ describe('dispatch', () => {
             expect(first).toMatchObject({ ok: true, dispatch: { status: 'sent', broadcastId: 'b-1' } });
             const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as Record<string, unknown>;
             expect(body).toMatchObject({ segment_id: 'seg-1', send: true, subject: 'Nouvel article : A' });
-            expect(body.html).toContain('{{{RESEND_UNSUBSCRIBE_URL}}}');
+            expect(body.html).toContain('/newsletter/desinscription?email={{{contact.email}}}');
             const second = await broadcastAnnouncement(PUBLICATION, { config: CONFIG, database, now: NOW, isLive });
             expect(second).toMatchObject({ ok: false, status: 409 });
             expect(fetchMock).toHaveBeenCalledTimes(1);

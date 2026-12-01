@@ -2,10 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     deleteContact,
+    getContactUnsubscribeState,
     listSegmentContacts,
     sendBroadcast,
     sendTransactionalEmail,
     subscribeContact,
+    unsubscribeContact,
 } from './resend-client';
 
 const fetchMock = vi.fn();
@@ -61,9 +63,14 @@ describe('resend-client', () => {
     describe('subscribeContact', () => {
         it('crée le contact dans le segment', async () => {
             fetchMock.mockResolvedValue(new Response('{"id":"c"}', { status: 201 }));
-            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1')).toBe(true);
+            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1', 'jeton-1')).toBe(true);
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(call(0).body).toEqual({ email: 'a@example.org', unsubscribed: false, segments: [{ id: 'seg-1' }] });
+            expect(call(0).body).toEqual({
+                email: 'a@example.org',
+                unsubscribed: false,
+                segments: [{ id: 'seg-1' }],
+                properties: { desinscription: 'jeton-1' },
+            });
         });
 
         it('réabonne un contact existant puis le rattache au segment', async () => {
@@ -71,7 +78,7 @@ describe('resend-client', () => {
                 .mockResolvedValueOnce(new Response('existe', { status: 409 }))
                 .mockResolvedValueOnce(new Response('{}', { status: 200 }))
                 .mockResolvedValueOnce(new Response('déjà', { status: 422 }));
-            expect(await subscribeContact('re_key', 'a+b@example.org', 'seg-1')).toBe(true);
+            expect(await subscribeContact('re_key', 'a+b@example.org', 'seg-1', 'jeton-1')).toBe(true);
             expect(call(1)).toMatchObject({
                 url: 'https://api.resend.com/contacts/a%2Bb%40example.org',
                 body: { unsubscribed: false },
@@ -82,7 +89,7 @@ describe('resend-client', () => {
 
         it.each([500, 401])('abandonne sur une erreur %s à la création', async (status) => {
             fetchMock.mockResolvedValueOnce(new Response('x', { status }));
-            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1')).toBe(false);
+            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1', 'jeton-1')).toBe(false);
             expect(fetchMock).toHaveBeenCalledTimes(1);
         });
 
@@ -90,14 +97,14 @@ describe('resend-client', () => {
             fetchMock
                 .mockResolvedValueOnce(new Response('x', { status: 409 }))
                 .mockResolvedValueOnce(new Response('x', { status: 404 }));
-            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1')).toBe(false);
+            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1', 'jeton-1')).toBe(false);
             fetchMock
                 .mockResolvedValueOnce(new Response('x', { status: 409 }))
                 .mockResolvedValueOnce(new Response('{}', { status: 200 }))
                 .mockResolvedValueOnce(new Response('x', { status: 500 }));
-            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1')).toBe(false);
+            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1', 'jeton-1')).toBe(false);
             fetchMock.mockRejectedValueOnce(new Error('réseau'));
-            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1')).toBe(false);
+            expect(await subscribeContact('re_key', 'a@example.org', 'seg-1', 'jeton-1')).toBe(false);
         });
     });
 
@@ -172,6 +179,66 @@ describe('resend-client', () => {
             expect(await deleteContact('re_key', 'abc')).toBe(false);
             fetchMock.mockRejectedValueOnce(new Error('réseau'));
             expect(await deleteContact('re_key', 'abc')).toBe(false);
+        });
+    });
+
+    describe('getContactUnsubscribeState', () => {
+        it('lit le jeton et l’état du contact', async () => {
+            fetchMock.mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({
+                        unsubscribed: false,
+                        properties: { desinscription: { value: 'abc', type: 'string' } },
+                    }),
+                ),
+            );
+            expect(await getContactUnsubscribeState('re_key', 'a+b@example.org')).toEqual({
+                exists: true,
+                unsubscribed: false,
+                token: 'abc',
+            });
+            expect(call(0).url).toBe('https://api.resend.com/contacts/a%2Bb%40example.org');
+            fetchMock.mockResolvedValueOnce(
+                new Response(JSON.stringify({ unsubscribed: true, properties: { desinscription: 'xyz' } })),
+            );
+            expect(await getContactUnsubscribeState('re_key', 'a@example.org')).toEqual({
+                exists: true,
+                unsubscribed: true,
+                token: 'xyz',
+            });
+            fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ unsubscribed: false })));
+            expect((await getContactUnsubscribeState('re_key', 'a@example.org'))?.token).toBeNull();
+        });
+
+        it('signale un contact absent, et renvoie null si Resend échoue', async () => {
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 404 }));
+            expect(await getContactUnsubscribeState('re_key', 'a@example.org')).toEqual({
+                exists: false,
+                unsubscribed: false,
+                token: null,
+            });
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 500 }));
+            expect(await getContactUnsubscribeState('re_key', 'a@example.org')).toBeNull();
+            fetchMock.mockResolvedValueOnce(new Response('pas du json'));
+            expect(await getContactUnsubscribeState('re_key', 'a@example.org')).toBeNull();
+            fetchMock.mockRejectedValueOnce(new Error('réseau'));
+            expect(await getContactUnsubscribeState('re_key', 'a@example.org')).toBeNull();
+        });
+    });
+
+    describe('unsubscribeContact', () => {
+        it('passe le contact en désinscrit', async () => {
+            fetchMock.mockResolvedValueOnce(new Response('{}'));
+            expect(await unsubscribeContact('re_key', 'a@example.org')).toBe(true);
+            expect(call(0).init.method).toBe('PATCH');
+            expect(call(0).body).toEqual({ unsubscribed: true });
+        });
+
+        it('renvoie false sur un refus ou une erreur réseau', async () => {
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 401 }));
+            expect(await unsubscribeContact('re_key', 'a@example.org')).toBe(false);
+            fetchMock.mockRejectedValueOnce(new Error('réseau'));
+            expect(await unsubscribeContact('re_key', 'a@example.org')).toBe(false);
         });
     });
 });

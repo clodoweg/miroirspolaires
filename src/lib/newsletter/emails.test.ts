@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAnnouncementEmail, buildConfirmationEmail, RESEND_UNSUBSCRIBE_PLACEHOLDER } from './emails';
+import { buildAnnouncementEmail, buildConfirmationEmail, CONTACT_UNSUBSCRIBE_QUERY } from './emails';
 import type { Publication } from './publications';
 
 const PUBLICATION: Publication = {
@@ -28,14 +28,18 @@ describe('buildAnnouncementEmail', () => {
         expect(email.subject).toBe('Nouvel article : Road <trip> & co');
         expect(email.html).toContain('Road &lt;trip&gt; &amp; co');
         expect(email.html).not.toContain('<trip>');
-        expect(email.html).toContain(`href="${RESEND_UNSUBSCRIBE_PLACEHOLDER}"`);
+        expect(email.html).toContain(
+            'href="https://www.miroirspolaires.fr/newsletter/desinscription?email={{{contact.email}}}&amp;jeton={{{contact.desinscription}}}"',
+        );
         expect(email.html).toContain('https://www.miroirspolaires.fr/blog/2026/road-trip');
         expect(email.html.match(/<img /g)).toHaveLength(1);
         expect(email.html).toContain('src="https://www.miroirspolaires.fr/images/email/logo-mp-noir.png"');
         expect(email.html).toContain('22 mai 2026');
         expect(email.html).toContain('https://www.miroirspolaires.fr/rss.xml');
         expect(email.text).toContain('Lire l’article : https://www.miroirspolaires.fr/blog/2026/road-trip');
-        expect(email.text).toContain(`Se désinscrire : ${RESEND_UNSUBSCRIBE_PLACEHOLDER}`);
+        expect(email.text).toContain(
+            `Se désinscrire : https://www.miroirspolaires.fr/newsletter/desinscription?${CONTACT_UNSUBSCRIBE_QUERY}`,
+        );
     });
 
     it('ajoute l’image et un lien de désinscription personnalisé', () => {
@@ -51,7 +55,7 @@ describe('buildAnnouncementEmail', () => {
         expect(email.subject.startsWith('Nouvelle astrophotographie')).toBe(true);
         expect(email.html).toContain('<img src="https://r2.example/web/a-w800.jpg"');
         expect(email.html).toContain('newsletter?x=1&amp;y=2');
-        expect(email.html).not.toContain(RESEND_UNSUBSCRIBE_PLACEHOLDER);
+        expect(email.html).not.toContain('{{{contact.');
         expect(email.html).toContain('src="https://dev.miroirspolaires.fr/images/email/logo-mp-noir.png"');
     });
 

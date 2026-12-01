@@ -44,7 +44,7 @@ export default defineConfig({
                 // POURQUOI : /admin et /api n'existent qu'en dev (404 en production) et ne doivent pas être indexés.
                 if (/^\/(admin|api)(\/|$)/.test(pathname)) return false;
                 // POURQUOI : pages de résultat du formulaire d'abonnement, sans intérêt pour la recherche.
-                if (/^\/newsletter\/(envoye|confirme|confirmer|erreur)\/?$/.test(pathname)) return false;
+                if (/^\/newsletter\/(envoye|confirme|confirmer|erreur|desinscription)\/?$/.test(pathname)) return false;
                 // La boutique et les CGV ne sont indexées que lorsque la boutique est activée.
                 const isBoutiqueEnabled =
                     String(process.env.ENABLE_BOUTIQUE ?? process.env.enable_boutique ?? '')

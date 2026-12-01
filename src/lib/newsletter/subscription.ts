@@ -11,7 +11,13 @@
  */
 import { getNewsletterConfig, type NewsletterConfig } from './config';
 import { buildConfirmationEmail } from './emails';
-import { sendTransactionalEmail, subscribeContact } from './resend-client';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+    getContactUnsubscribeState,
+    sendTransactionalEmail,
+    subscribeContact,
+    unsubscribeContact,
+} from './resend-client';
 import { createSignupToken, normalizeSubscriberEmail, verifySignupToken } from './signup-token';
 import { hashForRateLimit, registerSignupAttempt, resolveNewsletterDatabase, type NewsletterDatabase } from './store';
 
@@ -114,7 +120,10 @@ export async function confirmSubscription(
     }
     const email = verifySignupToken(token, config.secret!, (dependencies.now ?? new Date()).getTime());
     if (!email) return 'invalidLink';
-    const subscribed = await subscribeContact(config.apiKey!, email, config.segmentId!);
+    // POURQUOI un jeton aléatoire rangé chez Resend : la Preview et la production n'ont pas le même secret, mais toutes
+    // deux lisent le contact ; le lien de désinscription d'une diffusion reste valable quel que soit le site.
+    const unsubscribeToken = randomBytes(24).toString('base64url');
+    const subscribed = await subscribeContact(config.apiKey!, email, config.segmentId!, unsubscribeToken);
     return subscribed ? 'confirmed' : 'unavailable';
 }
 
@@ -127,4 +136,45 @@ export async function confirmSubscription(
  */
 export function isSignupTokenValid(token: unknown, config: NewsletterConfig = getNewsletterConfig()): boolean {
     return config.secret !== null && verifySignupToken(token, config.secret) !== null;
+}
+
+/** Issue d'un lien de désinscription. */
+export type UnsubscribeResult = 'unsubscribed' | 'invalidLink' | 'unavailable';
+
+const UNSUBSCRIBE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,64}$/;
+
+function tokensMatch(expected: string, received: string): boolean {
+    const expectedBuffer = Buffer.from(expected);
+    const receivedBuffer = Buffer.from(received);
+    return expectedBuffer.length === receivedBuffer.length && timingSafeEqual(expectedBuffer, receivedBuffer);
+}
+
+/**
+ * Désinscrit l'abonné d'un lien « Se désinscrire » d'une diffusion.
+ *
+ * WARNING: sécurité. L'adresse seule ne suffit pas : le jeton du lien doit être celui rangé chez Resend sur ce
+ * contact (comparaison en temps constant), sinon n'importe qui pourrait désinscrire n'importe quelle adresse.
+ *
+ * @param input - Adresse et jeton lus dans l'URL.
+ * @param dependencies - Configuration injectable (tests).
+ * @returns L'issue, qui choisit le message affiché.
+ */
+export async function unsubscribeWithToken(
+    input: { email: unknown; token: unknown },
+    dependencies: Pick<SubscriptionDependencies, 'config'> = {},
+): Promise<UnsubscribeResult> {
+    // POURQUOI : Resend insère l'adresse telle quelle dans l'URL ; un « + » y est lu comme une espace.
+    const email = normalizeSubscriberEmail(typeof input.email === 'string' ? input.email.replace(/ /g, '+') : null);
+    const token = typeof input.token === 'string' && UNSUBSCRIBE_TOKEN_PATTERN.test(input.token) ? input.token : null;
+    if (!email || !token) return 'invalidLink';
+    const config = dependencies.config ?? getNewsletterConfig();
+    if (!config.apiKey) {
+        console.error('[newsletter] désinscription : clé Resend absente');
+        return 'unavailable';
+    }
+    const contact = await getContactUnsubscribeState(config.apiKey, email);
+    if (!contact) return 'unavailable';
+    if (!contact.exists || !contact.token || !tokensMatch(contact.token, token)) return 'invalidLink';
+    if (contact.unsubscribed) return 'unsubscribed';
+    return (await unsubscribeContact(config.apiKey, email)) ? 'unsubscribed' : 'unavailable';
 }

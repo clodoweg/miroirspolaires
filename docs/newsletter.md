@@ -19,7 +19,9 @@ Garde-fous :
 - plafonds de 3 demandes par adresse sur 24 h et de 10 par client sur 1 h (`newsletter_signups` dans Turso, empreintes SHA-256 seulement, purgées après 7 jours) ;
 - même réponse que l'adresse soit nouvelle, déjà abonnée ou plafonnée.
 
-La désinscription est gérée par Resend (lien `{{{RESEND_UNSUBSCRIBE_URL}}}` de chaque diffusion).
+Désinscription : le lien « Se désinscrire » de chaque diffusion mène à `/newsletter/desinscription?email=…&jeton=…`, rempli par Resend pour chaque abonné (`{{{contact.email}}}`, `{{{contact.desinscription}}}`). La page compare le jeton à celui rangé sur le contact (propriété Resend `desinscription`, tirée au hasard à la confirmation), passe le contact en `unsubscribed` et l'affiche. Un e-mail de test pointe vers `?apercu=1`, qui ne change rien.
+
+WARNING: la propriété de contact `desinscription` (type `string`) doit exister dans Resend ; sans elle, Resend refuse les inscriptions.
 
 ## Diffusion (admin)
 
