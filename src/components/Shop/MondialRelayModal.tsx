@@ -130,6 +130,9 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 ColLivMod: '24R',
                 NbResults: '7',
                 ShowResultsOnMap: true,
+                // POURQUOI : sans `Responsive`, le widget a une largeur fixe (680 px) et une liste
+                // de 390 px ; en mode responsive il remplit son conteneur, donc toute la fenêtre.
+                Responsive: true,
                 DisplayMapInfo: true,
                 OnParcelShopSelected: (data: any) => {
                     const selected: RelayPoint = {
@@ -207,7 +210,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 </div>
 
                 {/* Corps de la modale */}
-                <div className="space-y-4 flex min-h-0 flex-1 flex-col overflow-y-auto p-4 md:p-6">
+                <div className="space-y-4 flex min-h-0 flex-1 flex-col overflow-y-auto p-2 md:p-6">
                     {/* Si le widget a rencontré une erreur ou est bloqué par un bloqueur de pub */}
                     {loadError ? (
                         <div className="space-y-4">
@@ -317,7 +320,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                             <div
                                 id="Zone_Widget"
                                 ref={widgetContainerRef}
-                                className="min-h-[400px] w-full flex-1 text-black"
+                                className="h-full min-h-[400px] w-full flex-1 text-black [&_.MR-Widget]:m-0 [&_.MR-Widget]:h-full [&_.MR-Widget]:w-full [&_.MRW-RList]:max-h-none"
                             >
                                 {!isWidgetLoaded && (
                                     <div className="space-y-3 flex flex-col items-center justify-center py-20 text-mp-text-muted">
