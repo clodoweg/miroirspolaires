@@ -19,11 +19,16 @@
 import fs from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
+import { BACKUP_PREFIX } from '../../src/lib/admin/backup-schedule.mjs';
+
+// POURQUOI : préfixe, rotation et calendrier sont partagés avec l'admin (src/lib/admin/backup-schedule.mjs).
+export {
+    BACKUP_PREFIX,
+    BACKUP_RETENTION as RETENTION,
+    chooseAutoBackupKind,
+} from '../../src/lib/admin/backup-schedule.mjs';
 
 export const BACKUP_FORMAT_VERSION = 1;
-
-/** Préfixe des sauvegardes dans le bucket R2 dédié. */
-export const BACKUP_PREFIX = 'turso';
 
 /**
  * Tables exclues des sauvegardes quotidiennes : elles se régénèrent depuis leurs sources
@@ -32,9 +37,6 @@ export const BACKUP_PREFIX = 'turso';
  * le tiers du quota mensuel de lectures de la formule gratuite.
  */
 export const REGENERABLE_TABLES = ['variable_stars', 'variable_stars_gaia'];
-
-/** Nombre de sauvegardes conservées par type. */
-export const RETENTION = { daily: 30, monthly: 3 };
 
 const META_TABLE = '_backup_meta';
 const SCHEMA_TABLE = '_backup_schema';

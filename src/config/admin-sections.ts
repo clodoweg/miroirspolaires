@@ -66,6 +66,7 @@ export type AdminPageId =
     | 'lighthouse'
     | 'r2'
     | 'cache'
+    | 'backups'
     | 'scripts'
     | 'shop-pickup'
     | 'shop-orders'
@@ -259,6 +260,13 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 description: "État du worker d'images, préchauffage et purge du cache.",
                 availability: 'both',
                 legacyHrefs: ['/admin/cache'],
+            },
+            {
+                id: 'backups',
+                label: 'Sauvegardes',
+                href: '/admin/infra/sauvegardes',
+                description: 'Sauvegardes de la base Turso : état, liste et lancement.',
+                availability: 'both',
             },
             {
                 id: 'scripts',

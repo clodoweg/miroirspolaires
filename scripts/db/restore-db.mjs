@@ -14,8 +14,8 @@
  * de façon atomique : un échec en cours de route la laisse partiellement remplie (relancer la
  * restauration, ou restaurer le fichier pre-restore).
  *
- * Effet distant : lecture sur R2 (R2_BACKUP_BUCKET_NAME, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
- * R2_SECRET_ACCESS_KEY) avec --list ou --from-r2. Écriture dans la base cible (par défaut
+ * Effet distant : lecture sur R2 (R2_BACKUP_BUCKET_NAME, R2_ACCOUNT_ID, R2_BACKUP_ACCESS_KEY_ID et
+ * R2_BACKUP_SECRET_ACCESS_KEY, sinon R2_ACCESS_KEY_ID et R2_SECRET_ACCESS_KEY) avec --list ou --from-r2. Écriture dans la base cible (par défaut
  * TURSO_DATABASE_URL et TURSO_AUTH_TOKEN), seulement avec --confirm.
  *
  * Options disponibles :
@@ -43,7 +43,7 @@ import { createClient } from '@libsql/client';
 import { GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { parseCliArgs } from '../lib/args.mjs';
 import { PROJECT_ROOT, loadEnv } from '../lib/env.mjs';
-import { createR2Client, requireR2Config } from '../lib/r2.mjs';
+import { createR2Client, requireBackupR2Config } from '../lib/r2.mjs';
 import { createTursoClient } from '../lib/turso.mjs';
 import {
     BACKUP_PREFIX,
@@ -136,7 +136,7 @@ async function main() {
     let r2 = null;
     let bucket = null;
     if (flags.list || values['--from-r2']) {
-        const r2Config = requireR2Config({ bucketVariable: 'R2_BACKUP_BUCKET_NAME' });
+        const r2Config = requireBackupR2Config();
         r2 = createR2Client(r2Config);
         bucket = r2Config.bucketName;
     }

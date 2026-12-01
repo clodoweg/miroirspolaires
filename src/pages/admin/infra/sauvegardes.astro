@@ -1,0 +1,24 @@
+---
+/**
+ * /admin/infra/sauvegardes : état et lancement des sauvegardes de la base Turso (`BackupsPanel`).
+ */
+import { isAdminGranted, isLocalAdmin } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import BackupsPanel from "@/components/Admin/BackupsPanel";
+
+export const prerender = false;
+
+// POURQUOI : admin en local ou sur la Preview de dev seulement ; la production répond toujours 404.
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+const isLocal = isLocalAdmin(Astro.locals);
+---
+
+<AdminLayout
+    title="Admin · Sauvegardes"
+    description="Sauvegardes de la base Turso dans le bucket R2 privé : état, liste et lancement."
+    active="backups"
+>
+    <BackupsPanel client:only="react" remote={!isLocal} />
+</AdminLayout>
