@@ -22,7 +22,8 @@
     "sync-asset-years": "node scripts/pipeline/migrate-asset-years.mjs",
     "backup-db": "node scripts/db/backup-db.mjs",
     "restore-db": "node scripts/db/restore-db.mjs",
-    "update-catalogues": "node scripts/build/update-catalogue-snapshots.mjs"
+    "update-catalogues": "node scripts/build/update-catalogue-snapshots.mjs",
+    "sync-notion": "node scripts/notion/sync-notion.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.0",

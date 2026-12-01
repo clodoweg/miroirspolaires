@@ -28,7 +28,7 @@ node scripts/build/generate-web-images.mjs [--dry-run] [--upload] [--only=astro,
 node scripts/audit/lighthouse-runner.mjs [--target=local|prod]   # prod par défaut
 ```
 
-Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-variable-stars`, `crossmatch-gaia`, `check-variable-stars` (lecture seule), `sync-asset-years` (`-- --dry-run`). `backup-db` (lecture seule sur Turso ; `-- --upload` vers le bucket R2 privé des sauvegardes) et `restore-db` (`-- --dry-run` ou `-- --confirm`, voir `docs/architecture.md`). `update-catalogues` (`-- --missing`, `-- --only=messier`) écrit les instantanés de `src/data/catalogues/`, sans toucher Turso.
+Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-variable-stars`, `crossmatch-gaia`, `check-variable-stars` (lecture seule), `sync-asset-years` (`-- --dry-run`). `backup-db` (lecture seule sur Turso ; `-- --upload` vers le bucket R2 privé des sauvegardes) et `restore-db` (`-- --dry-run` ou `-- --confirm`, voir `docs/architecture.md`). `update-catalogues` (`-- --missing`, `-- --only=messier`) écrit les instantanés de `src/data/catalogues/`, sans toucher Turso. `sync-notion` (`-- --dry-run`, `-- --only=blog,astro`) met à jour les bases de suivi Notion (`NOTION_TOKEN`, voir `docs/notion.md`).
 
 ## Carte des dossiers
 
@@ -89,6 +89,7 @@ Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-va
 
 - `docs/conception-boutique.md` : conception de la boutique (Stripe Checkout, Mondial Relay).
 - `docs/admin-distant.md` : admin sur la Preview de `dev` (GitHub App, variables, phases à venir).
+- `docs/notion.md` : bases de suivi Notion (contenu, boutique, journal de l'admin) tenues à jour par `scripts/notion/sync-notion.mjs` et `notion-sync.yml`.
 - `docs/newsletter.md` : flux RSS, inscription par e-mail (double opt-in, Resend) et diffusion depuis `/admin/publication/diffusion`.
 - `docs/architecture.md` : rendu, pipeline d'images, worker, plugins, carte du ciel, admin, Turso, problèmes connus.
 - `docs/style-guide.md` : tokens, classes, typographie, thèmes.
