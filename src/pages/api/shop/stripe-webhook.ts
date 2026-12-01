@@ -1,7 +1,8 @@
 /**
  * @file src/pages/api/shop/stripe-webhook.ts
  * @description Webhook Stripe de la boutique : à chaque commande payée, enregistre la commande et sa sortie de stock
- * (`recordPaidOrder`, `src/lib/shop/inventory.ts`) et marque `used` le code de remise en main propre.
+ * (`recordPaidOrder`, `src/lib/shop/inventory.ts`), prévient l'auteur par e-mail (`notifyAuthorOfNewOrder`) et marque
+ * `used` le code de remise en main propre.
  *
  * POURQUOI la page de confirmation enregistre aussi la commande : si un événement se perd, la vente est quand
  * même comptée quand l'acheteur revient de Stripe. Les deux chemins sont idempotents.
@@ -20,6 +21,7 @@ import Stripe from 'stripe';
 import { errorResponse, jsonResponse } from '../../../lib/api/http';
 import { orderFromCheckoutSession, recordPaidOrder } from '../../../lib/shop/inventory';
 import { markPickupCodeUsed } from '../../../lib/shop/pickup-codes';
+import { notifyAuthorOfNewOrder } from '../../../lib/shop/pickup-mailer';
 
 export const prerender = false;
 
@@ -55,7 +57,9 @@ export const POST: APIRoute = async ({ request }) => {
     const pickupRequestId = session.metadata?.pickup_request_id;
 
     try {
-        if (order) await recordPaidOrder(order);
+        // POURQUOI après l'insertion seulement : la page de confirmation enregistre aussi la commande ; seul le premier
+        // des deux prévient l'auteur. Un échec d'envoi ne doit pas faire rejouer l'événement par Stripe.
+        if (order && (await recordPaidOrder(order))) await notifyAuthorOfNewOrder(order);
         if (pickupRequestId) await markPickupCodeUsed(pickupRequestId, session.id, new Date());
         return jsonResponse({ received: true });
     } catch (error) {

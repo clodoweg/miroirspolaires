@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { escapeHtml, notifyAuthorOfPickupRequest, sendPickupCodeToBuyer, sendRestockEmails } from './pickup-mailer';
+import {
+    escapeHtml,
+    notifyAuthorOfNewOrder,
+    notifyAuthorOfPickupRequest,
+    sendPickupCodeToBuyer,
+    sendRestockEmails,
+} from './pickup-mailer';
 import type { PickupRequest } from './pickup-codes';
 
 const REQUEST: PickupRequest = {
@@ -111,5 +117,47 @@ describe('pickup-mailer', () => {
     it('ne fait rien pour une liste vide', async () => {
         expect(await sendRestockEmails([], 'https://x.fr')).toBe(true);
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    describe('notifyAuthorOfNewOrder', () => {
+        const ORDER = {
+            id: 'cs_test_1',
+            mode: 'test' as const,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            carrierId: 'mondial_relay',
+            carrierType: 'relay' as const,
+            quantity: 1,
+            amountTotal: 4390,
+            customerName: 'Camille <b>',
+            customerEmail: 'camille@example.org',
+            customerPhone: '0600000000',
+            relay: 'Relais du Parc, 1 rue X, 69000 Lyon',
+            pickupRequestId: null,
+            isPreorder: true,
+            preorderMonth: '2027-01',
+        };
+
+        it('écrit à l’auteur avec le détail de la commande et le lien de l’admin', async () => {
+            expect(await notifyAuthorOfNewOrder(ORDER)).toBe(true);
+            const body = sentBody();
+            expect(body.to).toEqual(['auteur@example.org']);
+            expect(body.reply_to).toBe('camille@example.org');
+            expect(body.subject).toBe('[Test] Nouvelle précommande : Camille <b>');
+            expect(body.text).toContain('Montant : 43,90 €');
+            expect(body.text).toContain('Livraison : Mondial Relay');
+            expect(body.text).toContain('Point relais : Relais du Parc');
+            expect(body.text).toContain('Livraison estimée : 2027-01');
+            expect(body.html).toContain('Camille &lt;b&gt;');
+            expect(body.html).toContain('https://admin.example.vercel.app/admin/boutique/commandes');
+        });
+
+        it('annonce une commande réelle sans préfixe, et n’envoie rien sans destinataire', async () => {
+            await notifyAuthorOfNewOrder({ ...ORDER, mode: 'live', isPreorder: false, customerName: '' });
+            expect(sentBody().subject).toBe('Nouvelle commande : Parmi les étoiles');
+            fetchMock.mockClear();
+            vi.stubEnv('SHOP_NOTIFY_EMAIL', '');
+            expect(await notifyAuthorOfNewOrder(ORDER)).toBe(false);
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
     });
 });

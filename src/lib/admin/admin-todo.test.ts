@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { collectAdminTodos } from './admin-todo';
+import { backupTodos, collectAdminTodos } from './admin-todo';
 import type { ReleaseStatus } from './github/release';
 import type { ContentReader } from './stores/content-reader';
 
@@ -74,5 +74,42 @@ describe('collectAdminTodos', () => {
         const { todos } = await collectAdminTodos(memoryReader({}), { now: NOW });
         expect(todos.find((todo) => todo.section === 'Qualité')?.title).toBe('Aucun rapport Lighthouse');
         expect(todos.some((todo) => todo.section === 'Publication')).toBe(false);
+    });
+});
+
+describe('backupTodos', () => {
+    const SECOND = new Date('2026-12-02T10:00:00Z');
+
+    it('ne dit rien sans lecture, ni quand tout est à jour', () => {
+        expect(backupTodos(null, SECOND)).toEqual([]);
+        expect(
+            backupTodos({ configured: true, isStale: false, isMonthlyMissing: false, latestAgeHours: 3 }, SECOND),
+        ).toEqual([]);
+    });
+
+    it('nomme les variables manquantes', () => {
+        const [todo] = backupTodos({ configured: false, missingVariables: ['R2_BACKUP_BUCKET_NAME'] }, SECOND);
+        expect(todo).toMatchObject({ section: 'Infrastructure', href: '/admin/infra/sauvegardes' });
+        expect(todo.detail).toContain('R2_BACKUP_BUCKET_NAME');
+    });
+
+    it('signale le retard et l’export complet manquant, sauf le 1er du mois', () => {
+        const status = { configured: true, isStale: true, isMonthlyMissing: true, latestAgeHours: 47.6 };
+        expect(backupTodos(status, SECOND).map((todo) => todo.title)).toEqual([
+            'Dernière sauvegarde de la base il y a 47 h',
+            'Pas d’export complet de la base ce mois-ci',
+        ]);
+        expect(backupTodos(status, new Date('2026-12-01T10:00:00Z'))).toHaveLength(1);
+        expect(backupTodos({ configured: true, isStale: true, latestAgeHours: null }, SECOND)[0].title).toBe(
+            'Aucune sauvegarde de la base',
+        );
+    });
+
+    it('passe par collectAdminTodos quand la lecture est fournie', async () => {
+        const { todos } = await collectAdminTodos(memoryReader({}), {
+            now: SECOND,
+            backups: async () => ({ configured: true, isStale: true, isMonthlyMissing: false, latestAgeHours: 40 }),
+        });
+        expect(todos.at(-1)?.section).toBe('Infrastructure');
     });
 });

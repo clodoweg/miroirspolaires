@@ -2,7 +2,8 @@
  * Enregistrement d'une commande au retour de Stripe (`/boutique/confirmation`).
  *
  * Responsabilité : relire la session Checkout indiquée dans l'URL de retour, enregistrer la commande et sa sortie de
- * stock (`recordPaidOrder`) et dire à la page s'il s'agit d'une précommande.
+ * stock (`recordPaidOrder`), prévenir l'auteur s'il s'agit d'une nouvelle commande et dire à la page s'il s'agit d'une
+ * précommande.
  *
  * POURQUOI en plus du webhook : si un événement Stripe se perd ou que le webhook n'est pas configuré, la vente est
  * quand même comptée. `recordPaidOrder` est idempotent, les deux chemins peuvent passer.
@@ -12,6 +13,7 @@
  */
 import Stripe from 'stripe';
 import { orderFromCheckoutSession, recordPaidOrder } from './inventory';
+import { notifyAuthorOfNewOrder } from './pickup-mailer';
 
 const SESSION_ID_PATTERN = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 
@@ -38,7 +40,8 @@ export async function confirmCheckoutSession(
         const session = await new Stripe(secretKey).checkout.sessions.retrieve(sessionId);
         const order = orderFromCheckoutSession(session);
         if (!order) return null;
-        await recordPaidOrder(order);
+        // POURQUOI après l'insertion seulement : le webhook enregistre aussi la commande ; seul le premier prévient l'auteur.
+        if (await recordPaidOrder(order)) await notifyAuthorOfNewOrder(order);
         return { isPreorder: order.isPreorder, preorderMonth: order.preorderMonth, carrierType: order.carrierType };
     } catch (error) {
         console.error('[shop] confirmation: enregistrement de la commande impossible', error);

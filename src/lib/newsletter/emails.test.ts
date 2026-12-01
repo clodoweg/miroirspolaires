@@ -18,7 +18,7 @@ describe('buildConfirmationEmail', () => {
         expect(email.subject).toContain('Confirmez');
         expect(email.text).toContain('https://www.miroirspolaires.fr/newsletter/confirmer?token=a&b');
         expect(email.html).toContain('token=a&amp;b');
-        expect(email.html).toContain('src="https://www.miroirspolaires.fr/images/email/logo-mp-noir.png"');
+        expect(email.html).toContain('src="https://www.miroirspolaires.fr/images/email/logo-mp-blanc.png"');
     });
 });
 
@@ -33,7 +33,7 @@ describe('buildAnnouncementEmail', () => {
         );
         expect(email.html).toContain('https://www.miroirspolaires.fr/blog/2026/road-trip');
         expect(email.html.match(/<img /g)).toHaveLength(1);
-        expect(email.html).toContain('src="https://www.miroirspolaires.fr/images/email/logo-mp-noir.png"');
+        expect(email.html).toContain('src="https://www.miroirspolaires.fr/images/email/logo-mp-blanc.png"');
         expect(email.html).toContain('22 mai 2026');
         expect(email.html).toContain('https://www.miroirspolaires.fr/rss.xml');
         expect(email.text).toContain('Lire l’article : https://www.miroirspolaires.fr/blog/2026/road-trip');
@@ -56,7 +56,7 @@ describe('buildAnnouncementEmail', () => {
         expect(email.html).toContain('<img src="https://r2.example/web/a-w800.jpg"');
         expect(email.html).toContain('newsletter?x=1&amp;y=2');
         expect(email.html).not.toContain('{{{contact.');
-        expect(email.html).toContain('src="https://dev.miroirspolaires.fr/images/email/logo-mp-noir.png"');
+        expect(email.html).toContain('src="https://dev.miroirspolaires.fr/images/email/logo-mp-blanc.png"');
     });
 
     it('tronque une longue description sur un mot', () => {

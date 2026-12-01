@@ -1,0 +1,12 @@
+{
+  "astro": { "databaseId": "429061d3240481d1a28af2d5f47d2dcf", "keyProperty": "ID AstroBin", "managedContent": true },
+  "blog": { "databaseId": "429061d3240481aeacbbc240ad57ac59", "keyProperty": "Page", "managedContent": true },
+  "voyages": { "databaseId": "429061d3240481a38a9de0043f36408d", "keyProperty": "Page", "managedContent": true },
+  "videos": { "databaseId": "429061d324048183badbf53b68ff0fed", "keyProperty": "Page", "managedContent": true },
+  "newsletter": { "databaseId": "429061d3240481b48a7ce8c721a2473a", "keyProperty": "Clé source" },
+  "orders": { "databaseId": "429061d324048155b762fb4ff23c2a34", "keyProperty": "Clé source" },
+  "pickups": { "databaseId": "429061d3240481fe99ded79a09576c3f", "keyProperty": "Clé source" },
+  "stock": { "databaseId": "429061d3240481bfb83be32a5dba2cf3", "keyProperty": "Clé source" },
+  "jobs": { "databaseId": "429061d324048177bebae1be324d5184", "keyProperty": "Clé source" },
+  "audit": { "databaseId": "429061d3240481ac9924f33c6028c996", "keyProperty": "Clé source" }
+}

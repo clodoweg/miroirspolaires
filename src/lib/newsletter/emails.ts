@@ -1,8 +1,8 @@
 /**
  * Contenu des e-mails de la lettre d'information : confirmation d'inscription et annonce d'une publication.
  *
- * Responsabilité : produire sujet, HTML et texte brut, dans l'identité du site : page blanche et logo noir autour
- * d'une carte sombre (titres en Playfair Display, petites capitales dorées, bouton en pilule). Le HTML reste en tableaux et en styles
+ * Responsabilité : produire sujet, HTML et texte brut, dans l'identité du site : une carte sombre sur page blanche,
+ * logo blanc en tête de carte (titres en Playfair Display, petites capitales dorées, bouton en pilule). Le HTML reste en tableaux et en styles
  * en ligne, seul format que les clients de messagerie affichent de façon fiable ; Playfair et Inter ne se
  * chargent que là où les polices web sont permises (Apple Mail, iOS), Georgia et Helvetica prennent le relais
  * ailleurs (Gmail, Outlook).
@@ -28,8 +28,13 @@ export function buildUnsubscribeUrl(siteUrl: string): string {
     return `${trimBase(siteUrl)}/newsletter/desinscription?${CONTACT_UNSUBSCRIBE_QUERY}`;
 }
 
-/** Chemin du logo noir en PNG (le logo du site est un WebP blanc, mal affiché par Outlook). */
-export const EMAIL_LOGO_PATH = '/images/email/logo-mp-noir.png';
+/**
+ * Chemin du logo blanc en PNG, placé dans la carte noire (le logo du site est un WebP, mal affiché par Outlook).
+ *
+ * POURQUOI dans la carte : en thème sombre, les messageries foncent le fond de la page mais jamais les images ; un
+ * logo noir posé sur la page devenait invisible. La carte reste noire partout, le logo blanc y reste lisible.
+ */
+export const EMAIL_LOGO_PATH = '/images/email/logo-mp-blanc.png';
 
 export interface EmailContent {
     subject: string;
@@ -118,10 +123,9 @@ function layout({ preheader, assetBaseUrl, body, footer }: LayoutParts): string 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${EMAIL_COLORS.page}">
 <tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px">
-<tr><td align="center" style="padding:8px 0 28px">
-<a href="${escapeHtml(trimBase(assetBaseUrl))}/" style="text-decoration:none"><img src="${escapeHtml(logoUrl)}" alt="Miroirs Polaires" width="180" style="display:block;width:180px;height:auto;border:0"></a>
-</td></tr>
-<tr><td style="background:${EMAIL_COLORS.card};border:1px solid ${EMAIL_COLORS.border};border-radius:16px;padding:40px 28px">
+<tr><td style="background:${EMAIL_COLORS.card};border:1px solid ${EMAIL_COLORS.border};border-radius:16px;padding:36px 28px 40px">
+<a href="${escapeHtml(trimBase(assetBaseUrl))}/" style="display:block;text-decoration:none;text-align:center"><img src="${escapeHtml(logoUrl)}" alt="Miroirs Polaires" width="160" style="display:inline-block;width:160px;height:auto;border:0"></a>
+<div style="width:48px;height:1px;margin:24px auto 28px;background:${EMAIL_COLORS.accent};opacity:0.6"></div>
 ${body}
 </td></tr>
 <tr><td align="center" style="padding:28px 24px 8px;font-family:${SANS};font-size:12px;line-height:1.7;color:${EMAIL_COLORS.footer}">

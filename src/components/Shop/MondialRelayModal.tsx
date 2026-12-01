@@ -10,6 +10,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MapPin, X, AlertCircle } from 'lucide-react';
 
 export interface RelayPoint {
@@ -129,6 +130,9 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 ColLivMod: '24R',
                 NbResults: '7',
                 ShowResultsOnMap: true,
+                // POURQUOI : sans `Responsive`, le widget a une largeur fixe (680 px) et une liste
+                // de 390 px ; en mode responsive il remplit son conteneur, donc toute la fenêtre.
+                Responsive: true,
                 DisplayMapInfo: true,
                 OnParcelShopSelected: (data: any) => {
                     const selected: RelayPoint = {
@@ -167,16 +171,21 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         onClose();
     };
 
-    return (
+    // POURQUOI : portail vers <body>. La carte d'achat parente a un backdrop-blur, qui fait
+    // d'elle le bloc conteneur des éléments `fixed` : sans portail, la modale reste
+    // enfermée dans la carte au lieu de couvrir l'écran.
+    return createPortal(
         <div
-            className="animate-fade-in fixed inset-0 z-100 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+            className="animate-fade-in fixed inset-0 z-fullscreen flex bg-mp-bg md:bg-black/80 md:p-6 md:backdrop-blur-md"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-mr-title"
         >
-            <div className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-mp-accent/30 bg-mp-bg shadow-2xl">
+            {/* POURQUOI : plein écran sur téléphone (pas de modale, la carte a besoin de toute la
+                surface) ; sur ordinateur, la fenêtre occupe tout l'écran à une marge près. */}
+            <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-mp-bg md:h-full md:rounded-2xl md:border md:border-mp-accent/30 md:shadow-2xl">
                 {/* En-tête de la modale */}
-                <div className="flex items-center justify-between border-b border-mp-border-hover bg-mp-ui-black/60 px-6 py-4">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-mp-border-hover bg-mp-ui-black/60 px-4 py-3 md:px-6 md:py-4">
                     <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-full border border-mp-accent/30 bg-mp-accent/10 text-mp-accent">
                             <MapPin className="h-5 w-5" />
@@ -201,7 +210,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 </div>
 
                 {/* Corps de la modale */}
-                <div className="space-y-4 flex-1 overflow-y-auto p-6">
+                <div className="space-y-4 flex min-h-0 flex-1 flex-col overflow-y-auto p-2 md:p-6">
                     {/* Si le widget a rencontré une erreur ou est bloqué par un bloqueur de pub */}
                     {loadError ? (
                         <div className="space-y-4">
@@ -306,9 +315,13 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                             </form>
                         </div>
                     ) : (
-                        <div>
+                        <div className="flex min-h-0 flex-1 flex-col">
                             {/* Conteneur cible pour le widget officiel Mondial Relay */}
-                            <div id="Zone_Widget" ref={widgetContainerRef} className="min-h-[400px] w-full text-black">
+                            <div
+                                id="Zone_Widget"
+                                ref={widgetContainerRef}
+                                className="h-full min-h-[400px] w-full flex-1 text-black [&_.MR-Widget]:m-0 [&_.MR-Widget]:h-full [&_.MR-Widget]:w-full [&_.MRW-RList]:max-h-none"
+                            >
                                 {!isWidgetLoaded && (
                                     <div className="space-y-3 flex flex-col items-center justify-center py-20 text-mp-text-muted">
                                         <div className="h-8 w-8 animate-spin rounded-full border-2 border-mp-accent border-t-transparent" />
@@ -321,7 +334,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 </div>
 
                 {/* Pied de modale informatif */}
-                <div className="flex items-center justify-between border-t border-mp-border-hover bg-mp-ui-black/60 px-6 py-3 text-xs text-mp-text-muted">
+                <div className="flex shrink-0 items-center justify-between border-t border-mp-border-hover bg-mp-ui-black/60 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-mp-text-muted md:px-6">
                     <span>Réseau officiel Mondial Relay France</span>
                     <button
                         type="button"
@@ -332,6 +345,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 };

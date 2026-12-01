@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { retrieve, recordPaidOrder } = vi.hoisted(() => ({ retrieve: vi.fn(), recordPaidOrder: vi.fn() }));
+const { retrieve, recordPaidOrder, notifyAuthor } = vi.hoisted(() => ({
+    retrieve: vi.fn(),
+    recordPaidOrder: vi.fn(),
+    notifyAuthor: vi.fn(),
+}));
 
 vi.mock('stripe', () => {
     function Stripe() {
@@ -12,6 +16,8 @@ vi.mock('./inventory', async (importOriginal) => ({
     ...(await importOriginal<typeof import('./inventory')>()),
     recordPaidOrder,
 }));
+
+vi.mock('./pickup-mailer', () => ({ notifyAuthorOfNewOrder: notifyAuthor }));
 
 import { confirmCheckoutSession } from './confirm-order';
 
@@ -34,6 +40,7 @@ describe('confirmCheckoutSession', () => {
         retrieve.mockReset();
         recordPaidOrder.mockReset();
         recordPaidOrder.mockResolvedValue(true);
+        notifyAuthor.mockReset();
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });
     afterEach(() => vi.restoreAllMocks());
@@ -48,6 +55,14 @@ describe('confirmCheckoutSession', () => {
         expect(recordPaidOrder).toHaveBeenCalledWith(
             expect.objectContaining({ id: 'cs_test_abcdefghij1', quantity: 1 }),
         );
+        expect(notifyAuthor).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_test_abcdefghij1' }));
+    });
+
+    it('ne prévient pas l’auteur si le webhook a déjà enregistré la commande', async () => {
+        retrieve.mockResolvedValue(SESSION);
+        recordPaidOrder.mockResolvedValueOnce(false);
+        await confirmCheckoutSession('cs_test_abcdefghij1', 'sk_test_x');
+        expect(notifyAuthor).not.toHaveBeenCalled();
     });
 
     it.each([[null], ['pas-une-session'], ['cs_test_<script>']])(

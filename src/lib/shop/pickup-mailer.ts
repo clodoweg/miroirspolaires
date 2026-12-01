@@ -17,7 +17,8 @@
  * dans le HTML, et la clé d'API ne figure jamais dans un log ni dans une réponse.
  */
 import { UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
-import { BOOK_PAGE_PATH } from '@/config/shop';
+import { BOOK_PAGE_PATH, SHOP_CONFIG } from '@/config/shop';
+import type { PaidOrderInput } from './inventory';
 import type { PickupRequest } from './pickup-codes';
 import { escapeHtml } from '@/utils/html';
 
@@ -182,4 +183,57 @@ export async function sendRestockEmails(emails: string[], siteUrl: string): Prom
         toResendPayload({ to, subject, text: lines.join('\n\n'), html, replyTo: notifyEmail }),
     );
     return postToResend(`${RESEND_ENDPOINT}/batch`, batch, subject);
+}
+
+function formatEuros(cents: number): string {
+    return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+}
+
+/**
+ * Prévient l'auteur d'une nouvelle commande payée (vente ou précommande).
+ *
+ * POURQUOI une seule fois : l'appelant ne l'envoie que si `recordPaidOrder` vient d'insérer la commande ; le webhook
+ * et la page de confirmation, qui l'enregistrent tous deux, ne doublent donc pas l'e-mail.
+ *
+ * WARNING: sécurité. Nom, e-mail, téléphone et point relais viennent de Stripe Checkout (saisie de l'acheteur) :
+ * tout passe par `escapeHtml()`.
+ *
+ * @param order - Commande enregistrée.
+ * @returns `true` si Resend a accepté l'e-mail.
+ */
+export async function notifyAuthorOfNewOrder(order: PaidOrderInput): Promise<boolean> {
+    const to = readEnv('SHOP_NOTIFY_EMAIL');
+    if (!to) {
+        console.warn('[shop-mail] destinataire des commandes absent : e-mail non envoyé');
+        return false;
+    }
+    const adminBase = readEnv('SHOP_ADMIN_URL');
+    const ordersUrl = adminBase ? `${adminBase.replace(/\/+$/, '')}/admin/boutique/commandes` : null;
+    const carrier = SHOP_CONFIG.shippingCarriers.find((item) => item.id === order.carrierId);
+    const kind = order.isPreorder ? 'Précommande' : 'Commande';
+    const testPrefix = order.mode === 'test' ? '[Test] ' : '';
+    const details = [
+        `${kind} : ${order.quantity} × ${SHOP_CONFIG.book.title}`,
+        `Montant : ${formatEuros(order.amountTotal)}`,
+        `Livraison : ${carrier?.name ?? order.carrierId}`,
+        ...(order.relay ? [`Point relais : ${order.relay}`] : []),
+        ...(order.isPreorder && order.preorderMonth ? [`Livraison estimée : ${order.preorderMonth}`] : []),
+        `Nom : ${order.customerName || '—'}`,
+        `E-mail : ${order.customerEmail || '—'}`,
+        `Téléphone : ${order.customerPhone || '—'}`,
+    ];
+    const action = ordersUrl
+        ? `Voir les commandes : ${ordersUrl}`
+        : 'Voir les commandes dans /admin/boutique/commandes.';
+    return sendEmail({
+        to,
+        ...(order.customerEmail && { replyTo: order.customerEmail }),
+        subject: `${testPrefix}Nouvelle ${kind.toLowerCase()} : ${order.customerName || SHOP_CONFIG.book.title}`,
+        text: [`${testPrefix}Nouvelle ${kind.toLowerCase()} sur la boutique.`, '', ...details, '', action].join('\n'),
+        html: paragraphs([
+            escapeHtml(`${testPrefix}Nouvelle ${kind.toLowerCase()} sur la boutique.`),
+            details.map(escapeHtml).join('<br>'),
+            ordersUrl ? `<a href="${escapeHtml(ordersUrl)}">Voir les commandes</a>` : escapeHtml(action),
+        ]),
+    });
 }

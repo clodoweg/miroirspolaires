@@ -12,7 +12,7 @@ vi.mock('@libsql/client', () => ({ createClient }));
 // POURQUOI : ne jamais lire le .env réel pendant les tests.
 vi.mock('dotenv', () => ({ default: { config: vi.fn() } }));
 
-import { requireR2Config, createR2Client } from './r2.mjs';
+import { requireR2Config, requireBackupR2Config, createR2Client } from './r2.mjs';
 import { createTursoClient } from './turso.mjs';
 import { PROJECT_ROOT } from './env.mjs';
 import fs from 'node:fs';
@@ -70,6 +70,36 @@ describe('scripts/lib', () => {
         expect(console.error).toHaveBeenCalledWith(expect.stringContaining('R2_BACKUP_BUCKET_NAME'));
         vi.stubEnv('R2_BACKUP_BUCKET_NAME', 'backups');
         expect(requireR2Config({ bucketVariable: 'R2_BACKUP_BUCKET_NAME' }).bucketName).toBe('backups');
+    });
+
+    it('requireBackupR2Config préfère le jeton dédié et n’exige pas les clés des images', () => {
+        vi.stubEnv('R2_ACCOUNT_ID', 'acc');
+        vi.stubEnv('R2_ACCESS_KEY_ID', '');
+        vi.stubEnv('R2_SECRET_ACCESS_KEY', '');
+        vi.stubEnv('R2_BACKUP_ACCESS_KEY_ID', 'backup-key');
+        vi.stubEnv('R2_BACKUP_SECRET_ACCESS_KEY', 'backup-secret');
+        vi.stubEnv('R2_BACKUP_BUCKET_NAME', 'backups');
+        vi.stubEnv('R2_BUCKET_NAME', 'images');
+        expect(requireBackupR2Config()).toEqual({
+            accountId: 'acc',
+            accessKeyId: 'backup-key',
+            secretAccessKey: 'backup-secret',
+            bucketName: 'backups',
+        });
+    });
+
+    it('requireBackupR2Config se rabat sur les clés générales et refuse le bucket des images', () => {
+        vi.stubEnv('R2_ACCOUNT_ID', 'acc');
+        vi.stubEnv('R2_ACCESS_KEY_ID', 'key');
+        vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret');
+        vi.stubEnv('R2_BACKUP_ACCESS_KEY_ID', '');
+        vi.stubEnv('R2_BACKUP_SECRET_ACCESS_KEY', '');
+        vi.stubEnv('R2_BACKUP_BUCKET_NAME', 'backups');
+        vi.stubEnv('R2_BUCKET_NAME', 'images');
+        expect(requireBackupR2Config().accessKeyId).toBe('key');
+        vi.stubEnv('R2_BACKUP_BUCKET_NAME', 'images');
+        expect(() => requireBackupR2Config()).toThrow('exit 1');
+        expect(console.error).toHaveBeenCalledWith(expect.stringContaining('bucket des images'));
     });
 
     it('createR2Client vise le point d’accès R2 du compte', () => {
