@@ -72,6 +72,10 @@ describe('adaptBodyForNotion', () => {
         expect(result).toContain('[Voir les vidéos](https://www.miroirspolaires.fr/videos)');
         expect(result).not.toContain('<!--');
     });
+
+    it('retire les commentaires HTML imbriqués', () => {
+        expect(adaptBodyForNotion('a<!<!-- x -->-- y -->b', resolve)).toBe('ab');
+    });
 });
 
 describe('collectTursoItems', () => {
