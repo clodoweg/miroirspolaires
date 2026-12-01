@@ -27,7 +27,13 @@
 
 import type { APIRoute } from 'astro';
 import Stripe from 'stripe';
-import { BOOK_PAGE_PATH, SHOP_CONFIG, getActiveCarrier, isBoutiqueEnabled } from '../../../config/shop';
+import {
+    BOOK_PAGE_PATH,
+    CHECKOUT_BRANDING,
+    SHOP_CONFIG,
+    getActiveCarrier,
+    isBoutiqueEnabled,
+} from '../../../config/shop';
 import { errorResponse, jsonResponse } from '../../../lib/api/http';
 import {
     MAX_QUANTITY,
@@ -170,6 +176,7 @@ export const POST: APIRoute = async ({ request, url }) => {
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
         mode: 'payment',
         locale: 'fr',
+        branding_settings: CHECKOUT_BRANDING,
         line_items: [
             {
                 price_data: {
