@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { constructEvent, markUsed, recordPaidOrder } = vi.hoisted(() => ({
+const { constructEvent, markUsed, recordPaidOrder, notifyAuthor } = vi.hoisted(() => ({
     constructEvent: vi.fn(),
     markUsed: vi.fn(),
     recordPaidOrder: vi.fn(),
+    notifyAuthor: vi.fn(),
 }));
 
 vi.mock('stripe', () => {
@@ -13,6 +14,7 @@ vi.mock('stripe', () => {
     return { default: Stripe };
 });
 vi.mock('../../../lib/shop/pickup-codes', () => ({ markPickupCodeUsed: markUsed }));
+vi.mock('../../../lib/shop/pickup-mailer', () => ({ notifyAuthorOfNewOrder: notifyAuthor }));
 vi.mock('../../../lib/shop/inventory', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../lib/shop/inventory')>()),
     recordPaidOrder,
@@ -90,6 +92,17 @@ describe('POST /api/shop/stripe-webhook', () => {
             expect.objectContaining({ id: 'cs_test_1', mode: 'test', quantity: 2, carrierType: 'relay' }),
         );
         expect(markUsed).not.toHaveBeenCalled();
+        expect(notifyAuthor).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_test_1' }));
+    });
+
+    it('ne prévient pas l’auteur d’une commande déjà enregistrée', async () => {
+        notifyAuthor.mockClear();
+        recordPaidOrder.mockResolvedValueOnce(false);
+        constructEvent.mockResolvedValue(
+            completed({ carrier_id: 'mondial_relay', carrier_type: 'relay', quantity: '1' }),
+        );
+        expect((await callRoute()).status).toBe(200);
+        expect(notifyAuthor).not.toHaveBeenCalled();
     });
 
     it('n’enregistre rien pour une session sans métadonnées de la boutique', async () => {
