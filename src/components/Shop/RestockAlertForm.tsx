@@ -47,9 +47,9 @@ export const RestockAlertForm: React.FC = () => {
 
     return (
         <form onSubmit={submit} className="space-y-3 rounded-xl border border-mp-border-hover bg-mp-surface p-4">
-            <p className="text-sm font-semibold text-mp-text-heading">Victime de son succès</p>
+            <p className="text-sm font-semibold text-mp-text-heading">Bientôt de Retour !</p>
             <p className="text-xs leading-relaxed text-mp-text-muted">
-                Un nouveau tirage est prévu. Laissez votre e-mail : vous serez prévenu dès son arrivée, une seule fois.
+                Un nouveau tirage est prévu. Laissez votre e-mail : vous serez prévenu dès son arrivée.
             </p>
             <input
                 required
