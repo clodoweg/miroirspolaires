@@ -10,6 +10,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MapPin, X, AlertCircle } from 'lucide-react';
 
 export interface RelayPoint {
@@ -167,9 +168,12 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         onClose();
     };
 
-    return (
+    // POURQUOI : portail vers <body>. La carte d'achat parente a un backdrop-blur, qui fait
+    // d'elle le bloc conteneur des éléments `fixed` : sans portail, la modale reste
+    // enfermée dans la carte au lieu de couvrir l'écran.
+    return createPortal(
         <div
-            className="animate-fade-in fixed inset-0 z-100 flex bg-mp-bg md:bg-black/80 md:p-6 md:backdrop-blur-md"
+            className="animate-fade-in fixed inset-0 z-fullscreen flex bg-mp-bg md:bg-black/80 md:p-6 md:backdrop-blur-md"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-mr-title"
@@ -338,6 +342,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 };
