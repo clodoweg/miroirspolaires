@@ -154,15 +154,4 @@ describe('summaryFromMarkdown', () => {
         });
         expect(publications.map((item) => item.description)).toEqual(['Résumé de la vidéo.', 'Résumé du voyage.']);
     });
-
-    it('prend la description SEO d’une galerie sans texte', () => {
-        const [voyage] = buildPublications({
-            blog: [],
-            photos: [],
-            videos: [],
-            voyages: [{ id: '2026/norvege', data: { title: 'N', image: '', description: '' }, body: '' }],
-            seoDescriptions: { 'voyages/2026/norvege': 'Fjords et villages de pêcheurs.' },
-        });
-        expect(voyage.description).toBe('Fjords et villages de pêcheurs.');
-    });
 });

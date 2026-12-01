@@ -69,8 +69,6 @@ interface PhotoLike {
 }
 
 export interface PublicationSources {
-    /** Descriptions SEO (`src/data/seo.json`), clé `voyages/<année>/<slug>` : seul texte de la plupart des galeries. */
-    seoDescriptions?: Record<string, string>;
     blog: ContentEntryLike<BlogData>[];
     voyages: ContentEntryLike<VoyageData>[];
     videos: ContentEntryLike<VideoData>[];
@@ -167,11 +165,7 @@ export function buildPublications(sources: PublicationSources): Publication[] {
             key: `voyage:${entry.id}`,
             kind: 'voyage',
             title: entry.data.title,
-            description: cleanDescription(
-                entry.data.description,
-                summaryFromMarkdown(entry.body),
-                sources.seoDescriptions?.[`voyages/${entry.id}`],
-            ),
+            description: cleanDescription(entry.data.description, summaryFromMarkdown(entry.body)),
             path: `/voyages/${entry.id}`,
             date,
             imagePath: entry.data.image || null,
@@ -215,21 +209,11 @@ export function buildPublications(sources: PublicationSources): Publication[] {
  * @returns Les publications, de la plus récente à la plus ancienne.
  */
 export async function loadPublications(): Promise<Publication[]> {
-    const [{ getCollection }, { photos }, { default: seoDescriptions }] = await Promise.all([
-        import('astro:content'),
-        import('@/lib/photos'),
-        import('@/data/seo.json'),
-    ]);
+    const [{ getCollection }, { photos }] = await Promise.all([import('astro:content'), import('@/lib/photos')]);
     const [blog, voyages, videos] = await Promise.all([
         getCollection('blog'),
         getCollection('voyages'),
         getCollection('videos'),
     ]);
-    return buildPublications({
-        blog,
-        voyages,
-        videos,
-        photos,
-        seoDescriptions: seoDescriptions as Record<string, string>,
-    });
+    return buildPublications({ blog, voyages, videos, photos });
 }
