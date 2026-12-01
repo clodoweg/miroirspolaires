@@ -4,11 +4,12 @@
  * Responsabilité : rassembler ce qui manque dans chaque section, avec la page qui permet de le corriger :
  * descriptions SEO et alts (audit SEO, textes manquants du blog et des voyages), descriptions Wikipedia des
  * astrophotos, instantanés de catalogues absents, rapport Lighthouse ancien, commits en attente de mise en
- * production (admin distant). Chaque source est lue à part : l'échec de l'une est signalé sans masquer les autres.
+ * production (admin distant), sauvegardes Turso en retard. Chaque source est lue à part : l'échec de l'une est signalé sans masquer les autres.
  */
 import Papa from 'papaparse';
 import { getContentGapsWith } from './content-gaps-reader';
 import { readCatalogueSnapshotStatus } from './catalogue-snapshots';
+import type { BackupStatus } from './backups';
 import type { ReleaseStatus } from './github/release';
 import { runSeoAudit } from './seo-audit';
 import { createUniqueHeaderTransform } from './shared';
@@ -177,16 +178,66 @@ function releaseTodos(release: ReleaseStatus | null): AdminTodo[] {
 }
 
 /**
+ * Sauvegardes Turso : configuration absente, dernière sauvegarde trop ancienne, export complet du mois manquant.
+ *
+ * @param status - État du bucket des sauvegardes (`loadBackupStatus`).
+ * @param now - Date courante.
+ * @returns Les actions à faire.
+ */
+export function backupTodos(status: BackupStatus | null, now: Date): AdminTodo[] {
+    if (!status) return [];
+    const href = '/admin/infra/sauvegardes';
+    if (!status.configured) {
+        return [
+            {
+                section: 'Infrastructure',
+                title: 'Sauvegardes de la base invisibles',
+                detail: `Variables absentes sur ce déploiement : ${(status.missingVariables ?? []).join(', ')}.`,
+                href,
+            },
+        ];
+    }
+    const todos: AdminTodo[] = [];
+    if (status.isStale) {
+        const age = status.latestAgeHours;
+        todos.push({
+            section: 'Infrastructure',
+            title:
+                age === null || age === undefined
+                    ? 'Aucune sauvegarde de la base'
+                    : `Dernière sauvegarde de la base il y a ${Math.floor(age)} h`,
+            detail: 'Les passages planifiés n’ont pas tourné : lancer une sauvegarde.',
+            href,
+        });
+    }
+    // POURQUOI dès le 2 : le 1er, le passage planifié peut encore être en attente chez GitHub.
+    if (status.isMonthlyMissing && now.getUTCDate() >= 2) {
+        todos.push({
+            section: 'Infrastructure',
+            title: 'Pas d’export complet de la base ce mois-ci',
+            detail: 'Le prochain passage planifié le rattrape ; sinon, lancer un export complet.',
+            href,
+        });
+    }
+    return todos;
+}
+
+/**
  * Rassemble la liste « À faire ».
  *
  * @param reader - Source des fichiers (disque en local, branche dev à distance).
  * @param options.release - Lecture de l'état de mise en production (admin distant seulement).
+ * @param options.backups - Lecture de l'état des sauvegardes Turso (absente : non vérifié).
  * @param options.now - Date courante (tests).
  * @returns Les actions à faire, dans l'ordre des sections, et les sources illisibles.
  */
 export async function collectAdminTodos(
     reader: ContentReader,
-    options: { release?: () => Promise<ReleaseStatus | null>; now?: Date } = {},
+    options: {
+        release?: () => Promise<ReleaseStatus | null>;
+        backups?: () => Promise<BackupStatus>;
+        now?: Date;
+    } = {},
 ): Promise<AdminTodoReport> {
     const now = options.now ?? new Date();
     const sources: [string, () => Promise<AdminTodo[]>][] = [
@@ -196,6 +247,7 @@ export async function collectAdminTodos(
         ['instantanés de catalogues', () => catalogueTodos(reader)],
         ['rapport Lighthouse', () => lighthouseTodos(reader, now)],
         ['mise en production', async () => releaseTodos(options.release ? await options.release() : null)],
+        ['sauvegardes', async () => backupTodos(options.backups ? await options.backups() : null, now)],
     ];
     const results = await Promise.allSettled(sources.map(([, load]) => load()));
     const todos: AdminTodo[] = [];
@@ -212,6 +264,7 @@ export async function collectAdminTodos(
         'Données astronomiques',
         'Qualité',
         'Publication',
+        'Infrastructure',
     ];
     todos.sort((left, right) => sectionOrder.indexOf(left.section) - sectionOrder.indexOf(right.section));
     return { todos, errors };

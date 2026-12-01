@@ -44,6 +44,8 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'GET', pattern: /^\/api\/admin\/seo\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/todo\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/r2\/inventory\/?$/ },
+    // POURQUOI ouvert à distance : lecture seule de la liste du bucket des sauvegardes (noms et tailles).
+    { method: 'GET', pattern: /^\/api\/admin\/backups\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/r2\/orphans\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/database\/stats\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/astrophotos\/recent\/?$/ },

@@ -27,26 +27,60 @@ import { loadEnv } from './env.mjs';
  * @param {Object} [options]
  * @param {string} [options.bucketVariable='R2_BUCKET_NAME'] - Variable qui nomme le bucket
  *   (`R2_BACKUP_BUCKET_NAME` pour les sauvegardes Turso, rangées hors du bucket public des images).
+ * @param {string} [options.accessKeyVariable='R2_ACCESS_KEY_ID'] - Variable de l'identifiant de clé.
+ * @param {string} [options.secretKeyVariable='R2_SECRET_ACCESS_KEY'] - Variable du secret de clé.
  * @returns {R2Config} La configuration complète.
  */
-export function requireR2Config({ bucketVariable = 'R2_BUCKET_NAME' } = {}) {
+export function requireR2Config({
+    bucketVariable = 'R2_BUCKET_NAME',
+    accessKeyVariable = 'R2_ACCESS_KEY_ID',
+    secretKeyVariable = 'R2_SECRET_ACCESS_KEY',
+} = {}) {
     loadEnv();
     const config = {
         accountId: process.env.R2_ACCOUNT_ID,
-        accessKeyId: process.env.R2_ACCESS_KEY_ID,
-        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+        accessKeyId: process.env[accessKeyVariable],
+        secretAccessKey: process.env[secretKeyVariable],
         bucketName: process.env[bucketVariable],
     };
     const missing = [
         ['R2_ACCOUNT_ID', config.accountId],
-        ['R2_ACCESS_KEY_ID', config.accessKeyId],
-        ['R2_SECRET_ACCESS_KEY', config.secretAccessKey],
+        [accessKeyVariable, config.accessKeyId],
+        [secretKeyVariable, config.secretAccessKey],
         [bucketVariable, config.bucketName],
     ]
         .filter(([, value]) => !value)
         .map(([name]) => name);
     if (missing.length > 0) {
         console.error(`❌ Variables R2 manquantes dans .env : ${missing.join(', ')}`);
+        process.exit(1);
+    }
+    return config;
+}
+
+/**
+ * Configuration R2 du bucket privé des sauvegardes Turso (`R2_BACKUP_BUCKET_NAME`).
+ *
+ * POURQUOI : le jeton `R2_BACKUP_ACCESS_KEY_ID` / `R2_BACKUP_SECRET_ACCESS_KEY` est limité à ce bucket ; à défaut,
+ * les clés R2 générales servent, si elles y ont accès.
+ *
+ * WARNING: refuse un bucket de sauvegarde égal à `R2_BUCKET_NAME` (bucket public des images) : les sauvegardes
+ * contiennent les données personnelles de la boutique.
+ *
+ * @returns {R2Config} La configuration complète.
+ */
+export function requireBackupR2Config() {
+    loadEnv();
+    const hasBackupKeys = Boolean(process.env.R2_BACKUP_ACCESS_KEY_ID && process.env.R2_BACKUP_SECRET_ACCESS_KEY);
+    const config = requireR2Config({
+        bucketVariable: 'R2_BACKUP_BUCKET_NAME',
+        accessKeyVariable: hasBackupKeys ? 'R2_BACKUP_ACCESS_KEY_ID' : 'R2_ACCESS_KEY_ID',
+        secretKeyVariable: hasBackupKeys ? 'R2_BACKUP_SECRET_ACCESS_KEY' : 'R2_SECRET_ACCESS_KEY',
+    });
+    if (config.bucketName === process.env.R2_BUCKET_NAME) {
+        console.error(
+            '❌ R2_BACKUP_BUCKET_NAME désigne le bucket des images : refus d’y ranger des données personnelles.',
+        );
         process.exit(1);
     }
     return config;

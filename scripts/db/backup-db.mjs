@@ -9,19 +9,26 @@
  * - Avec --upload : envoie le fichier dans le bucket R2 privé des sauvegardes
  *   (R2_BACKUP_BUCKET_NAME, jamais le bucket public des images), sous turso/daily/ ou
  *   turso/monthly/, puis supprime les plus anciennes (30 quotidiennes, 3 mensuelles conservées).
+ * - Avec --auto (exige --upload) : choisit d'après le bucket. Sauvegarde complète s'il n'y en a pas
+ *   encore ce mois-ci, quotidienne s'il n'y a rien du jour, sinon rien (règles dans
+ *   src/lib/admin/backup-schedule.mjs). Mode des passages planifiés de backup-db.yml : un passage
+ *   abandonné par GitHub est rattrapé par le suivant.
  *
  * WARNING: la sauvegarde contient des données personnelles (commandes et demandes de la boutique :
  * noms, e-mails, téléphones). Elle ne doit jamais aller dans un bucket public.
  *
  * Effet distant : lecture seule sur Turso (TURSO_DATABASE_URL, TURSO_AUTH_TOKEN). Avec --upload :
  * écriture et suppression sous turso/ dans le bucket R2_BACKUP_BUCKET_NAME (R2_ACCOUNT_ID,
- * R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY). Coût Turso : environ 82 000 lignes lues sans --full,
+ * R2_BACKUP_ACCESS_KEY_ID et R2_BACKUP_SECRET_ACCESS_KEY, sinon R2_ACCESS_KEY_ID et R2_SECRET_ACCESS_KEY).
+ * Lancé aussi depuis /admin/infra/sauvegardes (entrée backup-db de SCRIPTS). Coût Turso : environ 82 000 lignes lues sans --full,
  * environ 5,5 millions avec.
  *
  * Options disponibles :
  *   --full           : Inclut toutes les tables (sauvegarde mensuelle, type « monthly »).
  *   --tables=a,b     : Ne sauvegarde que ces tables (type « manual »). Incompatible avec --full.
  *   --upload         : Envoie la sauvegarde sur R2 puis applique la rotation.
+ *   --auto           : Avec --upload, choisit complète, quotidienne ou rien selon le bucket.
+ *                      Incompatible avec --full et --tables.
  *   --dry-run        : Avec --upload, crée le fichier mais n'envoie ni ne supprime rien sur R2 ;
  *                      affiche la clé visée et les sauvegardes que la rotation supprimerait.
  *
@@ -29,7 +36,8 @@
  *   node scripts/db/backup-db.mjs                          # quotidienne, en local seulement
  *   node scripts/db/backup-db.mjs --tables=shop_orders,shop_settings
  *   node scripts/db/backup-db.mjs --upload --dry-run
- *   node scripts/db/backup-db.mjs --full --upload          # mensuelle (GitHub Actions)
+ *   node scripts/db/backup-db.mjs --full --upload          # complète
+ *   node scripts/db/backup-db.mjs --upload --auto          # passages planifiés (GitHub Actions)
  */
 
 import fs from 'node:fs';
@@ -38,13 +46,14 @@ import { createClient } from '@libsql/client';
 import { DeleteObjectsCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { parseCliArgs } from '../lib/args.mjs';
 import { PROJECT_ROOT } from '../lib/env.mjs';
-import { createR2Client, requireR2Config } from '../lib/r2.mjs';
+import { createR2Client, requireBackupR2Config } from '../lib/r2.mjs';
 import { createTursoClient } from '../lib/turso.mjs';
 import {
     BACKUP_PREFIX,
     REGENERABLE_TABLES,
     RETENTION,
     buildBackupKey,
+    chooseAutoBackupKind,
     gzipFile,
     readUserSchema,
     selectKeysToPrune,
@@ -76,24 +85,32 @@ async function listKeys(r2, bucket, prefix) {
 
 async function main() {
     const { flags, values } = parseCliArgs(process.argv.slice(2), {
-        flags: { full: ['--full'], upload: ['--upload'], dryRun: ['--dry-run'] },
+        flags: { full: ['--full'], upload: ['--upload'], dryRun: ['--dry-run'], auto: ['--auto'] },
         valueOptions: ['--tables'],
     });
     if (flags.full && values['--tables']) throw new Error('--full et --tables sont incompatibles.');
-
-    const kind = flags.full ? 'monthly' : values['--tables'] ? 'manual' : 'daily';
+    if (flags.auto && (flags.full || values['--tables']))
+        throw new Error('--auto choisit seul : sans --full ni --tables.');
+    if (flags.auto && !flags.upload) throw new Error('--auto lit le bucket : ajouter --upload.');
 
     // POURQUOI : vérifier la configuration R2 avant de lire Turso, pour ne pas consommer des
     // lectures si l'envoi est voué à l'échec.
-    let r2Config = null;
-    if (flags.upload) {
-        r2Config = requireR2Config({ bucketVariable: 'R2_BACKUP_BUCKET_NAME' });
-        if (r2Config.bucketName === process.env.R2_BUCKET_NAME) {
-            throw new Error(
-                'R2_BACKUP_BUCKET_NAME désigne le bucket des images : refus d’y ranger des données personnelles.',
-            );
+    const r2Config = flags.upload ? requireBackupR2Config() : null;
+
+    let kind = flags.full ? 'monthly' : values['--tables'] ? 'manual' : 'daily';
+    if (flags.auto) {
+        const autoKind = chooseAutoBackupKind(
+            await listKeys(createR2Client(r2Config), r2Config.bucketName, `${BACKUP_PREFIX}/`),
+            new Date(),
+        );
+        if (autoKind === null) {
+            console.log('⏭️  Sauvegarde du jour et complète du mois déjà présentes : rien à faire.');
+            return;
         }
+        kind = autoKind;
+        console.log(`🤖 Mode automatique : sauvegarde ${kind === 'monthly' ? 'complète' : 'quotidienne'}.`);
     }
+    const isFull = kind === 'monthly';
 
     const source = createTursoClient();
     const allTables = (await readUserSchema(source))
@@ -104,7 +121,7 @@ async function main() {
               .split(',')
               .map((table) => table.trim())
               .filter(Boolean)
-        : flags.full
+        : isFull
           ? allTables
           : allTables.filter((table) => !REGENERABLE_TABLES.includes(table));
 

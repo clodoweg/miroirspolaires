@@ -502,6 +502,28 @@ export const SCRIPTS: ScriptDef[] = [
         ],
     },
     {
+        // WARNING: écrit dans le bucket R2 privé des sauvegardes (R2_BACKUP_BUCKET_NAME) et supprime les plus
+        // anciennes (rotation). Lecture seule sur Turso. Page : /admin/infra/sauvegardes.
+        id: 'backup-db',
+        label: 'Turso : sauvegarder la base',
+        description:
+            'Copie la base Turso dans le bucket R2 privé des sauvegardes, puis supprime les plus anciennes (30 quotidiennes, 3 complètes). Sans « Export complet », les étoiles variables (régénérables) sont laissées de côté : environ 82 000 lignes lues.',
+        category: 'pipeline',
+        command: 'node',
+        args: ['scripts/db/backup-db.mjs', '--upload'],
+        writes: true,
+        remote: true,
+        options: [
+            {
+                id: 'full',
+                kind: 'flag',
+                flag: '--full',
+                label: 'Export complet',
+                help: 'Inclut les étoiles variables : environ 5,5 millions de lignes lues dans Turso, 15 à 30 minutes.',
+            },
+        ],
+    },
+    {
         id: 'check-variable-stars',
         label: 'Audit des Étoiles Variables',
         description: 'Vérifie la complétude des étoiles variables par magnitude et mesure la couverture Gaia DR3.',
