@@ -89,6 +89,33 @@ export function createImageResolver(webImages, r2BaseUrl) {
 }
 
 /**
+ * Retire les commentaires HTML jusqu'à stabilité.
+ *
+ * @param {string} text - Texte source.
+ * @returns {string} Le texte sans commentaire HTML.
+ */
+function stripHtmlComments(text) {
+    // POURQUOI : une seule passe laisse un commentaire reformé par imbrication (`<!<!-- -->-- -->`).
+    let previous;
+    let current = text;
+    do {
+        previous = current;
+        current = current.replace(/<!--[\s\S]*?-->/g, '');
+    } while (current !== previous);
+    return current;
+}
+
+/**
+ * Échappe une valeur pour une cellule de tableau Markdown.
+ *
+ * @param {string} value - Valeur brute.
+ * @returns {string} La valeur avec `\` et `|` échappés.
+ */
+function escapeTableCell(value) {
+    return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
+}
+
+/**
  * Réécrit le corps Markdown d'un article pour Notion : images en URL R2, liens absolus,
  * vidéos YouTube intégrées, HTML du site remplacé.
  *
@@ -97,8 +124,7 @@ export function createImageResolver(webImages, r2BaseUrl) {
  * @returns {string} Le Markdown adapté.
  */
 export function adaptBodyForNotion(body, resolveImage) {
-    return body
-        .replace(/<!--[\s\S]*?-->/g, '')
+    return stripHtmlComments(body)
         .replace(
             /<div[^>]*>\s*<a href="([^"]+)"[^>]*>\s*([^<]+?)\s*<svg[\s\S]*?<\/a>\s*<\/div>/g,
             (_, href, label) => `[${label.trim()}](${href.startsWith('/') ? SITE_URL + href : href})`,
@@ -236,7 +262,7 @@ function formatAcquisition(row, filterNames) {
         const uniqueDurations = [...new Set(durationList.map((value) => `${Math.round(value)} s`))].sort().join(' / ');
         const total = countList.reduce((sum, count) => sum + count, 0);
         lines.push(
-            `| ${filter.replace(/\|/g, '\\|')} | ${total} | ${uniqueDurations} | ${(totalSeconds / 3600).toFixed(1)} h |`,
+            `| ${escapeTableCell(filter)} | ${total} | ${uniqueDurations} | ${(totalSeconds / 3600).toFixed(1)} h |`,
         );
     }
     return lines;
@@ -295,7 +321,7 @@ export function collectAstroItems(projectRoot, resolveImage) {
         const parts = [`![${value('Title')}](${imageUrl})`];
         if (value('Description')) parts.push(value('Description'));
         parts.push(
-            `## Détails\n\n| | |\n|---|---|\n${details.map(([label, detail]) => `| ${label} | ${detail.replace(/\|/g, '\\|')} |`).join('\n')}`,
+            `## Détails\n\n| | |\n|---|---|\n${details.map(([label, detail]) => `| ${label} | ${escapeTableCell(detail)} |`).join('\n')}`,
         );
         const acquisition = formatAcquisition(row, filterNames);
         if (acquisition.length) {
