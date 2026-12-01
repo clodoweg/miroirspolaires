@@ -73,7 +73,7 @@ describe('dispatch', () => {
             expect(body.to).toEqual(['auteur@example.org']);
             expect(body.subject).toBe('[Test] Nouvel article : A');
             expect(body.html).toContain('https://www.miroirspolaires.fr/newsletter');
-            expect(body.html).toContain('https://dev.miroirspolaires.fr/images/email/logo-mp-blanc.png');
+            expect(body.html).toContain('https://dev.miroirspolaires.fr/images/email/logo-mp-noir.png');
             expect((await listDispatches(5, database))[0]).toMatchObject({ mode: 'test', status: 'sent' });
         });
 

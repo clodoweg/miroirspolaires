@@ -1,6 +1,6 @@
 # Abonnements : lettre d'information et flux RSS
 
-Les visiteurs suivent les nouvelles publications (articles de blog, récits de voyage, astrophotos, vidéos) de deux façons :
+Les visiteurs suivent les nouvelles publications (articles de blog, galeries de photos de voyage, astrophotos, vidéos) de deux façons :
 
 - **Flux RSS** (`/rss.xml`, `src/pages/rss.xml.ts`) : prérendu au build, il se met à jour à chaque mise en production, sans rien faire dans l'admin.
 - **E-mail** : inscription sur `/newsletter`, puis annonce envoyée depuis l'admin (`/admin/publication/diffusion`).

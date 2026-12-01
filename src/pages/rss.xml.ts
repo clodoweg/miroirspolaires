@@ -18,7 +18,7 @@ export const GET: APIRoute = async (context) => {
     const publications = (await loadPublications()).slice(0, RSS_ITEM_LIMIT);
     return rss({
         title: 'Miroirs Polaires',
-        description: 'Astrophotographies, récits de voyage, articles et vidéos de Miroirs Polaires.',
+        description: 'Astrophotographies, galeries de photos de voyage, articles et vidéos de Miroirs Polaires.',
         site,
         items: publications.map((publication) => ({
             title: publication.title,

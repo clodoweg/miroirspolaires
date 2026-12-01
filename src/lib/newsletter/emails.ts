@@ -1,8 +1,8 @@
 /**
  * Contenu des e-mails de la lettre d'information : confirmation d'inscription et annonce d'une publication.
  *
- * Responsabilité : produire sujet, HTML et texte brut, dans l'identité du site en thème sombre (logo blanc,
- * titres en Playfair Display, petites capitales dorées, bouton en pilule). Le HTML reste en tableaux et en styles
+ * Responsabilité : produire sujet, HTML et texte brut, dans l'identité du site : page blanche et logo noir autour
+ * d'une carte sombre (titres en Playfair Display, petites capitales dorées, bouton en pilule). Le HTML reste en tableaux et en styles
  * en ligne, seul format que les clients de messagerie affichent de façon fiable ; Playfair et Inter ne se
  * chargent que là où les polices web sont permises (Apple Mail, iOS), Georgia et Helvetica prennent le relais
  * ailleurs (Gmail, Outlook).
@@ -15,8 +15,8 @@ import type { Publication, PublicationKind } from './publications';
 /** Marque de Resend remplacée, pour chaque abonné, par son lien de désinscription en un clic. */
 export const RESEND_UNSUBSCRIBE_PLACEHOLDER = '{{{RESEND_UNSUBSCRIBE_URL}}}';
 
-/** Chemin du logo blanc en PNG (le logo du site est un WebP, mal affiché par Outlook). */
-export const EMAIL_LOGO_PATH = '/images/email/logo-mp-blanc.png';
+/** Chemin du logo noir en PNG (le logo du site est un WebP blanc, mal affiché par Outlook). */
+export const EMAIL_LOGO_PATH = '/images/email/logo-mp-noir.png';
 
 export interface EmailContent {
     subject: string;
@@ -26,25 +26,26 @@ export interface EmailContent {
 
 const SUBJECT_PREFIXES: Record<PublicationKind, string> = {
     blog: 'Nouvel article',
-    voyage: 'Nouveau récit de voyage',
+    voyage: 'Nouvelle galerie de photos',
     astrophoto: 'Nouvelle astrophotographie',
     video: 'Nouvelle vidéo',
 };
 
 const CALL_TO_ACTION: Record<PublicationKind, string> = {
     blog: 'Lire l’article',
-    voyage: 'Lire le récit',
+    voyage: 'Voir la galerie',
     astrophoto: 'Voir la photo',
     video: 'Voir la vidéo',
 };
 
 /**
- * Couleurs du thème sombre du site (`html.dark` de `src/styles/base.css`).
+ * Couleurs du site (`src/styles/base.css`) : carte du thème sombre (`html.dark`), page et pied du thème clair.
  *
  * POURQUOI recopiées ici : un e-mail ne lit pas les variables CSS du site ; les valeurs doivent être en ligne.
  */
 const EMAIL_COLORS = {
-    page: '#050505',
+    page: '#FFFFFF',
+    footer: '#64748B',
     card: '#141414',
     border: '#262626',
     heading: '#EBEBE6',
@@ -94,8 +95,8 @@ function layout({ preheader, assetBaseUrl, body, footer }: LayoutParts): string 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Playfair+Display&display=swap" rel="stylesheet">
 <title>Miroirs Polaires</title>
 </head>
@@ -110,7 +111,7 @@ function layout({ preheader, assetBaseUrl, body, footer }: LayoutParts): string 
 <tr><td style="background:${EMAIL_COLORS.card};border:1px solid ${EMAIL_COLORS.border};border-radius:16px;padding:40px 28px">
 ${body}
 </td></tr>
-<tr><td align="center" style="padding:28px 24px 8px;font-family:${SANS};font-size:12px;line-height:1.7;color:${EMAIL_COLORS.muted}">
+<tr><td align="center" style="padding:28px 24px 8px;font-family:${SANS};font-size:12px;line-height:1.7;color:${EMAIL_COLORS.footer}">
 ${footer}
 </td></tr>
 </table>
@@ -133,7 +134,7 @@ function paragraph(html: string, extraStyle = ''): string {
 }
 
 function footerLink(href: string, label: string): string {
-    return `<a href="${href}" style="color:${EMAIL_COLORS.muted};text-decoration:underline">${escapeHtml(label)}</a>`;
+    return `<a href="${href}" style="color:${EMAIL_COLORS.footer};text-decoration:underline">${escapeHtml(label)}</a>`;
 }
 
 /**
@@ -145,7 +146,7 @@ function footerLink(href: string, label: string): string {
 export function buildConfirmationEmail(confirmUrl: string): EmailContent {
     const assetBaseUrl = new URL(confirmUrl).origin;
     const intro =
-        'Vous avez demandé à recevoir un e-mail à chaque nouvelle publication de Miroirs Polaires : articles, récits de voyage, astrophotographies et vidéos.';
+        'Vous avez demandé à recevoir un e-mail à chaque nouvelle publication de Miroirs Polaires : articles, galeries de photos de voyage, astrophotographies et vidéos.';
     const action = 'Pour confirmer votre inscription, ouvrez ce lien (valable 7 jours) :';
     const ignore = 'Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : vous ne serez pas inscrit.';
     return {
@@ -227,7 +228,7 @@ ${image}
 ${description ? paragraph(escapeHtml(description)) : ''}
 ${button(url, label)}`,
             footer: `${escapeHtml(reason)}<br>
-${footerLink(`${escapeHtml(siteUrl)}/`, 'miroirspolaires.fr')} &nbsp;·&nbsp; ${footerLink(`${escapeHtml(siteUrl)}/rss.xml`, 'Flux RSS')} &nbsp;·&nbsp; <a href="${unsubscribeHref}" style="color:${EMAIL_COLORS.muted};text-decoration:underline">Se désinscrire</a>`,
+${footerLink(`${escapeHtml(siteUrl)}/`, 'miroirspolaires.fr')} &nbsp;·&nbsp; ${footerLink(`${escapeHtml(siteUrl)}/rss.xml`, 'Flux RSS')} &nbsp;·&nbsp; <a href="${unsubscribeHref}" style="color:${EMAIL_COLORS.footer};text-decoration:underline">Se désinscrire</a>`,
         }),
     };
 }
