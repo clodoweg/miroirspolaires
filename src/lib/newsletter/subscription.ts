@@ -2,7 +2,7 @@
  * Inscription à la lettre d'information, en deux temps (double opt-in).
  *
  * Responsabilité : la logique des routes publiques `POST /api/newsletter/subscribe` (e-mail de confirmation)
- * et `POST /api/newsletter/confirm` (entrée dans le segment Resend), sans dépendre d'Astro, pour être testée
+ * et `/newsletter/confirmer` (entrée dans le segment Resend, dès l'ouverture du lien), sans dépendre d'Astro, pour être testée
  * directement. Chaque issue se traduit par une page de `/newsletter/*` vers laquelle la route redirige.
  *
  * WARNING: sécurité. Route publique qui envoie des e-mails : champ piège, plafonds par adresse et par client
@@ -125,17 +125,6 @@ export async function confirmSubscription(
     const unsubscribeToken = randomBytes(24).toString('base64url');
     const subscribed = await subscribeContact(config.apiKey!, email, config.segmentId!, unsubscribeToken);
     return subscribed ? 'confirmed' : 'unavailable';
-}
-
-/**
- * Vérifie un jeton sans rien enregistrer (affichage de la page de confirmation).
- *
- * @param token - Jeton du lien.
- * @param config - Configuration (injectable).
- * @returns `true` si le jeton est valide et non expiré.
- */
-export function isSignupTokenValid(token: unknown, config: NewsletterConfig = getNewsletterConfig()): boolean {
-    return config.secret !== null && verifySignupToken(token, config.secret) !== null;
 }
 
 /** Issue d'un lien de désinscription. */

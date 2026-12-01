@@ -11,7 +11,7 @@ Les deux lisent la même liste, `loadPublications()` (`src/lib/newsletter/public
 
 1. Le formulaire de `/newsletter` (`NewsletterForm.astro`, sans JavaScript) poste sur `POST /api/newsletter/subscribe`.
 2. La route envoie un e-mail de confirmation par Resend. Le lien contient un jeton HMAC signé (`signup-token.ts`, valable 7 jours) : l'adresse n'est enregistrée nulle part avant confirmation.
-3. Le lien ouvre `/newsletter/confirmer`. Cette page vérifie seulement le jeton ; c'est le bouton qui poste `POST /api/newsletter/confirm`. Ce bouton existe parce que les antivirus de messagerie ouvrent les liens des e-mails.
+3. Le lien ouvre `/newsletter/confirmer`, qui confirme aussitôt (sans bouton) et redirige vers `/newsletter/confirme`. Contrepartie : un antivirus de messagerie qui ouvre les liens peut confirmer une adresse ; la désinscription reste à un clic.
 4. La confirmation ajoute l'adresse au segment Resend des abonnés (`subscribeContact`). Un ancien abonné désinscrit y est réabonné.
 
 Garde-fous :

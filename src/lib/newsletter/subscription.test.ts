@@ -2,10 +2,9 @@
 import { createClient } from '@libsql/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewsletterConfig } from './config';
-import { createSignupToken } from './signup-token';
+import { createSignupToken, verifySignupToken } from './signup-token';
 import {
     confirmSubscription,
-    isSignupTokenValid,
     isSubscriptionConfigured,
     requestSubscription,
     unsubscribeWithToken,
@@ -61,7 +60,7 @@ describe('subscription', () => {
             expect(body.to).toEqual(['camille@example.org']);
             expect(body.text).toContain('https://dev.miroirspolaires.fr/newsletter/confirmer?token=');
             const token = decodeURIComponent(body.text.match(/token=([^\s]+)/)![1]);
-            expect(isSignupTokenValid(token, CONFIG)).toBe(true);
+            expect(verifySignupToken(token, CONFIG.secret!, NOW.getTime())).toBe('camille@example.org');
         });
 
         it('fait semblant de réussir pour un robot (champ piège)', async () => {
@@ -107,11 +106,6 @@ describe('subscription', () => {
             const token = createSignupToken('camille@example.org', CONFIG.secret!, NOW.getTime());
             expect(await confirmSubscription(token, { config: CONFIG, now: NOW })).toBe('unavailable');
         });
-    });
-
-    it('isSignupTokenValid refuse tout sans secret', () => {
-        const token = createSignupToken('camille@example.org', CONFIG.secret!);
-        expect(isSignupTokenValid(token, { ...CONFIG, secret: null })).toBe(false);
     });
 
     describe('unsubscribeWithToken', () => {

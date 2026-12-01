@@ -1,13 +1,11 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmSubscription, requestSubscription } from '@/lib/newsletter/subscription';
+import { requestSubscription } from '@/lib/newsletter/subscription';
 import { POST as subscribe } from './subscribe';
-import { POST as confirm } from './confirm';
 
 vi.mock('@/lib/newsletter/subscription', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/newsletter/subscription')>()),
     requestSubscription: vi.fn(),
-    confirmSubscription: vi.fn(),
 }));
 
 function formRequest(fields: Record<string, string>): Request {
@@ -68,34 +66,6 @@ describe('POST /api/newsletter/subscribe', () => {
             request: formRequest({ email: 'a@b.fr' }),
             clientAddress: '1',
         } as SubscribeContext);
-        expect(response.headers.get('Location')).toBe('/newsletter/erreur?raison=indisponible');
-    });
-});
-
-describe('POST /api/newsletter/confirm', () => {
-    beforeEach(() => {
-        vi.mocked(confirmSubscription).mockReset();
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-    });
-
-    it('confirme le jeton et redirige', async () => {
-        vi.mocked(confirmSubscription).mockResolvedValue('confirmed');
-        const response = await confirm({ request: formRequest({ token: 'abc' }) } as Parameters<typeof confirm>[0]);
-        expect(response.headers.get('Location')).toBe('/newsletter/confirme');
-        expect(confirmSubscription).toHaveBeenCalledWith('abc');
-    });
-
-    it('redirige vers l’erreur sur un corps illisible ou une exception', async () => {
-        const bad = new Request('https://x/api', {
-            method: 'POST',
-            body: 'x',
-            headers: { 'Content-Type': 'application/json' },
-        });
-        expect((await confirm({ request: bad } as Parameters<typeof confirm>[0])).headers.get('Location')).toBe(
-            '/newsletter/erreur?raison=lien',
-        );
-        vi.mocked(confirmSubscription).mockRejectedValue(new Error('boum'));
-        const response = await confirm({ request: formRequest({ token: 'abc' }) } as Parameters<typeof confirm>[0]);
         expect(response.headers.get('Location')).toBe('/newsletter/erreur?raison=indisponible');
     });
 });
