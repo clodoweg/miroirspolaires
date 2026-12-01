@@ -9,7 +9,7 @@
  */
 import type { APIRoute } from 'astro';
 import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
-import { getShopMode, parseShopMode } from '@/lib/shop/inventory';
+import { getShopMode, parseShopMode, type ShopMode } from '@/lib/shop/inventory';
 import { sendRestockEmails } from '@/lib/shop/pickup-mailer';
 import { deleteRestockAlert, listRestockAlerts, notifyRestockAlerts } from '@/lib/shop/restock-alerts';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
@@ -18,6 +18,34 @@ export const prerender = false;
 
 const TURSO_MISSING = { error: 'Turso n’est pas configuré sur ce déploiement.' };
 const FALLBACK_SITE_URL = 'https://www.miroirspolaires.fr';
+
+function readEnv(name: string): string | undefined {
+    const value = (typeof process !== 'undefined' ? process.env[name] : undefined) ?? import.meta.env?.[name];
+    return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/**
+ * Site vers lequel pointe le lien « Commander le livre » de l'e-mail de retour en stock.
+ *
+ * POURQUOI : en mode `live`, l'acheteur commande sur le site public. En mode `test`, la boutique n'existe que sur la
+ * Preview de `dev` (désactivée en production, où la page redirige vers la 404) : le lien mène à la Preview, dont
+ * `SHOP_ADMIN_URL` donne l'adresse.
+ *
+ * @param mode - Mode de la boutique de l'envoi.
+ * @returns L'origine du site, sans barre finale.
+ */
+export function resolveRestockSiteUrl(mode: ShopMode): string {
+    const publicSite = import.meta.env.SITE || FALLBACK_SITE_URL;
+    if (mode === 'live') return publicSite;
+    const previewUrl = readEnv('SHOP_ADMIN_URL');
+    if (!previewUrl) return publicSite;
+    try {
+        const url = new URL(previewUrl);
+        return url.protocol === 'https:' || url.hostname === 'localhost' ? url.origin : publicSite;
+    } catch {
+        return publicSite;
+    }
+}
 
 export const GET: APIRoute = async ({ locals, url }) => {
     const blocked = requireAdmin(locals);
@@ -49,8 +77,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
             const deleted = await deleteRestockAlert(mode, id);
             return deleted ? jsonResponse({ deleted: true }) : jsonResponse({ error: 'Inscription introuvable.' }, 404);
         }
-        // POURQUOI l'URL publique : l'admin tourne sur la Preview de `dev`, l'acheteur doit commander en production.
-        const siteUrl = import.meta.env.SITE || FALLBACK_SITE_URL;
+        const siteUrl = resolveRestockSiteUrl(mode);
         const result = await notifyRestockAlerts(mode, (emails) => sendRestockEmails(emails, siteUrl));
         return jsonResponse(result);
     } catch (error) {
