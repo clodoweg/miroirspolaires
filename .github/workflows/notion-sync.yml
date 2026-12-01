@@ -1,0 +1,69 @@
+name: Sync Notion
+
+# Met à jour les bases de suivi Notion (page « Miroirs Polaires — Suivi ») : scripts/notion/sync-notion.mjs.
+# - À chaque mise en production (push sur main) qui touche le contenu ou ses données.
+# - Chaque jour, pour les tables Turso (lettre d'information, boutique, journal de l'admin).
+# - À la demande (onglet Actions), avec réécriture forcée ou archivage des fiches hors source.
+#
+# Secrets requis (Settings > Secrets and variables > Actions) : NOTION_TOKEN (intégration Notion
+# connectée à la page de suivi), TURSO_DATABASE_URL, TURSO_AUTH_TOKEN. Voir docs/notion.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/content/**'
+      - 'data/astrobin_clodoweg_gallery_python.csv'
+      - 'src/data/seo.json'
+      - 'src/data/alt.json'
+      - 'src/data/web-images.json'
+      - 'src/data/drafts.json'
+      - 'scripts/notion/**'
+      - 'scripts/lib/notion*.mjs'
+  schedule:
+    - cron: '23 5 * * *' # quotidienne
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Réécrire toutes les fiches et tous les corps de page'
+        type: boolean
+        default: false
+      archive_orphans:
+        description: 'Archiver les fiches absentes de la source (corbeille Notion, restaurable 30 jours)'
+        type: boolean
+        default: false
+
+# POURQUOI : deux synchronisations simultanées créeraient des fiches en double.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync Notion
+        run: node scripts/notion/sync-notion.mjs ${{ inputs.force && '--force' || '' }} ${{ inputs.archive_orphans && '--archive-orphans' || '' }}
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          # POURQUOI : adresse publique, pas un secret ; une variable de dépôt PUBLIC_R2_URL la remplace au besoin.
+          PUBLIC_R2_URL: ${{ vars.PUBLIC_R2_URL || 'https://pub-r2.miroirspolaires.fr' }}
