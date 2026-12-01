@@ -68,4 +68,16 @@ describe('buildAnnouncementEmail', () => {
         expect(email.text).toMatch(/mot…/);
         expect(email.text).not.toContain('fin\n');
     });
+
+    it('préfixe une image relative par le site qui sert le logo', () => {
+        const email = buildAnnouncementEmail(
+            { ...PUBLICATION, kind: 'video' },
+            {
+                siteUrl: 'https://www.miroirspolaires.fr',
+                imageUrl: '/images/email/videos/a.jpg',
+                assetBaseUrl: 'https://dev.miroirspolaires.fr',
+            },
+        );
+        expect(email.html).toContain('<img src="https://dev.miroirspolaires.fr/images/email/videos/a.jpg"');
+    });
 });

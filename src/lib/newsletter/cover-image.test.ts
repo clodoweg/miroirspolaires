@@ -44,4 +44,15 @@ describe('resolveCoverImageUrl', () => {
         vi.mocked(resolveImage).mockReturnValue({ src: '/_astro/v.jpg' } as never);
         expect(resolveCoverImageUrl(BASE)).toBeNull();
     });
+
+    it('renvoie la copie d’e-mail prérendue d’une vidéo', () => {
+        expect(
+            resolveCoverImageUrl({
+                ...BASE,
+                kind: 'video',
+                path: '/videos/astrologie-astronomie',
+                imagePath: '../../assets/videos/a.jpg',
+            }),
+        ).toBe('/images/email/videos/astrologie-astronomie.jpg');
+    });
 });

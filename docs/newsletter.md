@@ -33,7 +33,7 @@ WARNING: la propriété de contact `desinscription` (type `string`) doit exister
   - ne part qu'une fois par publication : index unique partiel sur `newsletter_dispatches`, la réservation est posée avant l'appel à Resend et libérée si Resend refuse ;
   - crée un broadcast Resend sur le segment, envoyé aussitôt.
 
-L'image de l'e-mail est la version web 800 px, la `mini/` d'une astrophoto ou le `-thumb.jpg` (`cover-image.ts`). Les vidéos, dont les images sont versionnées dans git, partent sans image.
+L'image de l'e-mail est la version web 800 px, la `mini/` d'une astrophoto ou le `-thumb.jpg` (`cover-image.ts`). Les vidéos, dont les images sont versionnées dans git, utilisent une copie JPEG de 800 px prérendue au build (`/images/email/videos/<id>.jpg`, `src/pages/images/email/videos/[id].jpg.ts`).
 
 ## Variables d'environnement (Vercel)
 

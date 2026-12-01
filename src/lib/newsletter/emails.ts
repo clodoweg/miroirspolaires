@@ -181,7 +181,7 @@ ${button(confirmUrl, 'Confirmer')}
 export interface AnnouncementOptions {
     /** URL de base du site public (liens de l'e-mail). */
     siteUrl: string;
-    /** URL absolue de l'image de couverture (version 800 px), si elle existe. */
+    /** Image de couverture (version 800 px) : URL absolue, ou chemin relatif au site qui sert le logo. */
     imageUrl?: string | null;
     /**
      * Lien de désinscription. Par défaut la page `/newsletter/desinscription` avec les marques Resend de l'abonné ;
@@ -212,8 +212,12 @@ export function buildAnnouncementEmail(publication: Publication, options: Announ
     // restent intactes pour Resend.
     const unsubscribeHref = escapeHtml(unsubscribeUrl);
 
-    const image = options.imageUrl
-        ? `<a href="${escapeHtml(url)}" style="text-decoration:none"><img src="${escapeHtml(options.imageUrl)}" alt="${escapeHtml(publication.title)}" width="526" style="display:block;width:100%;max-width:526px;height:auto;margin:0 auto 28px;border:0;border-radius:12px"></a>`
+    const assetBaseUrl = trimBase(options.assetBaseUrl ?? siteUrl);
+    // POURQUOI : une image servie par le site (vidéos) arrive en chemin relatif ; elle doit venir du même site que le
+    // logo, la Preview de `dev` pour un test avant mise en production.
+    const imageUrl = options.imageUrl?.startsWith('/') ? `${assetBaseUrl}${options.imageUrl}` : options.imageUrl;
+    const image = imageUrl
+        ? `<a href="${escapeHtml(url)}" style="text-decoration:none"><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(publication.title)}" width="526" style="display:block;width:100%;max-width:526px;height:auto;margin:0 auto 28px;border:0;border-radius:12px"></a>`
         : '';
 
     return {
@@ -233,7 +237,7 @@ export function buildAnnouncementEmail(publication: Publication, options: Announ
         ].join('\n'),
         html: layout({
             preheader: description || publication.title,
-            assetBaseUrl: options.assetBaseUrl ?? siteUrl,
+            assetBaseUrl,
             body: `${kicker(prefix)}
 ${heading(publication.title)}
 ${date ? `<p style="margin:0 0 28px;text-align:center;font-family:${SANS};font-size:13px;color:${EMAIL_COLORS.muted}">${escapeHtml(date)}</p>` : ''}
