@@ -92,6 +92,9 @@ export async function sendTestAnnouncement(
         imageUrl: dependencies.imageUrl,
         // POURQUOI : l'adresse de test n'est pas forcément abonnée ; le lien mène à la page d'abonnement.
         unsubscribeUrl: `${config.siteUrl}/newsletter`,
+        // POURQUOI : le logo des e-mails n'existe en production qu'après la mise en production ; un test depuis la
+        // Preview de `dev` le prend sur la Preview (`NEWSLETTER_CONFIRM_URL`).
+        assetBaseUrl: config.confirmationSiteUrl,
     });
     const sent = await sendTransactionalEmail(config.apiKey, {
         to: config.testRecipient,
