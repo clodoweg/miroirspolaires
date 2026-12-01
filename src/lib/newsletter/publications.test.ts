@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getCollection } from 'astro:content';
-import { buildPublications, loadPublications, normalizePublicationDate } from './publications';
+import { buildPublications, loadPublications, normalizePublicationDate, summaryFromMarkdown } from './publications';
 
 vi.mock('@/lib/photos', () => ({
     photos: [
@@ -118,5 +118,40 @@ describe('loadPublications', () => {
                 : []) as unknown as typeof getCollection);
         const keys = (await loadPublications()).map((item) => item.key);
         expect(keys).toEqual(['astrophoto:42', 'blog:2026/a']);
+    });
+});
+
+describe('summaryFromMarkdown', () => {
+    it('prend le premier paragraphe de texte, sans balisage', () => {
+        const body = [
+            '## Titre',
+            '![Image](../a.jpg)',
+            'Depuis **toujours**, les [hommes](https://x.fr) observent les _étoiles_.\nSuite du paragraphe.',
+            'Second paragraphe.',
+        ].join('\n\n');
+        expect(summaryFromMarkdown(body)).toBe(
+            'Depuis toujours, les hommes observent les étoiles. Suite du paragraphe.',
+        );
+    });
+
+    it('renvoie une chaîne vide sans texte', () => {
+        expect(summaryFromMarkdown(undefined)).toBe('');
+        expect(summaryFromMarkdown('## Titre\n\n<div></div>')).toBe('');
+    });
+
+    it('sert de description aux vidéos et voyages qui n’en ont pas', () => {
+        const publications = buildPublications({
+            blog: [],
+            photos: [],
+            voyages: [{ id: '2026/a', data: { title: 'A', image: '', description: '' }, body: 'Résumé du voyage.' }],
+            videos: [
+                {
+                    id: 'v',
+                    data: { title: 'V', date: '2026-01-01', description: '', image: '' },
+                    body: 'Résumé de la vidéo.',
+                },
+            ],
+        });
+        expect(publications.map((item) => item.description)).toEqual(['Résumé de la vidéo.', 'Résumé du voyage.']);
     });
 });

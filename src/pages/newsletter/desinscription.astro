@@ -1,0 +1,66 @@
+---
+/**
+ * Page du lien « Se désinscrire » des diffusions : désinscrit l'abonné (`unsubscribeWithToken`) et le confirme.
+ *
+ * Paramètres : `email` et `jeton`, remplis par Resend pour chaque abonné (`buildUnsubscribeUrl`). `apercu=1`
+ * (lien des e-mails de test) affiche la confirmation sans rien changer.
+ *
+ * POURQUOI la désinscription dès l'ouverture : c'est ce qu'attend un lecteur qui clique ; le jeton propre à
+ * l'abonné empêche de désinscrire quelqu'un d'autre. Se réabonner reste possible depuis `/newsletter`.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+import { unsubscribeWithToken, type UnsubscribeResult } from "@/lib/newsletter/subscription";
+
+export const prerender = false;
+
+const params = Astro.url.searchParams;
+const isPreview = params.get("apercu") === "1";
+let result: UnsubscribeResult = "unsubscribed";
+if (!isPreview) {
+    try {
+        result = await unsubscribeWithToken({ email: params.get("email"), token: params.get("jeton") });
+    } catch (error) {
+        console.error("[newsletter] désinscription :", error);
+        result = "unavailable";
+    }
+}
+Astro.response.headers.set("Cache-Control", "no-store");
+// POURQUOI : l'adresse et le jeton figurent dans l'URL ; ils ne doivent pas fuiter vers un site tiers.
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+const content = {
+    unsubscribed: {
+        title: "Vous êtes désinscrit",
+        text: "Vous ne recevrez plus d'e-mail à chaque nouvelle publication de Miroirs Polaires. Vous pouvez vous réabonner à tout moment.",
+    },
+    invalidLink: {
+        title: "Lien de désinscription invalide",
+        text: "Ce lien ne correspond à aucun abonnement actif. Si vous recevez encore nos e-mails, écrivez-nous via le formulaire de contact de la page À propos.",
+    },
+    unavailable: {
+        title: "Désinscription momentanément impossible",
+        text: "Le service est indisponible pour le moment. Réessayez dans quelques minutes en rouvrant le lien de l'e-mail.",
+    },
+}[result];
+---
+
+<BaseLayout title={content.title} description={content.text} breadcrumbLabel="Désinscription" noindex>
+    <main class="container-mp pb-16">
+        <PageHeader title={content.title} align="center" />
+        <div class="max-w-screen-md mx-auto flex flex-col items-center gap-8 text-center text-mp-text-body">
+            {isPreview && <p class="text-sm text-mp-text-muted">Aperçu depuis un e-mail de test : rien n'a changé.</p>}
+            <p>{content.text}</p>
+            <div class="flex flex-col gap-4 sm:flex-row">
+                <PrimaryButton href="/" label="Retour à l'accueil" />
+                {result === "unsubscribed" && (
+                    <PrimaryButton href="/newsletter" label="Se réabonner" variant="secondary" />
+                )}
+                {result === "invalidLink" && (
+                    <PrimaryButton href="/a-propos#contact" label="Nous écrire" variant="secondary" />
+                )}
+            </div>
+        </div>
+    </main>
+</BaseLayout>

@@ -21,15 +21,13 @@ import { listDispatches, resolveNewsletterDatabase, type Dispatch } from '@/lib/
 
 export const prerender = false;
 
-/** Nombre de publications proposées à la diffusion. */
-const LISTED_PUBLICATIONS = 40;
 const MAX_KEY_LENGTH = 200;
 
 export const GET: APIRoute = async ({ locals }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     const config = getNewsletterConfig();
-    const publications = (await loadPublications()).slice(0, LISTED_PUBLICATIONS);
+    const publications = await loadPublications();
 
     let dispatches: Dispatch[] = [];
     let historyError: string | null = null;

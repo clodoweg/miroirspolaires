@@ -66,6 +66,8 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     // POURQUOI ouvert à distance : lecture du contenu du build et écriture dans Turso et Resend uniquement.
     { method: 'GET', pattern: /^\/api\/admin\/newsletter\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/newsletter\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/newsletter\/subscribers\/?$/ },
+    { method: 'DELETE', pattern: /^\/api\/admin\/newsletter\/subscribers\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/jobs\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/jobs\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/jobs\/[0-9a-f-]{36}\/?$/ },

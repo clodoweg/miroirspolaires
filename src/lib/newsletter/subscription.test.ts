@@ -2,8 +2,13 @@
 import { createClient } from '@libsql/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NewsletterConfig } from './config';
-import { createSignupToken } from './signup-token';
-import { confirmSubscription, isSignupTokenValid, isSubscriptionConfigured, requestSubscription } from './subscription';
+import { createSignupToken, verifySignupToken } from './signup-token';
+import {
+    confirmSubscription,
+    isSubscriptionConfigured,
+    requestSubscription,
+    unsubscribeWithToken,
+} from './subscription';
 import type { NewsletterDatabase } from './store';
 
 vi.mock('@/lib/db', () => {
@@ -55,7 +60,7 @@ describe('subscription', () => {
             expect(body.to).toEqual(['camille@example.org']);
             expect(body.text).toContain('https://dev.miroirspolaires.fr/newsletter/confirmer?token=');
             const token = decodeURIComponent(body.text.match(/token=([^\s]+)/)![1]);
-            expect(isSignupTokenValid(token, CONFIG)).toBe(true);
+            expect(verifySignupToken(token, CONFIG.secret!, NOW.getTime())).toBe('camille@example.org');
         });
 
         it('fait semblant de réussir pour un robot (champ piège)', async () => {
@@ -103,8 +108,65 @@ describe('subscription', () => {
         });
     });
 
-    it('isSignupTokenValid refuse tout sans secret', () => {
-        const token = createSignupToken('camille@example.org', CONFIG.secret!);
-        expect(isSignupTokenValid(token, { ...CONFIG, secret: null })).toBe(false);
+    describe('unsubscribeWithToken', () => {
+        const TOKEN = 'a'.repeat(32);
+        const contactResponse = (extra: Record<string, unknown> = {}) =>
+            new Response(
+                JSON.stringify({ unsubscribed: false, properties: { desinscription: { value: TOKEN } }, ...extra }),
+            );
+
+        it('désinscrit l’abonné dont le jeton correspond, « + » compris', async () => {
+            fetchMock.mockResolvedValueOnce(contactResponse()).mockResolvedValueOnce(new Response('{}'));
+            expect(await unsubscribeWithToken({ email: 'a b@example.org', token: TOKEN }, { config: CONFIG })).toBe(
+                'unsubscribed',
+            );
+            expect(fetchMock.mock.calls[0][0]).toBe('https://api.resend.com/contacts/a%2Bb%40example.org');
+            expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).toEqual({ unsubscribed: true });
+        });
+
+        it('ne refait rien pour un abonné déjà désinscrit', async () => {
+            fetchMock.mockResolvedValueOnce(contactResponse({ unsubscribed: true }));
+            expect(await unsubscribeWithToken({ email: 'a@example.org', token: TOKEN }, { config: CONFIG })).toBe(
+                'unsubscribed',
+            );
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('refuse un jeton faux, absent ou mal formé', async () => {
+            fetchMock.mockResolvedValueOnce(contactResponse());
+            expect(
+                await unsubscribeWithToken({ email: 'a@example.org', token: 'b'.repeat(32) }, { config: CONFIG }),
+            ).toBe('invalidLink');
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 404 }));
+            expect(await unsubscribeWithToken({ email: 'a@example.org', token: TOKEN }, { config: CONFIG })).toBe(
+                'invalidLink',
+            );
+            expect(await unsubscribeWithToken({ email: 'a@example.org', token: 'aucun' }, { config: CONFIG })).toBe(
+                'invalidLink',
+            );
+            expect(await unsubscribeWithToken({ email: 'pas-une-adresse', token: TOKEN }, { config: CONFIG })).toBe(
+                'invalidLink',
+            );
+            expect(await unsubscribeWithToken({ email: null, token: null }, { config: CONFIG })).toBe('invalidLink');
+        });
+
+        it('signale une clé absente ou un Resend indisponible', async () => {
+            expect(
+                await unsubscribeWithToken(
+                    { email: 'a@example.org', token: TOKEN },
+                    { config: { ...CONFIG, apiKey: null } },
+                ),
+            ).toBe('unavailable');
+            fetchMock.mockResolvedValueOnce(new Response('x', { status: 500 }));
+            expect(await unsubscribeWithToken({ email: 'a@example.org', token: TOKEN }, { config: CONFIG })).toBe(
+                'unavailable',
+            );
+            fetchMock
+                .mockResolvedValueOnce(contactResponse())
+                .mockResolvedValueOnce(new Response('x', { status: 500 }));
+            expect(await unsubscribeWithToken({ email: 'a@example.org', token: TOKEN }, { config: CONFIG })).toBe(
+                'unavailable',
+            );
+        });
     });
 });

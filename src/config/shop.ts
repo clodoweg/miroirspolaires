@@ -24,6 +24,22 @@
  */
 export const BOOK_PAGE_PATH = '/boutique/parmi-les-etoiles';
 
+/**
+ * Apparence de la page Stripe Checkout, envoyée avec chaque session (`branding_settings`).
+ *
+ * POURQUOI : versionner le style ici plutôt que dans le tableau de bord Stripe, pour qu'il reste aligné sur
+ * le site. Le logo et l'icône restent ceux du tableau de bord (non surchargés ici).
+ * Les couleurs recopient le thème clair de `src/styles/base.css` (`--color-mp-bg`, `--color-mp-accent`) : Checkout
+ * n'a pas de mode sombre et le logo est noir. Playfair Display n'est pas proposée par Stripe, d'où Inter (police du texte).
+ * Boutons en pilule comme ceux de la boutique (`rounded-full`).
+ */
+export const CHECKOUT_BRANDING = {
+    background_color: '#f8f9fa',
+    button_color: '#9a6a15',
+    font_family: 'inter',
+    border_style: 'pill',
+} as const;
+
 /** Sous ce stock, la page du livre affiche « Plus que N exemplaires avant réapprovisionnement ». */
 export const LOW_STOCK_THRESHOLD = 5;
 

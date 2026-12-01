@@ -30,6 +30,8 @@ export interface Publication {
 interface ContentEntryLike<Data> {
     id: string;
     data: Data;
+    /** Texte Markdown de l'entrée, quand le chargeur le fournit. */
+    body?: string;
 }
 
 interface BlogData {
@@ -98,6 +100,29 @@ function yearFromId(id: string): number | null {
     return match ? Number(match[1]) : null;
 }
 
+/**
+ * Premier paragraphe de texte d'un corps Markdown, sans balisage.
+ *
+ * POURQUOI : les vidéos (et certains voyages) laissent `description` vide et portent leur résumé dans le texte.
+ *
+ * @param body - Corps Markdown de l'entrée.
+ * @returns Le premier paragraphe en texte brut, ou une chaîne vide.
+ */
+export function summaryFromMarkdown(body: string | undefined): string {
+    if (!body) return '';
+    const paragraph = body
+        .split(/\n\s*\n/)
+        .map((block) => block.trim())
+        .find((block) => block !== '' && !/^(#|!\[|<|>|-{3}|\||```|import |export )/.test(block));
+    if (!paragraph) return '';
+    return paragraph
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/[*_`]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 function cleanDescription(...candidates: (string | undefined)[]): string {
     return candidates.find((value) => typeof value === 'string' && value.trim() !== '')?.trim() ?? '';
 }
@@ -119,7 +144,11 @@ export function buildPublications(sources: PublicationSources): Publication[] {
             key: `blog:${entry.id}`,
             kind: 'blog',
             title: entry.data.title,
-            description: cleanDescription(entry.data.seoDescription, entry.data.description),
+            description: cleanDescription(
+                entry.data.seoDescription,
+                entry.data.description,
+                summaryFromMarkdown(entry.body),
+            ),
             path: `/blog/${entry.id}`,
             date,
             imagePath: entry.data.image || null,
@@ -136,7 +165,7 @@ export function buildPublications(sources: PublicationSources): Publication[] {
             key: `voyage:${entry.id}`,
             kind: 'voyage',
             title: entry.data.title,
-            description: cleanDescription(entry.data.description),
+            description: cleanDescription(entry.data.description, summaryFromMarkdown(entry.body)),
             path: `/voyages/${entry.id}`,
             date,
             imagePath: entry.data.image || null,
@@ -150,7 +179,7 @@ export function buildPublications(sources: PublicationSources): Publication[] {
             key: `video:${entry.id}`,
             kind: 'video',
             title: entry.data.title,
-            description: cleanDescription(entry.data.description),
+            description: cleanDescription(entry.data.description, summaryFromMarkdown(entry.body)),
             path: `/videos/${entry.id}`,
             date,
             imagePath: entry.data.image || null,

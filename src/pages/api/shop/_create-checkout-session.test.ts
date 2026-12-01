@@ -36,7 +36,7 @@ vi.mock('stripe', () => {
 });
 
 import { POST } from './create-checkout-session';
-import { SHOP_CONFIG } from '../../../config/shop';
+import { CHECKOUT_BRANDING, SHOP_CONFIG } from '../../../config/shop';
 
 const VALID_RELAY = {
     id: '012345',
@@ -126,6 +126,12 @@ describe('POST /api/shop/create-checkout-session', () => {
         const params = createSession.mock.calls[0][0];
         expect(params.line_items[0].price_data.unit_amount).toBe(Math.round(SHOP_CONFIG.book.price * 100));
         expect(params.line_items[0].quantity).toBe(2);
+    });
+
+    it("applique l'apparence du site à la page Checkout", async () => {
+        const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY, quantity: 1 });
+        expect(response.status).toBe(200);
+        expect(createSession.mock.calls[0][0].branding_settings).toEqual(CHECKOUT_BRANDING);
     });
 
     it.each([[2.5], [0], [11], ['abc'], [-3]])('refuse la quantité %s', async (quantity) => {

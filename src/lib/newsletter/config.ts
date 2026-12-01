@@ -2,7 +2,9 @@
  * Configuration de la lettre d'information (inscription, confirmation, diffusion), lue dans l'environnement.
  *
  * Variables (serveur uniquement, voir `docs/newsletter.md`) :
- * - `RESEND_API_KEY` : clé d'API Resend, partagée avec la boutique.
+ * - `NEWSLETTER_RESEND_API_KEY` : clé d'API Resend « Full access » (sinon `RESEND_API_KEY`). Inscrire un contact
+ *   dans un segment et créer une diffusion exigent ce droit ; la clé de la boutique, limitée à l'envoi
+ *   (« Sending access »), répond 401 `restricted_api_key`.
  * - `NEWSLETTER_SEGMENT_ID` : segment Resend des abonnés confirmés, destinataire des diffusions.
  * - `NEWSLETTER_SECRET` : secret HMAC des liens de confirmation (32 caractères au moins).
  * - `NEWSLETTER_EMAIL_FROM` : expéditeur, sur le domaine vérifié (sinon `SHOP_EMAIL_FROM`).
@@ -66,7 +68,8 @@ export function getNewsletterConfig(): NewsletterConfig {
     const secret = readEnv('NEWSLETTER_SECRET');
     const sender = readEnv('NEWSLETTER_EMAIL_FROM') ?? readEnv('SHOP_EMAIL_FROM');
     return {
-        apiKey: readEnv('RESEND_API_KEY'),
+        // POURQUOI une clé distincte : la boutique garde une clé limitée à l'envoi.
+        apiKey: readEnv('NEWSLETTER_RESEND_API_KEY') ?? readEnv('RESEND_API_KEY'),
         segmentId: readEnv('NEWSLETTER_SEGMENT_ID'),
         secret: secret && secret.length >= NEWSLETTER_SECRET_MIN_LENGTH ? secret : null,
         from: sender ?? DEFAULT_FROM,
