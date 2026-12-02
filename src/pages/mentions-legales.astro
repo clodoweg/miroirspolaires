@@ -40,12 +40,14 @@ const boutiqueActive = isBoutiqueEnabled();
 
             <h2>Hébergement</h2>
             <p>
-                Le site est hébergé par <strong>Vercel Inc.</strong>, 340 S Lemon Ave #4133, Walnut, CA 91789, USA —{" "}
-                <a href="https://vercel.com" rel="external noopener">
-                    vercel.com
+                Le site est hébergé par <strong>Vercel Inc.</strong>, 440 N Barranca Ave #4133, Covina, CA 91723, USA —{" "}
+                <a href="mailto:privacy@vercel.com">privacy@vercel.com</a>,{" "}
+                <a href="https://vercel.com/contact" rel="external noopener">
+                    vercel.com/contact
                 </a>
                 .
             </p>
+            {/* TODO: [Ajouter le téléphone de Vercel (exigé par la LCEN) si Vercel en publie un officiellement : aucun n'était publié en décembre 2026] */}
             <p>
                 Les images sont distribuées via <strong>Cloudflare R2</strong>
                 (Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA).
@@ -101,8 +103,10 @@ const boutiqueActive = isBoutiqueEnabled();
                 <a href="https://umami.is" rel="external noopener">
                     Umami
                 </a>
-                , une solution d'analyse respectueuse de la vie privée, sans cookie, sans collecte d'IP et sans
-                transfert hors UE.
+                , une solution de mesure d'audience sans cookie, qui ne conserve pas l'adresse IP des visiteurs et ne
+                produit que des statistiques agrégées. Elle est hébergée par Vercel (États-Unis, transferts encadrés par
+                les clauses contractuelles types de la Commission européenne). Ces statistiques ne sont partagées avec
+                personne.
             </p>
 
             {boutiqueActive && (
@@ -141,7 +145,11 @@ const boutiqueActive = isBoutiqueEnabled();
                 (États-Unis, encadré par les clauses contractuelles types de la Commission européenne), tant que vous
                 restez abonné. Chaque e-mail contient un lien de désinscription en un clic. Vous pouvez aussi demander
                 l'accès, la rectification ou la suppression de vos données via la page{" "}
-                <a href="/a-propos#contact">contact</a>.
+                <a href="/a-propos#contact">contact</a>, et adresser une réclamation à la CNIL (
+                <a href="https://www.cnil.fr" rel="external noopener">
+                    www.cnil.fr
+                </a>
+                ).
             </p>
 
             <h2>Cookies</h2>
@@ -149,6 +157,14 @@ const boutiqueActive = isBoutiqueEnabled();
                 Aucun cookie de tracking n'est déposé. Seuls des cookies techniques strictement nécessaires (préférences
                 d'affichage) peuvent être stockés localement dans votre navigateur.
             </p>
+            {boutiqueActive && (
+                <p>
+                    Sur la page du livre, le choix du point relais charge le widget de <strong>Mondial Relay</strong> et
+                    une carte <strong>OpenStreetMap</strong> ; le paiement s'effectue sur la page de{" "}
+                    <strong>Stripe</strong>. Ces services reçoivent votre adresse IP et appliquent leur propre politique
+                    de confidentialité.
+                </p>
+            )}
         </article>
     </main>
 </BaseLayout>
