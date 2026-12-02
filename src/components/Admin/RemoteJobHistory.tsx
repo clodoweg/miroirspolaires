@@ -4,6 +4,7 @@
  * Responsabilité : afficher les derniers jobs (état, date, auteur, commit), permettre d'en annuler un et
  * montrer le journal du job sélectionné. L'état vient de `useRemoteJobs` ; ce composant ne fait aucun appel.
  */
+import { useLayoutEffect, useRef } from 'react';
 import type { AdminJob, JobLogLine } from '@/lib/admin/jobs';
 import { isJobActive } from './useRemoteJobs';
 
@@ -41,6 +42,27 @@ export default function RemoteJobHistory({
     onCancel,
     title = 'Derniers jobs',
 }: Props) {
+    const logRef = useRef<HTMLPreElement>(null);
+    // POURQUOI : on suit la fin du journal tant que l'utilisateur n'est pas remonté le lire ;
+    // s'il revient en bas, le suivi reprend.
+    const isFollowingRef = useRef(true);
+    const followedJobIdRef = useRef<string | undefined>(undefined);
+
+    useLayoutEffect(() => {
+        if (followedJobIdRef.current !== selectedJob?.id) {
+            followedJobIdRef.current = selectedJob?.id;
+            isFollowingRef.current = true;
+        }
+        const element = logRef.current;
+        if (element && isFollowingRef.current) element.scrollTop = element.scrollHeight;
+    }, [logs, selectedJob?.id]);
+
+    const handleLogScroll = () => {
+        const element = logRef.current;
+        if (!element) return;
+        isFollowingRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 24;
+    };
+
     return (
         <>
             <section className="flex flex-col gap-3">
@@ -89,6 +111,8 @@ export default function RemoteJobHistory({
                         Journal : {scriptLabel(selectedJob.scriptId)}
                     </h2>
                     <pre
+                        ref={logRef}
+                        onScroll={handleLogScroll}
                         aria-label="Journal du job"
                         className="max-h-[60vh] overflow-auto rounded-xl border border-mp-glass-border bg-mp-ui-black/40 p-4 font-mono text-xs whitespace-pre-wrap text-mp-text-primary"
                     >
