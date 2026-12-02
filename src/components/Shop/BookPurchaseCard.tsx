@@ -372,24 +372,11 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     )}
                 </button>
 
-                {/* Rassurance & Moyens de paiement */}
+                {/* Rassurance */}
                 <div className="flex flex-col items-center justify-center gap-2 pt-1 text-[11px] text-mp-text-muted">
                     <div className="flex items-center gap-2">
                         <ShieldCheck className="h-4 w-4 text-mp-accent" />
                         <span>Paiement 100% sécurisé via Stripe</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-[10px] text-mp-text-muted">
-                        <span>CB</span>
-                        <span>•</span>
-                        <span>Visa</span>
-                        <span>•</span>
-                        <span>Mastercard</span>
-                        <span>•</span>
-                        <span>Apple Pay</span>
-                        <span>•</span>
-                        <span>Google Pay</span>
-                        <span>•</span>
-                        <span>PayPal</span>
                     </div>
                 </div>
             </div>
