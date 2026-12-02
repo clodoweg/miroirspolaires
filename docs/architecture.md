@@ -176,6 +176,17 @@ Les fiches d'objets (`src/lib/objects/simbad.ts`, `vizier.ts`, `sesame.ts`) sont
 - Erreurs : `internalErrorResponse()` journalise le détail et renvoie un message générique ; aucun `err.message` ne part au client.
 - Supprimées : `/api/search` (son seul appelant, `CatalogGlobalSearch`, était du code mort) et `/api/stellarium-data` (proxy ouvert inutilisé).
 
+## Pare-feu Vercel (limitation de débit)
+
+Réglé dans le tableau de bord Vercel (projet `miroirspolaires` → Firewall), **pas dans le dépôt** : rien ne le met à jour automatiquement. Le plan gratuit n'autorise qu'**une seule règle** de limitation, « Rate Limit » : 60 requêtes par minute et par IP (fenêtre fixe), réponse 429. Elle couvre, par préfixe de chemin (état au 2 décembre 2026) :
+
+- lecture coûteuse (CDS, Turso) : `/api/object/`, `/api/catalogue/`, `/api/variable-stars`, `/api/recommendations`, `/objets`, `/recommandations` ;
+- formulaires : `/api/shop/create-checkout-session`, `/api/shop/pickup-request`, `/api/shop/restock-alert`, `/api/newsletter/`, `/api/auth/`.
+
+WARNING: ne jamais y mettre `/api/shop/stripe-webhook` (ni le préfixe `/api/shop/`, qui l'inclurait) : un 429 ferait croire à Stripe que la livraison a échoué. Les routes d'écriture gardent aussi leurs plafonds dans le code (`registerSignupAttempt`, `isPickupRequestRateLimited`) ; `create-checkout-session` n'en a pas et ne dépend que de cette règle.
+
+TODO: [Vérifier la règle] à chaque nouvelle route SSR publique (`prerender = false` hors `admin/`) qui interroge Turso, un service amont, Stripe ou envoie un e-mail : l'ajouter à la règle (Starts with), puis mettre à jour cette liste.
+
 ## En-têtes de sécurité
 
 `src/integrations/security-headers.mjs` ajoute, après le build, une route en tête de `.vercel/output/config.json` qui pose la CSP, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security` (deux ans, sous-domaines compris, sans `preload`) et `Cross-Origin-Opener-Policy: same-origin-allow-popups` (popups de partage et de paiement conservées) sur toutes les réponses. Un `vercel.json` ou `public/_headers` ne serait pas appliqué : l'adaptateur écrit lui-même la config Build Output API. Vercel pose son propre HSTS, sans les sous-domaines : celui du projet le remplace. Toute nouvelle ressource externe chargée par le navigateur doit être ajoutée à `CSP_DIRECTIVES`. Exception : les scripts du widget Mondial Relay (`MONDIAL_RELAY_SCRIPT_HOSTS` : widget, jQuery sur ajax.googleapis.com, Leaflet sur unpkg) ne sont autorisés que sur `RELAXED_SCRIPT_SRC_PATHS`, car unpkg et ajax.googleapis.com servent du code arbitraire et contourneraient la CSP de tout le site.

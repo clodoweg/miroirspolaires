@@ -24,7 +24,7 @@
   "154365": {
     "id": "154365",
     "discovery": null,
-    "object_type": "Plein",
+    "object_type": "Rémanent de supernova (plérion)",
     "dimensions_ly": 11,
     "distance_ly": 6200,
     "apparent_dimensions": "6 x 4",
@@ -189,7 +189,7 @@
   "201279": {
     "id": "201279",
     "discovery": null,
-    "object_type": "Coquille",
+    "object_type": "Rémanent de supernova",
     "dimensions_ly": 161,
     "distance_ly": 2400,
     "apparent_dimensions": "230 x 160",
@@ -224,7 +224,7 @@
     "discovery": "William Herschel en 3 novembre 1787",
     "object_type": "Nébuleuse en émission, région HII, bulle de vent stellaire",
     "dimensions_ly": 7,
-    "distance_ly": 425,
+    "distance_ly": 7000,
     "apparent_dimensions": "15 x 8",
     "apparent_magnitude": 11,
     "apparent_radius": 15,
@@ -233,7 +233,7 @@
   "228347": {
     "id": "228347",
     "discovery": "William Herschel en 18 octobre 1794",
-    "object_type": "Nébuleuse par réflexion,",
+    "object_type": "Nébuleuse par réflexion",
     "dimensions_ly": 5,
     "distance_ly": 1610,
     "apparent_dimensions": "10 x 8",
@@ -398,7 +398,7 @@
   "255465": {
     "id": "255465",
     "discovery": null,
-    "object_type": "Coquille",
+    "object_type": "Rémanent de supernova",
     "dimensions_ly": 161,
     "distance_ly": 2400,
     "apparent_dimensions": "230 x 160",
@@ -563,7 +563,7 @@
   "274289": {
     "id": "274289",
     "discovery": null,
-    "object_type": "Plein",
+    "object_type": "Rémanent de supernova (plérion)",
     "dimensions_ly": 11,
     "distance_ly": 6200,
     "apparent_dimensions": "6 x 4",
@@ -584,14 +584,14 @@
   },
   "280757": {
     "id": "280757",
-    "discovery": "George Abell en 1955",
-    "object_type": "Composite",
+    "discovery": "George O. Abell (1955)",
+    "object_type": "Nébuleuse planétaire",
     "dimensions_ly": null,
-    "distance_ly": 5000,
-    "apparent_dimensions": "45",
-    "apparent_magnitude": 3.3,
-    "apparent_radius": 45,
-    "source_url": "https://fr.wikipedia.org/wiki/IC_443"
+    "distance_ly": null,
+    "apparent_dimensions": null,
+    "apparent_magnitude": null,
+    "apparent_radius": null,
+    "source_url": "https://en.wikipedia.org/wiki/Medusa_Nebula"
   },
   "287632": {
     "id": "287632",
@@ -706,7 +706,7 @@
   "316775": {
     "id": "316775",
     "discovery": "William Herschel en 18 octobre 1794",
-    "object_type": "Nébuleuse par réflexion,",
+    "object_type": "Nébuleuse par réflexion",
     "dimensions_ly": 5,
     "distance_ly": 1610,
     "apparent_dimensions": "10 x 8",
@@ -805,7 +805,7 @@
   "338975": {
     "id": "338975",
     "discovery": null,
-    "object_type": "Composite",
+    "object_type": "Rémanent de supernova",
     "dimensions_ly": null,
     "distance_ly": 5000,
     "apparent_dimensions": "45",
@@ -845,17 +845,6 @@
     "apparent_magnitude": null,
     "apparent_radius": 30,
     "source_url": "https://fr.wikipedia.org/wiki/Nébuleuse_de_l'Aigle"
-  },
-  "362515": {
-    "id": "362515",
-    "discovery": "Charles Messier en 12 juillet 1764",
-    "object_type": "Nébuleuse planétaire",
-    "dimensions_ly": 0,
-    "distance_ly": 1250,
-    "apparent_dimensions": "6.7",
-    "apparent_magnitude": 7.4,
-    "apparent_radius": 6.7,
-    "source_url": "https://fr.wikipedia.org/wiki/Nébuleuse_de_l'Haltère"
   },
   "362792": {
     "id": "362792",
@@ -1070,17 +1059,17 @@
     "id": "420977",
     "discovery": "Stewart Sharpless en 1959",
     "object_type": "Nébuleuse en émission",
-    "dimensions_ly": 41,
-    "distance_ly": 8778,
+    "dimensions_ly": null,
+    "distance_ly": 6000,
     "apparent_dimensions": "16 x 9",
     "apparent_magnitude": 9,
     "apparent_radius": 16,
-    "source_url": "https://fr.wikipedia.org/wiki/Sh2-101"
+    "source_url": "https://en.wikipedia.org/wiki/Sh_2-101"
   },
   "425944": {
     "id": "425944",
     "discovery": null,
-    "object_type": "Coquille",
+    "object_type": "Rémanent de supernova",
     "dimensions_ly": 161,
     "distance_ly": 2400,
     "apparent_dimensions": "230 x 160",
@@ -1280,11 +1269,11 @@
     "discovery": "Edward Emerson Barnard en 1919",
     "object_type": "Nébuleuse obscure",
     "dimensions_ly": null,
-    "distance_ly": null,
-    "apparent_dimensions": "11",
-    "apparent_magnitude": 8.3,
-    "apparent_radius": 11,
-    "source_url": "https://fr.wikipedia.org/wiki/Barnard_147"
+    "distance_ly": 1200,
+    "apparent_dimensions": null,
+    "apparent_magnitude": null,
+    "apparent_radius": null,
+    "source_url": "https://en.wikipedia.org/wiki/Barnard_150"
   },
   "528886": {
     "id": "528886",
@@ -1299,14 +1288,14 @@
   },
   "540820": {
     "id": "540820",
-    "discovery": "Edward Pigott en 23 mars 1779",
-    "object_type": "Galaxie spirale",
-    "dimensions_ly": 53800,
-    "distance_ly": 17700000,
-    "apparent_dimensions": "10.0 x 5.4",
-    "apparent_magnitude": 8.5,
-    "apparent_radius": 10,
-    "source_url": "https://fr.wikipedia.org/wiki/Galaxie_d'Androm%C3%A8de"
+    "discovery": "Al-Soufi en ~ 964 à Ispahan",
+    "object_type": "SA(s)b",
+    "dimensions_ly": 220000,
+    "distance_ly": 2540000,
+    "apparent_dimensions": null,
+    "apparent_magnitude": 3.44,
+    "apparent_radius": null,
+    "source_url": "https://fr.wikipedia.org/wiki/Galaxie_d'Andromède"
   },
   "547048": {
     "id": "547048",
@@ -1731,33 +1720,11 @@
     "discovery": "James Dunlop en 1er mai 1826",
     "object_type": "Nébuleuse en émission",
     "dimensions_ly": null,
-    "distance_ly": 3,
+    "distance_ly": null,
     "apparent_dimensions": "20 x 15",
     "apparent_magnitude": null,
     "apparent_radius": 20,
     "source_url": "https://fr.wikipedia.org/wiki/NGC_3199"
-  },
-  "892782": {
-    "id": "892782",
-    "discovery": "James Dunlop en 3 aout 1826",
-    "object_type": "Amas ouvert et nébuleuse en émission",
-    "dimensions_ly": 83,
-    "distance_ly": 158000,
-    "apparent_dimensions": "1.8",
-    "apparent_magnitude": 9,
-    "apparent_radius": 1.8,
-    "source_url": "https://fr.wikipedia.org/wiki/NGC_2014"
-  },
-  "893044": {
-    "id": "893044",
-    "discovery": "Edward Emerson Barnard en 1880,",
-    "object_type": "Nébuleuse planétaire",
-    "dimensions_ly": 1,
-    "distance_ly": 3360,
-    "apparent_dimensions": "4.8 x 1.7",
-    "apparent_magnitude": 9.6,
-    "apparent_radius": 4.8,
-    "source_url": "https://fr.wikipedia.org/wiki/NGC_6302"
   },
   "906317": {
     "id": "906317",
@@ -1880,17 +1847,6 @@
     "apparent_radius": 8,
     "source_url": "https://fr.wikipedia.org/wiki/N%C3%A9buleuse_M78"
   },
-  "1008425": {
-    "id": "1008425",
-    "discovery": "James Dunlop en 1886",
-    "object_type": "Galaxie spirale barrée",
-    "dimensions_ly": 45400,
-    "distance_ly": 87600000,
-    "apparent_dimensions": "4.0 x 3.2",
-    "apparent_magnitude": 10.9,
-    "apparent_radius": 4,
-    "source_url": "https://fr.wikipedia.org/wiki/NGC_986"
-  },
   "1012835": {
     "id": "1012835",
     "discovery": "Isaac Roberts",
@@ -1959,14 +1915,14 @@
   },
   "1043288": {
     "id": "1043288",
-    "discovery": "",
-    "object_type": "Galaxie LRG",
+    "discovery": "Sloan Digital Sky Survey (2007)",
+    "object_type": "Galaxie rouge lumineuse (lentille gravitationnelle)",
     "dimensions_ly": null,
-    "distance_ly": 5000000000,
+    "distance_ly": null,
     "apparent_dimensions": null,
     "apparent_magnitude": null,
     "apparent_radius": null,
-    "source_url": "https://fr.wikipedia.org/wiki/Luminous_infrared_galaxy"
+    "source_url": "https://en.wikipedia.org/wiki/Cosmic_Horseshoe"
   },
   "1051264": {
     "id": "1051264",
@@ -1992,25 +1948,25 @@
   },
   "1060789": {
     "id": "1060789",
-    "discovery": "William Herschel en 17 mars 1787",
-    "object_type": "Galaxie spirale barrée",
-    "dimensions_ly": 70400,
-    "distance_ly": 57000000,
-    "apparent_dimensions": "4.0 x 2.9",
-    "apparent_magnitude": 12.1,
-    "apparent_radius": 4,
-    "source_url": "https://fr.wikipedia.org/wiki/NGC_5112"
+    "discovery": null,
+    "object_type": null,
+    "dimensions_ly": null,
+    "distance_ly": 6200,
+    "apparent_dimensions": "18′ x 13′",
+    "apparent_magnitude": null,
+    "apparent_radius": null,
+    "source_url": "https://fr.wikipedia.org/wiki/RCW_75"
   },
   "1064401": {
     "id": "1064401",
-    "discovery": "Richard Henry Frost en 1906",
-    "object_type": "Coquille",
-    "dimensions_ly": 29,
-    "distance_ly": 10100,
-    "apparent_dimensions": "10",
+    "discovery": null,
+    "object_type": null,
+    "dimensions_ly": null,
+    "distance_ly": null,
+    "apparent_dimensions": null,
     "apparent_magnitude": null,
-    "apparent_radius": 10,
-    "source_url": "https://fr.wikipedia.org/wiki/RCW_103"
+    "apparent_radius": null,
+    "source_url": null
   },
   "1064769": {
     "id": "1064769",
@@ -2026,7 +1982,7 @@
   "1092164": {
     "id": "1092164",
     "discovery": "John Herschel en 15 avril 1836",
-    "object_type": "Nébuleuse en émission et Nébuleuse par réflexion,",
+    "object_type": "Nébuleuse en émission et Nébuleuse par réflexion",
     "dimensions_ly": 23,
     "distance_ly": 4000,
     "apparent_dimensions": "20 x 12",
@@ -2070,7 +2026,7 @@
   "1176455": {
     "id": "1176455",
     "discovery": null,
-    "object_type": "Plein",
+    "object_type": "Rémanent de supernova (plérion)",
     "dimensions_ly": 11,
     "distance_ly": 6200,
     "apparent_dimensions": "6 x 4",
@@ -2101,24 +2057,24 @@
   },
   "1317922": {
     "id": "1317922",
-    "discovery": null,
-    "object_type": null,
-    "dimensions_ly": null,
-    "distance_ly": null,
+    "discovery": "William Herschel (1785)",
+    "object_type": "Paire de galaxies spirales en interaction",
+    "dimensions_ly": 130000,
+    "distance_ly": 130000000,
     "apparent_dimensions": null,
     "apparent_magnitude": null,
     "apparent_radius": null,
-    "source_url": "https://fr.wikipedia.org/wiki/ARP_271"
+    "source_url": "https://en.wikipedia.org/wiki/Arp_271"
   },
   "1319713": {
     "id": "1319713",
     "discovery": null,
-    "object_type": null,
+    "object_type": "Région HII géante (nébuleuse en émission)",
     "dimensions_ly": null,
-    "distance_ly": 20,
+    "distance_ly": 20900,
     "apparent_dimensions": null,
     "apparent_magnitude": null,
     "apparent_radius": null,
-    "source_url": "https://fr.wikipedia.org/wiki/RCW_42"
+    "source_url": "https://fr.wikipedia.org/wiki/Gum_26"
   }
 }
