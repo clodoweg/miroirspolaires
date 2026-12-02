@@ -44,4 +44,4 @@ La section « À propos de l'objet » de la page d'une astrophoto n'affiche que 
 5. Écrire `{ "id": "<ID>", "description": "…", "source": "<URL de l'article utilisé>" }`. Toujours renseigner `source` (licence CC BY-SA).
 6. Sans article Wikipédia fiable (fréquent pour les RCW, vdB, LDN), laisser `null` et le signaler à l'utilisateur plutôt que d'inventer ou d'écrire à partir de mémoire.
 
-Ne pas se fier à `astro_details.json` pour ces textes : son scraping se trompe souvent d'objet (RCW 75 rempli avec NGC 5112, Barnard 150 avec Barnard 147).
+Ne pas se fier à `astro_details.json` pour ces textes : son scraping se trompe souvent d'objet (RCW 75 rempli avec NGC 5112, Barnard 150 avec Barnard 147 ; `astro-details.mjs` vérifie désormais la page avant de la retenir).

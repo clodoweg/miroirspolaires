@@ -126,10 +126,11 @@ const FILES_TO_COMMIT = [
 /** Étapes après l'import. `dryRunArgs` absent : le script n'a pas de simulation, l'étape est sautée. */
 const SCRIPT_STEPS = [
     { label: 'Miniatures', args: ['scripts/pipeline/generate-mini.mjs', '--only=astro'] },
-    { label: 'Fiches techniques (Wikipedia)', args: ['scripts/seo/astro-details.mjs'] },
+    // POURQUOI : descriptions avant fiches, pour que astro-details.mjs essaie d'abord la page de la description.
     // WARNING: ce pipeline ne porte que sur les astrophotos. Tout script partagé avec le blog, les voyages
     // ou l'accueil doit recevoir --only, sinon le bouton de /admin/astrophotos déborde sur ces domaines.
     { label: 'Descriptions Wikipedia', args: ['scripts/seo/wiki-descriptions.js'] },
+    { label: 'Fiches techniques (Wikipedia)', args: ['scripts/seo/astro-details.mjs'] },
     {
         label: 'Envoi sur R2',
         args: ['scripts/r2/upload_local_to_r2.js', 'astrophotographies', '--changed'],
@@ -152,8 +153,8 @@ const SCRIPT_STEPS = [
  */
 const CI_SCRIPT_STEPS = [
     { label: 'Miniatures', args: ['scripts/pipeline/generate-mini.mjs', '--only=astro'] },
-    { label: 'Fiches techniques (Wikipedia)', args: ['scripts/seo/astro-details.mjs'] },
     { label: 'Descriptions Wikipedia', args: ['scripts/seo/wiki-descriptions.js'] },
+    { label: 'Fiches techniques (Wikipedia)', args: ['scripts/seo/astro-details.mjs'] },
     { label: 'Versions web (locales)', args: ['scripts/build/generate-web-images.mjs', '--only=astro'] },
     { label: "Dimensions d'images", args: ['scripts/build/compute-image-dimensions.mjs', '--only=astro'] },
 ];

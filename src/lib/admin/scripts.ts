@@ -302,7 +302,8 @@ export const SCRIPTS: ScriptDef[] = [
     {
         id: 'generate-astro-details',
         label: 'Astrophotos : générer les fiches techniques (Wiki)',
-        description: 'Enrichit data/astro_details.json depuis Wikipedia.',
+        description:
+            'Crée les fiches des nouvelles photos dans src/data/astro_details.json et les complète depuis la page Wikipédia de l’objet, vérifiée.',
         category: 'seo',
         command: 'node',
         args: ['scripts/seo/astro-details.mjs'],

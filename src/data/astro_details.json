@@ -1951,11 +1951,11 @@
     "discovery": null,
     "object_type": null,
     "dimensions_ly": null,
-    "distance_ly": null,
-    "apparent_dimensions": null,
+    "distance_ly": 6200,
+    "apparent_dimensions": "18′ x 13′",
     "apparent_magnitude": null,
     "apparent_radius": null,
-    "source_url": null
+    "source_url": "https://fr.wikipedia.org/wiki/RCW_75"
   },
   "1064401": {
     "id": "1064401",
