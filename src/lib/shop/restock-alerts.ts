@@ -8,8 +8,10 @@
  * POURQUOI effacer après l'envoi : l'adresse ne sert qu'à cette alerte (mentions légales) ; on ne la garde pas au-delà.
  * Comme le stock, chaque ligne porte son `mode` (`test` / `live`) : la Preview et la production partagent Turso.
  *
- * WARNING: route publique en amont (`/api/shop/restock-alert`) : une seule alerte par adresse et par mode, et un plafond
- * par client (empreinte de l'IP) limitent le spam.
+ * WARNING: double opt-in. Une adresse n'entre ici qu'à l'ouverture du lien de confirmation
+ * (`saveConfirmedRestockAlert`, appelé par `/boutique/alerte-stock`, jeton de `restock-confirmation.ts`) : personne ne
+ * peut inscrire l'adresse d'un tiers. Le plafond des demandes est appliqué en amont, avant l'envoi de l'e-mail de
+ * confirmation (`/api/shop/restock-alert`). Une seule alerte par adresse et par mode.
  */
 import { resolveShopDatabase, type ShopDatabase } from './shop-database';
 import type { ShopMode } from './inventory';
@@ -19,9 +21,6 @@ export interface RestockAlert {
     createdAt: string;
     email: string;
 }
-
-/** Plafond d'inscriptions par client (empreinte de l'IP) sur une heure. */
-export const RESTOCK_ALERTS_PER_CLIENT_PER_HOUR = 5;
 
 const TABLE = 'shop_restock_alerts';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -63,33 +62,26 @@ export function normalizeAlertEmail(raw: unknown): string | null {
 }
 
 /**
- * Enregistre une alerte, une seule fois par adresse et par mode.
+ * Enregistre une alerte confirmée par son lien, une seule fois par adresse et par mode.
  *
- * @param mode - Jeu de données.
- * @param email - Adresse normalisée (`normalizeAlertEmail`).
- * @param clientHash - Empreinte du client, pour le plafond.
- * @param now - Instant de l'inscription.
+ * @param mode - Jeu de données (lu dans le jeton de confirmation).
+ * @param email - Adresse normalisée, prouvée par le jeton.
+ * @param now - Instant de la confirmation.
  * @param database - Base (par défaut, Turso).
- * @returns `created` (nouvelle alerte), `duplicate` (déjà inscrit) ou `rate_limited`.
+ * @returns `created` (nouvelle alerte) ou `duplicate` (déjà confirmée).
  */
-export async function addRestockAlert(
+export async function saveConfirmedRestockAlert(
     mode: ShopMode,
     email: string,
-    clientHash: string,
     now: Date,
     database?: ShopDatabase,
-): Promise<'created' | 'duplicate' | 'rate_limited'> {
+): Promise<'created' | 'duplicate'> {
     const target = await requireDatabase(database);
-    const hourAgo = new Date(now.getTime() - 3_600_000).toISOString();
-    const recent = await target.execute({
-        sql: `SELECT COUNT(*) AS total FROM ${TABLE} WHERE client_hash = ? AND created_at >= ?`,
-        args: [clientHash, hourAgo],
-    });
-    if (Number(recent.rows[0]?.total ?? 0) >= RESTOCK_ALERTS_PER_CLIENT_PER_HOUR) return 'rate_limited';
+    // POURQUOI `client_hash` vide : la colonne servait au plafond, désormais appliqué avant l'e-mail de confirmation.
     const inserted = await target.execute({
-        sql: `INSERT INTO ${TABLE} (mode, created_at, email, client_hash) VALUES (?, ?, ?, ?)
+        sql: `INSERT INTO ${TABLE} (mode, created_at, email, client_hash) VALUES (?, ?, ?, '')
               ON CONFLICT (mode, email) DO NOTHING`,
-        args: [mode, now.toISOString(), email, clientHash],
+        args: [mode, now.toISOString(), email],
     });
     return (inserted.rowsAffected ?? 0) > 0 ? 'created' : 'duplicate';
 }

@@ -63,7 +63,14 @@ const HIPS_MIRROR_HOSTS = ['https://skies.esac.esa.int', 'https://hips.china-vo.
 const SKYVIEW_HOST = 'https://skyview.gsfc.nasa.gov';
 // Widget de point relais de la boutique (MondialRelayModal.tsx) : jQuery, plugin et appels JSONP
 // Mondial Relay, puis Leaflet (unpkg) et tuiles OpenStreetMap chargés par le plugin.
-const MONDIAL_RELAY_HOSTS = ['https://widget.mondialrelay.com', 'https://ajax.googleapis.com', 'https://unpkg.com'];
+// WARNING: sécurité. Ces hôtes n'entrent dans `script-src` que sur `RELAXED_SCRIPT_SRC_PATHS` : unpkg sert
+// n'importe quel paquet npm et ajax.googleapis.com d'anciennes versions d'AngularJS, deux contournements connus
+// d'une CSP. Les autoriser partout annulerait la politique stricte sur tout le site.
+export const MONDIAL_RELAY_SCRIPT_HOSTS = [
+    'https://widget.mondialrelay.com',
+    'https://ajax.googleapis.com',
+    'https://unpkg.com',
+];
 
 /** Directives CSP, une entrée par directive (sources séparées pour rester lisibles et diffables). */
 export const CSP_DIRECTIVES = {
@@ -77,7 +84,6 @@ export const CSP_DIRECTIVES = {
         'https://umami.miroirspolaires.fr',
         'https://challenges.cloudflare.com',
         'https://aladin.cds.unistra.fr',
-        ...MONDIAL_RELAY_HOSTS,
     ],
     'style-src': [
         "'self'",
@@ -170,11 +176,15 @@ export function withScriptHashes(directives, scriptHashes) {
 export { RELAXED_SCRIPT_SRC_PATHS };
 
 /**
- * Construit les en-têtes de sécurité. HSTS est déjà ajouté par Vercel.
+ * Construit les en-têtes de sécurité.
+ *
+ * POURQUOI HSTS ici alors que Vercel en pose un : celui de Vercel (`max-age=63072000`) ne couvre pas les
+ * sous-domaines (`dev`, `umami`, `pub-r2`, `images`, tous servis en HTTPS) ; un en-tête du projet remplace le sien.
  *
  * @param {{ scriptHashes?: Iterable<string>, enforceStrictScriptSrc?: boolean, relaxedScriptSrc?: boolean }} [options]
  *   Empreintes des scripts inline, choix de la politique appliquée (`ENFORCE_STRICT_SCRIPT_SRC` par défaut), et
- *   `relaxedScriptSrc` pour une page de `RELAXED_SCRIPT_SRC_PATHS` (politique historique seule).
+ *   `relaxedScriptSrc` pour une page de `RELAXED_SCRIPT_SRC_PATHS` (politique historique et hôtes du widget
+ *   Mondial Relay).
  * @returns {Record<string, string>} En-têtes, noms en minuscules.
  */
 export function buildSecurityHeaders({
@@ -186,12 +196,19 @@ export function buildSecurityHeaders({
     // POURQUOI sans empreinte : un navigateur ignore `'unsafe-inline'` dès qu'une empreinte est présente.
     const legacyCsp = buildCsp({
         ...CSP_DIRECTIVES,
-        'script-src': [...CSP_DIRECTIVES['script-src'], "'unsafe-inline'"],
+        'script-src': [
+            ...CSP_DIRECTIVES['script-src'],
+            ...(relaxedScriptSrc ? MONDIAL_RELAY_SCRIPT_HOSTS : []),
+            "'unsafe-inline'",
+        ],
     });
     const isStrict = enforceStrictScriptSrc && !relaxedScriptSrc;
     return {
         'content-security-policy': isStrict ? strictCsp : legacyCsp,
         ...(isStrict || relaxedScriptSrc ? {} : { 'content-security-policy-report-only': strictCsp }),
+        // WARNING: sécurité. Pas de `preload` sans décision explicite : l'inscription dans les navigateurs est
+        // difficile à annuler. Tout sous-domaine doit rester en HTTPS tant que `includeSubDomains` est là.
+        'strict-transport-security': 'max-age=63072000; includeSubDomains',
         'x-frame-options': 'DENY',
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'strict-origin-when-cross-origin',

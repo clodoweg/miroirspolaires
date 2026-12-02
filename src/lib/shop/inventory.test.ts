@@ -123,6 +123,7 @@ describe('mode, dates et disponibilité (logique pure)', () => {
             livemode: true,
             created: NOW.getTime() / 1000,
             status: 'complete',
+            payment_status: 'paid',
             amount_total: 3901,
             customer_details: { email: 'a@b.fr', name: 'Alex', phone: null },
             metadata: {
@@ -159,6 +160,10 @@ describe('mode, dates et disponibilité (logique pure)', () => {
             })?.preorderMonth,
         ).toBe('2027-03');
         expect(orderFromCheckoutSession({ ...session, status: 'open' })).toBeNull();
+        // POURQUOI : paiement différé (SEPA…) : la session est terminée mais l'argent n'est pas encore arrivé.
+        expect(orderFromCheckoutSession({ ...session, payment_status: 'unpaid' })).toBeNull();
+        expect(orderFromCheckoutSession({ ...session, payment_status: undefined })).toBeNull();
+        expect(orderFromCheckoutSession({ ...session, payment_status: 'no_payment_required' })).not.toBeNull();
         expect(orderFromCheckoutSession({ ...session, metadata: { carrier_type: 'relay' } })).toBeNull();
         expect(orderFromCheckoutSession({ ...session, metadata: null })).toBeNull();
         expect(

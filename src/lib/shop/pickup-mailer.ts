@@ -2,8 +2,8 @@
  * E-mails de la boutique, envoyés par l'API Resend.
  *
  * Responsabilité : prévenir l'auteur d'une nouvelle demande de remise en main propre (avec le lien vers
- * `/admin/boutique`), envoyer à l'acheteur le code accepté, et annoncer le retour en stock aux personnes inscrites
- * (`sendRestockEmails`). Aucun SDK : un seul `fetch` vers `api.resend.com`, côté serveur,
+ * `/admin/boutique`), envoyer à l'acheteur le code accepté, demander de confirmer une alerte de retour en stock
+ * (`sendRestockConfirmationEmail`) et annoncer le retour en stock aux personnes inscrites (`sendRestockEmails`). Aucun SDK : un seul `fetch` vers `api.resend.com`, côté serveur,
  * donc hors CSP.
  *
  * Variables (serveur uniquement) :
@@ -151,6 +151,30 @@ export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: str
             escapeHtml(lines[4]),
         ]),
     });
+}
+
+/**
+ * Demande de confirmer une alerte de retour en stock (double opt-in).
+ *
+ * @param to - Adresse saisie sur la page du livre.
+ * @param confirmUrl - Lien de confirmation (`buildRestockConfirmUrl`).
+ * @returns `true` si Resend a accepté l'e-mail.
+ */
+export async function sendRestockConfirmationEmail(to: string, confirmUrl: string): Promise<boolean> {
+    const subject = 'Confirmez votre alerte · Parmi les étoiles';
+    const lines = [
+        'Bonjour,',
+        'Pour être prévenu du retour en stock du livre Parmi les étoiles, confirmez votre adresse :',
+        confirmUrl,
+        'Sans confirmation, votre adresse n’est pas enregistrée. Si vous n’avez rien demandé, ignorez cet e-mail.',
+    ];
+    const html = paragraphs([
+        escapeHtml(lines[0]),
+        'Pour être prévenu du retour en stock du livre <strong>Parmi les étoiles</strong>, confirmez votre adresse :',
+        `<a href="${escapeHtml(confirmUrl)}">Confirmer mon alerte</a>`,
+        escapeHtml(lines[3]),
+    ]);
+    return sendEmail({ to, subject, text: lines.join('\n\n'), html });
 }
 
 /**

@@ -45,9 +45,9 @@ jobs:
     # POURQUOI 180 : update-photos-ci-force retélécharge et retraite toute la galerie (2,8 Go).
     # 350 pour l'import VSX complet, comme son workflow dédié (proche du plafond de 6 h de GitHub).
     timeout-minutes: ${{ inputs.script_id == 'update-variable-stars-ci' && 350 || 180 }}
+    # WARNING: sécurité. Les identifiants Turso ne sont donnés qu'aux étapes qui lancent `run-admin-job.mjs`,
+    # jamais à `npm ci` : un script d'installation d'une dépendance compromise ne doit pas pouvoir les lire.
     env:
-      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
-      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
       JOB_ID: ${{ inputs.job_id }}
       SCRIPT_ID: ${{ inputs.script_id }}
       # POURQUOI : ces jobs lisent le dépôt astrobin, lancent Python et écrivent sur R2.
@@ -90,6 +90,8 @@ jobs:
       - name: Run script
         # WARNING: les secrets R2 et du worker ne sont transmis qu'au script qui en a besoin.
         env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           ASTROBIN_DIR: _astrobin
           # POURQUOI : sans lui, Python garde sa sortie en tampon (stdout n'est pas un terminal) et le
           # journal de l'admin reste figé pendant tout le scrape.
@@ -127,6 +129,8 @@ jobs:
       - name: Finalize job
         if: always()
         env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           OUTCOME: ${{ job.status }}
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         run: node scripts/admin/run-admin-job.mjs --finalize --job="$JOB_ID" --outcome="$OUTCOME" --commit="$COMMIT_SHA"
