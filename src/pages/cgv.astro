@@ -6,6 +6,7 @@
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
+import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.astro";
 import { isBoutiqueEnabled } from "@/config/shop";
 
 export const prerender = false;
@@ -26,15 +27,21 @@ if (!isBoutiqueEnabled()) {
         <PageHeader title="Conditions Générales de Vente" align="center" />
 
         <article class="prose prose-lg prose-slate prose-headings:text-mp-text-heading prose-strong:text-mp-text-heading max-w-screen-md mx-auto prose-headings:font-serif prose-headings:font-normal prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4 prose-p:text-mp-text-body text-sm sm:text-base leading-relaxed">
-            <p class="text-xs text-mp-text-muted italic">Dernière mise à jour : Octobre 2026</p>
+            <p class="text-xs text-mp-text-muted italic">Dernière mise à jour : Décembre 2026</p>
 
             <h2>Article 1 — Objet et Champ d'application</h2>
             <p>
                 Les présentes Conditions Générales de Vente (ci-après « CGV ») régissent l'ensemble des ventes conclues
                 sur la boutique en ligne du site <strong>Miroirs Polaires</strong> (
-                <a href="https://www.miroirspolaires.fr">www.miroirspolaires.fr</a>), édité par{" "}
-                <strong>Julien Bourdette</strong>.
+                <a href="https://www.miroirspolaires.fr">www.miroirspolaires.fr</a>).
             </p>
+            <p>
+                Le vendeur est <strong>Julien Bourdette EI</strong>, entrepreneur individuel exerçant sous le nom
+                commercial Miroirs Polaires, immatriculé au RCS de Versailles sous le numéro 131 071 136. TVA non
+                applicable, article 293 B du Code général des impôts. Contact :{" "}
+                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>.
+            </p>
+            {/* TODO: [Ajouter l'adresse postale (domiciliation) et le numéro de téléphone du vendeur (article L. 221-5 du Code de la consommation)] */}
             <p>
                 Toute commande passée sur le site implique l'adhésion pleine et entière du client aux présentes
                 conditions, consultables à tout moment avant la validation du paiement.
@@ -102,7 +109,8 @@ if (!isBoutiqueEnabled()) {
                 son droit de rétractation, sans avoir à motiver sa décision.
             </p>
             <p>
-                Pour exercer ce droit, le client doit notifier sa demande par écrit via le{" "}
+                Pour exercer ce droit, le client notifie sa demande par écrit à{" "}
+                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a> ou via le{" "}
                 <a href="/a-propos#contact">formulaire de contact</a> du site. Le livre doit être retourné complet, dans
                 son état d'origine, neuf et sans trace de manipulation, soigneusement emballé.
             </p>
@@ -133,6 +141,8 @@ if (!isBoutiqueEnabled()) {
                 Les présentes CGV sont soumises à la loi française. En cas de réclamation ou de litige, l'acheteur
                 s'adressera en priorité à l'auteur pour rechercher une solution amiable.
             </p>
+            <ConsumerMediationNotice />
+            <p>À défaut de résolution amiable, le litige peut être porté devant les juridictions compétentes.</p>
         </article>
     </main>
 </BaseLayout>

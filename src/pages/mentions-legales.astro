@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
+import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.astro";
 ---
 
 <BaseLayout
@@ -14,12 +15,24 @@ import PageHeader from "@/components/PageHeader.astro";
         <article class="prose prose-lg prose-slate prose-headings:text-mp-text-heading prose-strong:text-mp-text-heading max-w-screen-md mx-auto prose-headings:font-serif prose-headings:font-normal prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4 prose-p:text-mp-text-body">
             <h2>Éditeur du site</h2>
             <p>
-                Le site <strong>Miroirs Polaires</strong> est édité à titre personnel par{" "}
-                <strong>Julien Bourdette</strong>, astronome amateur et photographe.
+                Le site <strong>Miroirs Polaires</strong> est édité par <strong>Julien Bourdette</strong>, astronome
+                amateur et photographe. Les articles, astrophotographies, récits et photographies de voyage et vidéos
+                sont publiés à titre personnel et non commercial.
             </p>
             <p>
-                Contact : <a href="/a-propos#contact">formulaire de contact</a>.
+                La boutique (vente du livre) est exploitée par <strong>Julien Bourdette EI</strong>, entrepreneur
+                individuel sous le nom commercial Miroirs Polaires, immatriculé au RCS de Versailles sous le numéro 131
+                071 136. TVA non applicable, article 293 B du Code général des impôts.
             </p>
+            {/* TODO: [Ajouter l'adresse postale (domiciliation) et le numéro de téléphone du vendeur, obligatoires pour la vente à distance] */}
+            <p>
+                Contact : <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a> ou{" "}
+                <a href="/a-propos#contact">formulaire de contact</a>.
+            </p>
+            <p>Directeur de la publication : Julien Bourdette.</p>
+
+            <h2 id="mediation">Médiation de la consommation</h2>
+            <ConsumerMediationNotice />
 
             <h2>Hébergement</h2>
             <p>
