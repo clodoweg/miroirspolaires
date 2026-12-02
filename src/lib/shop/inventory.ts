@@ -644,19 +644,25 @@ export interface CheckoutSessionLike {
     livemode: boolean;
     created: number;
     status?: string | null;
+    payment_status?: string | null;
     amount_total?: number | null;
     customer_details?: { email?: string | null; name?: string | null; phone?: string | null } | null;
     metadata?: Record<string, string> | null;
 }
 
 /**
- * Extrait la commande d'une session Stripe Checkout terminée.
+ * Extrait la commande d'une session Stripe Checkout terminée et payée.
+ *
+ * WARNING: une session `complete` n'est pas forcément payée : avec un moyen de paiement différé (prélèvement SEPA…),
+ * Stripe la termine avec `payment_status: 'unpaid'` puis envoie `checkout.session.async_payment_succeeded` ou
+ * `…_failed`. Seul `paid` (ou `no_payment_required`) compte une vente et sort le livre du stock.
  *
  * @param session - Session reçue par le webhook ou relue par la page de confirmation.
- * @returns La commande, ou `null` si la session n'est pas terminée ou ne vient pas de la boutique.
+ * @returns La commande, ou `null` si la session n'est pas terminée, pas encore payée ou ne vient pas de la boutique.
  */
 export function orderFromCheckoutSession(session: CheckoutSessionLike): PaidOrderInput | null {
     if (session.status !== 'complete') return null;
+    if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') return null;
     const metadata = session.metadata ?? {};
     const carrierType =
         metadata.carrier_type === 'pickup' ? 'pickup' : metadata.carrier_type === 'relay' ? 'relay' : null;

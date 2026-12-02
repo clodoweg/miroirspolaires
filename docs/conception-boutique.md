@@ -231,7 +231,7 @@ Le widget utilise l'API de sélection officielle Mondial Relay (Parcelshop Picke
 2. **Notification** : un e-mail part vers `SHOP_NOTIFY_EMAIL` par l'API Resend (`src/lib/shop/pickup-mailer.ts`), avec un lien vers `SHOP_ADMIN_URL` + `/admin/boutique`. Sans Resend configuré, la demande reste visible dans l'admin.
 3. **Décision** : `/admin/boutique` (section « Boutique », admin local et distant) liste les demandes. « Accepter » tire un code `MP-XXXX-XXXX` (alphabet sans 0/O/1/I/L, environ 40 bits), valable 30 jours, et l'envoie automatiquement à l'acheteur. « Refuser » n'envoie rien. « Révoquer » annule un code non utilisé, « Renvoyer le code » le renvoie.
 4. **Paiement** : `create-checkout-session` vérifie le code dans Turso (accepté, non expiré), impose l'e-mail de la demande dans Stripe Checkout et rattache la session au code. Si une session précédente du même code est encore ouverte, elle est expirée ; si elle est déjà payée, le code est refusé. Le code ne sert donc qu'à une commande, même sans webhook.
-5. **Suivi** : le webhook `POST /api/shop/stripe-webhook` (`checkout.session.completed`, signature vérifiée par `STRIPE_WEBHOOK_SECRET`) passe le code en « Commandé ». Facultatif.
+5. **Suivi** : le webhook `POST /api/shop/stripe-webhook` (`checkout.session.completed` et `checkout.session.async_payment_succeeded`, signature vérifiée par `STRIPE_WEBHOOK_SECRET`) passe le code en « Commandé ». Facultatif.
 
 Prérequis : en production, le jeton Turso (`TURSO_AUTH_TOKEN`) doit autoriser l'écriture, puisque les demandes et les sessions sont enregistrées depuis le site public.
 
@@ -293,7 +293,7 @@ Tant que la boutique est en test, tout se fait en **mode test Stripe** (`sk_test
 
 **Pendant les tests**
 
-- [ ] **Webhook Stripe de test** : Stripe (mode test) › Développeurs › Webhooks, endpoint `<URL du déploiement testé>/api/shop/stripe-webhook`, événement `checkout.session.completed` ; secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET` de l'environnement Vercel correspondant (Production si le test se fait sur www, Preview pour la Preview de `dev`, qui doit alors laisser passer Stripe malgré la Deployment Protection). En local : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook`. Désormais **recommandé** : il enregistre les ventes et sorties de stock (§ 4.6). Sans lui, une vente n'est comptée que si l'acheteur revient sur la page de confirmation après le paiement, et un code payé reste affiché « Code envoyé » au lieu de « Commandé ». Voir § 4.5.
+- [ ] **Webhook Stripe de test** : Stripe (mode test) › Développeurs › Webhooks, endpoint `<URL du déploiement testé>/api/shop/stripe-webhook`, événements `checkout.session.completed` et `checkout.session.async_payment_succeeded` ; secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET` de l'environnement Vercel correspondant (Production si le test se fait sur www, Preview pour la Preview de `dev`, qui doit alors laisser passer Stripe malgré la Deployment Protection). En local : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook`. Désormais **recommandé** : il enregistre les ventes et sorties de stock (§ 4.6). Sans lui, une vente n'est comptée que si l'acheteur revient sur la page de confirmation après le paiement, et un code payé reste affiché « Code envoyé » au lieu de « Commandé ». Voir § 4.5.
 - [ ] **Resend** : domaine `miroirspolaires.fr` « Verified », clé `Sending access` limitée au domaine, variables `RESEND_API_KEY`, `SHOP_EMAIL_FROM` (Production + Preview), `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` (Production).
 - [ ] **Turso** : jeton en écriture pour la Production (le site public enregistre les demandes de remise en main propre).
 
@@ -301,7 +301,7 @@ Tant que la boutique est en test, tout se fait en **mode test Stripe** (`sk_test
 
 1. [ ] Activer le compte Stripe (identité, SIRET ou statut, IBAN) et les moyens de paiement (*Paramètres › Moyens de paiement*).
 2. [ ] Remplacer dans Vercel (Production) `STRIPE_SECRET_KEY` par `sk_live_…` (et `PUBLIC_STRIPE_PUBLISHABLE_KEY` par `pk_live_…`).
-3. [ ] Créer un **nouveau webhook en mode live** (les webhooks de test ne reçoivent rien en live) vers `https://www.miroirspolaires.fr/api/shop/stripe-webhook`, événement `checkout.session.completed`, et remplacer `STRIPE_WEBHOOK_SECRET` par son `whsec_…`.
+3. [ ] Créer un **nouveau webhook en mode live** (les webhooks de test ne reçoivent rien en live) vers `https://www.miroirspolaires.fr/api/shop/stripe-webhook`, événements `checkout.session.completed` et `checkout.session.async_payment_succeeded` (paiements différés : une vente payée par prélèvement SEPA n'est comptée qu'au second événement), et remplacer `STRIPE_WEBHOOK_SECRET` par son `whsec_…`.
 4. [ ] Remplacer `PUBLIC_MONDIAL_RELAY_BRAND_ID` (`BDTEST13`) par le code enseigne réel.
 5. [ ] Vérifier `ENABLE_BOUTIQUE=true` en Production, puis redéployer.
 6. [ ] Enregistrer le stock réel dans `/admin/boutique/stock` (bascule « Ventes réelles » : arrivée de livres) et régler la précommande en mode réel.

@@ -26,6 +26,7 @@ const SESSION = {
     livemode: false,
     created: 1_800_000_000,
     status: 'complete',
+    payment_status: 'paid',
     metadata: {
         carrier_id: 'mondial_relay',
         carrier_type: 'relay',
@@ -76,6 +77,9 @@ describe('confirmCheckoutSession', () => {
     it('ignore une session non payée, une clé absente ou une erreur', async () => {
         expect(await confirmCheckoutSession('cs_test_abcdefghij1', undefined)).toBeNull();
         retrieve.mockResolvedValue({ ...SESSION, status: 'open' });
+        expect(await confirmCheckoutSession('cs_test_abcdefghij1', 'sk_test_x')).toBeNull();
+        // POURQUOI : retour de Stripe après un prélèvement SEPA, terminé mais pas encore payé.
+        retrieve.mockResolvedValue({ ...SESSION, payment_status: 'unpaid' });
         expect(await confirmCheckoutSession('cs_test_abcdefghij1', 'sk_test_x')).toBeNull();
         retrieve.mockRejectedValue(new Error('No such session'));
         expect(await confirmCheckoutSession('cs_test_abcdefghij1', 'sk_test_x')).toBeNull();

@@ -1,6 +1,6 @@
 /**
  * @file src/pages/api/shop/stripe-webhook.ts
- * @description Webhook Stripe de la boutique : à chaque commande payée, enregistre la commande et sa sortie de stock
+ * @description Webhook Stripe de la boutique : à chaque commande payée (paiement immédiat ou différé), enregistre la commande et sa sortie de stock
  * (`recordPaidOrder`, `src/lib/shop/inventory.ts`), prévient l'auteur par e-mail (`notifyAuthorOfNewOrder`) et marque
  * `used` le code de remise en main propre.
  *
@@ -9,7 +9,9 @@
  *
  * OPTIONS ET EXEMPLES :
  * - Stripe › Développeurs › Webhooks › Ajouter un endpoint :
- *   URL `https://www.miroirspolaires.fr/api/shop/stripe-webhook`, événement `checkout.session.completed`.
+ *   URL `https://www.miroirspolaires.fr/api/shop/stripe-webhook`, événements `checkout.session.completed` et
+ *   `checkout.session.async_payment_succeeded` (paiements différés, comme le prélèvement SEPA : la session se termine
+ *   impayée, la vente n'est comptée qu'au second événement).
  *   Recopier le secret de signature (`whsec_…`) dans la variable Vercel `STRIPE_WEBHOOK_SECRET`.
  * - En local : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook` (secret affiché par la CLI).
  *
@@ -49,10 +51,12 @@ export const POST: APIRoute = async ({ request }) => {
         return errorResponse(400, 'Signature invalide.');
     }
 
-    if (event.type !== 'checkout.session.completed') {
+    if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') {
         return jsonResponse({ received: true });
     }
     const session = event.data.object;
+    // POURQUOI : `null` tant que la session n'est pas payée (paiement différé) ; la vente arrive alors avec
+    // `async_payment_succeeded`.
     const order = orderFromCheckoutSession(session);
     const pickupRequestId = session.metadata?.pickup_request_id;
 
@@ -60,6 +64,7 @@ export const POST: APIRoute = async ({ request }) => {
         // POURQUOI après l'insertion seulement : la page de confirmation enregistre aussi la commande ; seul le premier
         // des deux prévient l'auteur. Un échec d'envoi ne doit pas faire rejouer l'événement par Stripe.
         if (order && (await recordPaidOrder(order))) await notifyAuthorOfNewOrder(order);
+        // POURQUOI même impayée : la session terminée engage le code, il ne doit pas servir à une seconde commande.
         if (pickupRequestId) await markPickupCodeUsed(pickupRequestId, session.id, new Date());
         return jsonResponse({ received: true });
     } catch (error) {
