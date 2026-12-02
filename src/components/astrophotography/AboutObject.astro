@@ -12,9 +12,21 @@ const { objDetails, wikiDesc } = Astro.props;
 const formatNumber = (num: number) => {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 };
+
+// POURQUOI : le pipeline crée une fiche pour chaque photo, même quand le scraping ne trouve rien (champs tous
+// à null) ; sans ce test, la fiche vide masquait la description Wikipédia et la section n'affichait qu'un titre.
+const hasObjectFacts = Boolean(
+    objDetails &&
+        (objDetails.discovery ||
+            objDetails.object_type ||
+            objDetails.dimensions_ly ||
+            objDetails.distance_ly ||
+            objDetails.apparent_magnitude ||
+            objDetails.apparent_dimensions),
+);
 ---
 
-{objDetails ? (
+{hasObjectFacts ? (
     <div>
         <div class="mb-2">
             <h3>À propos de l'objet</h3>

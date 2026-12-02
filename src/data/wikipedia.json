@@ -956,7 +956,12 @@
   },
   "1317922": {
     "id": "1317922",
-    "description": "NGC 5426 est une galaxie spirale située dans la constellation de la Vierge. NGC 5426 a été découverte par l'astronome germano-britannique William Herschel en 1785.",
-    "source": "https://fr.wikipedia.org/wiki/NGC_5426"
+    "description": "Arp 271 est une paire de galaxies spirales de taille comparable, NGC 5426 et NGC 5427, en interaction gravitationnelle dans la constellation de la Vierge. Un pont d'étoiles et de gaz relie déjà les deux galaxies, et leur attraction mutuelle y déclenche la formation de nouvelles étoiles, un processus qui se poursuivra pendant des dizaines de millions d'années. Située à environ 130 millions d'années-lumière, la paire s'étend sur quelque 130 000 années-lumière. Elle figure dans l'atlas des galaxies particulières de Halton Arp, qui y note des bras liés entre les deux galaxies. Les deux galaxies ont été découvertes par William Herschel en 1785, et quatre supernovas de type Ia y ont été observées depuis 1976.",
+    "source": "https://en.wikipedia.org/wiki/Arp_271"
+  },
+  "1319713": {
+    "id": "1319713",
+    "description": "RCW 42, également cataloguée Gum 26, est une région HII géante située dans la constellation des Voiles, environ 2° au nord de l'étoile κ Velorum. À quelque 6 400 parsecs (environ 20 900 années-lumière), au-delà du bras de Persée, elle compte parmi les plus massives connues de la Voie lactée et abrite un amas infrarouge profondément enfoui dans ses gaz. Elle serait associée à GSH 277+00+36, une cheminée galactique géante d'environ 1 960 années-lumière de diamètre qui traverse tout le plan de la Galaxie. Très australe, elle est difficile à observer au-delà de 38° de latitude nord.",
+    "source": "https://fr.wikipedia.org/wiki/Gum_26"
   }
 }

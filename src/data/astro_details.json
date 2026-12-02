@@ -2101,24 +2101,24 @@
   },
   "1317922": {
     "id": "1317922",
-    "discovery": null,
-    "object_type": null,
-    "dimensions_ly": null,
-    "distance_ly": null,
+    "discovery": "William Herschel (1785)",
+    "object_type": "Paire de galaxies spirales en interaction",
+    "dimensions_ly": 130000,
+    "distance_ly": 130000000,
     "apparent_dimensions": null,
     "apparent_magnitude": null,
     "apparent_radius": null,
-    "source_url": "https://fr.wikipedia.org/wiki/ARP_271"
+    "source_url": "https://en.wikipedia.org/wiki/Arp_271"
   },
   "1319713": {
     "id": "1319713",
     "discovery": null,
-    "object_type": null,
+    "object_type": "Région HII géante (nébuleuse en émission)",
     "dimensions_ly": null,
-    "distance_ly": 20,
+    "distance_ly": 20900,
     "apparent_dimensions": null,
     "apparent_magnitude": null,
     "apparent_radius": null,
-    "source_url": "https://fr.wikipedia.org/wiki/RCW_42"
+    "source_url": "https://fr.wikipedia.org/wiki/Gum_26"
   }
 }
