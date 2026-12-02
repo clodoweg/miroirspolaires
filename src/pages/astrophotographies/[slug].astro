@@ -7,6 +7,7 @@ import MobileFloatingMenu from "@/components/MobileFloatingMenu.astro";
 import AppImage from "@/components/UI/AppImage.astro";
 import StaticSkyMap from "@/components/SkyMap/StaticSkyMap";
 import TechnicalDetails from "@/components/astrophotography/TechnicalDetails.astro";
+import AboutObject from "@/components/astrophotography/AboutObject.astro";
 import ActionButtons from "@/components/astrophotography/ActionButtons.astro";
 
 import SimilarPhotos from "@/components/astrophotography/SimilarPhotos.astro";
@@ -289,6 +290,8 @@ if (photo.constellation) {
                         <ActionButtons photo={photo} mainImageUrl={fullImageUrl} annotationUrl={annotationUrl} />
                     </div>
 
+                    <AboutObject wikiDesc={wikiDesc} />
+
                     {/* Finding Chart / Location Map */}
                     {photo.raVal != null && photo.decVal != null ? (
                         <a
@@ -368,7 +371,7 @@ if (photo.constellation) {
 
                 {/* Row 2, Col 2: Sidebar (Metadata & Tech) */}
                 <div class="lg:col-span-4 space-y-6 order-3 lg:order-4 h-fit">
-                    <TechnicalDetails photo={photo} wikiDesc={wikiDesc} />
+                    <TechnicalDetails photo={photo} wikiDesc={wikiDesc} showAbout={false} />
                 </div>
             </div>
         </div>
