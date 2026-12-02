@@ -2,11 +2,15 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.astro";
+import { isBoutiqueEnabled } from "@/config/shop";
+
+// POURQUOI : /cgv répond 404 quand la boutique est désactivée (même règle que le lien CGV du pied de page).
+const boutiqueActive = isBoutiqueEnabled();
 ---
 
 <BaseLayout
     title="Mentions légales"
-    description="Mentions légales du site Miroirs Polaires : éditeur, hébergement, propriété intellectuelle des astrophotographies et photos de voyage, licence d'utilisation et contact."
+    description="Mentions légales du site Miroirs Polaires : éditeur, hébergement, propriété intellectuelle des astrophotographies et photos de voyage, données personnelles et contact."
     breadcrumbLabel="Mentions légales"
 >
     <main class="container-mp pb-16">
@@ -19,15 +23,15 @@ import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.a
                 amateur et photographe. Les articles, astrophotographies, récits et photographies de voyage et vidéos
                 sont publiés à titre personnel et non commercial.
             </p>
-            <p>
+            <p id="vendeur">
                 La boutique (vente du livre) est exploitée par <strong>Julien Bourdette EI</strong>, entrepreneur
                 individuel sous le nom commercial Miroirs Polaires, immatriculé au RCS de Versailles sous le numéro 131
-                071 136. TVA non applicable, article 293 B du Code général des impôts.
+                071 136, établi 52 rue de Versailles, 78470 Saint-Rémy-lès-Chevreuse. TVA non applicable, article 293 B
+                du Code général des impôts.
             </p>
-            {/* TODO: [Ajouter l'adresse postale (domiciliation) et le numéro de téléphone du vendeur, obligatoires pour la vente à distance] */}
             <p>
-                Contact : <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a> ou{" "}
-                <a href="/a-propos#contact">formulaire de contact</a>.
+                Contact : <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>, téléphone{" "}
+                <a href="tel:+33986759575">09 86 75 95 75</a> ou <a href="/a-propos#contact">formulaire de contact</a>.
             </p>
             <p>Directeur de la publication : Julien Bourdette.</p>
 
@@ -55,7 +59,7 @@ import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.a
                 interdite sans autorisation écrite préalable.
             </p>
             <p>
-                Pour toute demande de licence ou d'utilisation commerciale, merci d'utiliser le{" "}
+                Pour toute demande d'autorisation de reproduction, merci d'utiliser le{" "}
                 <a href="/a-propos#contact">formulaire de contact</a>.
             </p>
 
@@ -100,6 +104,17 @@ import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.a
                 , une solution d'analyse respectueuse de la vie privée, sans cookie, sans collecte d'IP et sans
                 transfert hors UE.
             </p>
+
+            {boutiqueActive && (
+                <>
+                    <h2 id="commandes">Commandes de la boutique</h2>
+                    <p>
+                        Les données collectées lors d'une commande (nom, adresse de livraison, e-mail, téléphone), leurs
+                        destinataires, leur durée de conservation et vos droits sont décrits à l'article 7 des{" "}
+                        <a href="/cgv#donnees-personnelles">conditions générales de vente</a>.
+                    </p>
+                </>
+            )}
 
             <h2 id="alertes-stock">Alertes de retour en stock</h2>
             <p>

@@ -134,6 +134,14 @@ describe('POST /api/shop/create-checkout-session', () => {
         expect(createSession.mock.calls[0][0].branding_settings).toEqual(CHECKOUT_BRANDING);
     });
 
+    it('exige l’acceptation des CGV avec un lien vers la page /cgv du site', async () => {
+        const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY, quantity: 1 });
+        expect(response.status).toBe(200);
+        const params = createSession.mock.calls[0][0];
+        expect(params.consent_collection).toEqual({ terms_of_service: 'required' });
+        expect(params.custom_text.terms_of_service_acceptance.message).toMatch(/\]\(https?:\/\/[^)]+\/cgv\)/);
+    });
+
     it.each([[2.5], [0], [11], ['abc'], [-3]])('refuse la quantité %s', async (quantity) => {
         const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY, quantity });
         expect(response.status).toBe(400);
