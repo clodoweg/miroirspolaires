@@ -103,6 +103,7 @@
       "postcss-selector-parser": "^6.1.5"
     },
     "minimatch": "^11.0.1",
+    "tar": "^8.0.5",
     "@vercel/nft": {
       "glob": "^14.0.2"
     }
