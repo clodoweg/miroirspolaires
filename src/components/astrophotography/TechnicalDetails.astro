@@ -8,11 +8,10 @@ import { Telescope, Camera, Settings, Clock, Globe, RotateCw, Scaling, Ruler, Ca
 
 interface Props {
     photo: Photo;
-    objDetails?: any;
     wikiDesc?: any;
 }
 
-const { photo, objDetails, wikiDesc } = Astro.props;
+const { photo, wikiDesc } = Astro.props;
 
 // Helper to capitalize first letter
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -29,7 +28,7 @@ const formattedDate = photo.uploaded
 
 <div class="bg-transparent text-mp-text-body p-0 lg:p-6 rounded-lg space-y-6 h-fit">
     {/* About Object - Wikipedia / Astro Details */}
-    <AboutObject objDetails={objDetails} wikiDesc={wikiDesc} />
+    <AboutObject wikiDesc={wikiDesc} />
 
     {/* Equipment */}
     <div>
