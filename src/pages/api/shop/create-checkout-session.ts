@@ -211,6 +211,16 @@ export const POST: APIRoute = async ({ request, url }) => {
         phone_number_collection: {
             enabled: true,
         },
+        // WARNING: Stripe refuse de créer la session si aucune URL de conditions d'utilisation n'est renseignée dans
+        // Paramètres › Informations publiques, en mode test comme en mode live (checklist de
+        // docs/conception-boutique.md § 6.3).
+        // POURQUOI : la case cochée prouve que l'acheteur a accepté les CGV (`session.consent.terms_of_service`).
+        consent_collection: { terms_of_service: 'required' },
+        custom_text: {
+            terms_of_service_acceptance: {
+                message: `J'ai lu et j'accepte les [conditions générales de vente](${origin}/cgv), y compris les conditions du droit de rétractation.`,
+            },
+        },
         metadata,
         // POURQUOI : l'accord porte sur une personne ; Checkout reprend l'e-mail de la demande.
         ...(pickupRequest && { customer_email: pickupRequest.email, client_reference_id: pickupRequest.id }),

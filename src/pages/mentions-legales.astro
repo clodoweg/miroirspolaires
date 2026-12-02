@@ -2,11 +2,15 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.astro";
+import { isBoutiqueEnabled } from "@/config/shop";
+
+// POURQUOI : /cgv répond 404 quand la boutique est désactivée (même règle que le lien CGV du pied de page).
+const boutiqueActive = isBoutiqueEnabled();
 ---
 
 <BaseLayout
     title="Mentions légales"
-    description="Mentions légales du site Miroirs Polaires : éditeur, hébergement, propriété intellectuelle des astrophotographies et photos de voyage, licence d'utilisation et contact."
+    description="Mentions légales du site Miroirs Polaires : éditeur, hébergement, propriété intellectuelle des astrophotographies et photos de voyage, données personnelles et contact."
     breadcrumbLabel="Mentions légales"
 >
     <main class="container-mp pb-16">
@@ -56,7 +60,7 @@ import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.a
                 interdite sans autorisation écrite préalable.
             </p>
             <p>
-                Pour toute demande de licence ou d'utilisation commerciale, merci d'utiliser le{" "}
+                Pour toute demande d'autorisation de reproduction, merci d'utiliser le{" "}
                 <a href="/a-propos#contact">formulaire de contact</a>.
             </p>
 
@@ -101,6 +105,17 @@ import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.a
                 , une solution d'analyse respectueuse de la vie privée, sans cookie, sans collecte d'IP et sans
                 transfert hors UE.
             </p>
+
+            {boutiqueActive && (
+                <>
+                    <h2 id="commandes">Commandes de la boutique</h2>
+                    <p>
+                        Les données collectées lors d'une commande (nom, adresse de livraison, e-mail, téléphone), leurs
+                        destinataires, leur durée de conservation et vos droits sont décrits à l'article 7 des{" "}
+                        <a href="/cgv#donnees-personnelles">conditions générales de vente</a>.
+                    </p>
+                </>
+            )}
 
             <h2 id="alertes-stock">Alertes de retour en stock</h2>
             <p>
