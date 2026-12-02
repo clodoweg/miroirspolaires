@@ -22,11 +22,9 @@ import TechnicalDetails from "@/components/astrophotography/TechnicalDetails.ast
 import ActionButtons from "@/components/astrophotography/ActionButtons.astro";
 
 import wikipediaDataJson from "@/data/wikipedia.json";
-import astroDetailsDataJson from "@/data/astro_details.json";
 import { getAnnotationVersion } from "@/lib/annotation-version";
 
 const wikipediaData = wikipediaDataJson as Record<string, any>;
-const astroDetailsData = astroDetailsDataJson as Record<string, any>;
 
 interface Props {
     photos: Photo[];
@@ -177,7 +175,6 @@ const getSrcUrl = (resolved: ImageMetadata | string | undefined | null) => {
                 height: 2,
             };
             const wikiDesc = wikipediaData[String(photo.id)] || wikipediaData[Number(photo.id)] || null;
-            const objDetails = astroDetailsData[String(photo.id)] || astroDetailsData[Number(photo.id)] || null;
 
             const uploadedDate = photo.uploaded ? new Date(photo.uploaded) : null;
             const dateDisplay =
@@ -481,11 +478,7 @@ const getSrcUrl = (resolved: ImageMetadata | string | undefined | null) => {
 
                                             {/* Colonne latérale (Fiche Technique, Description Wikipedia, Matériel & Acquisition) */}
                                             <div class="lg:col-span-4 h-fit">
-                                                <TechnicalDetails
-                                                    photo={photo}
-                                                    objDetails={objDetails}
-                                                    wikiDesc={wikiDesc}
-                                                />
+                                                <TechnicalDetails photo={photo} wikiDesc={wikiDesc} />
                                             </div>
                                         </div>
                                     </div>
