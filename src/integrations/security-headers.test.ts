@@ -57,6 +57,7 @@ describe('buildCsp', () => {
 
     it('pose les en-têtes de durcissement attendus', () => {
         expect(SECURITY_HEADERS).toMatchObject({
+            'strict-transport-security': 'max-age=63072000; includeSubDomains',
             'x-frame-options': 'DENY',
             'x-content-type-options': 'nosniff',
             'referrer-policy': 'strict-origin-when-cross-origin',

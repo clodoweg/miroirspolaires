@@ -181,7 +181,10 @@ export function withScriptHashes(directives, scriptHashes) {
 export const RELAXED_SCRIPT_SRC_PATHS = ['/boutique/parmi-les-etoiles'];
 
 /**
- * Construit les en-têtes de sécurité. HSTS est déjà ajouté par Vercel.
+ * Construit les en-têtes de sécurité.
+ *
+ * POURQUOI HSTS ici alors que Vercel en pose un : celui de Vercel (`max-age=63072000`) ne couvre pas les
+ * sous-domaines (`dev`, `umami`, `pub-r2`, `images`, tous servis en HTTPS) ; un en-tête du projet remplace le sien.
  *
  * @param {{ scriptHashes?: Iterable<string>, enforceStrictScriptSrc?: boolean, relaxedScriptSrc?: boolean }} [options]
  *   Empreintes des scripts inline, choix de la politique appliquée (`ENFORCE_STRICT_SCRIPT_SRC` par défaut), et
@@ -208,6 +211,9 @@ export function buildSecurityHeaders({
     return {
         'content-security-policy': isStrict ? strictCsp : legacyCsp,
         ...(isStrict || relaxedScriptSrc ? {} : { 'content-security-policy-report-only': strictCsp }),
+        // WARNING: sécurité. Pas de `preload` sans décision explicite : l'inscription dans les navigateurs est
+        // difficile à annuler. Tout sous-domaine doit rester en HTTPS tant que `includeSubDomains` est là.
+        'strict-transport-security': 'max-age=63072000; includeSubDomains',
         'x-frame-options': 'DENY',
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'strict-origin-when-cross-origin',
