@@ -2,12 +2,11 @@
 import { createClient } from '@libsql/client';
 import { describe, expect, it, vi } from 'vitest';
 import {
-    RESTOCK_ALERTS_PER_CLIENT_PER_HOUR,
-    addRestockAlert,
     deleteRestockAlert,
     listRestockAlerts,
     normalizeAlertEmail,
     notifyRestockAlerts,
+    saveConfirmedRestockAlert,
 } from './restock-alerts';
 import type { ShopDatabase } from './shop-database';
 
@@ -30,27 +29,17 @@ describe('normalizeAlertEmail', () => {
 });
 
 describe('alertes de retour en stock (SQL réel, base en mémoire)', () => {
-    it('inscrit une adresse une seule fois par mode', async () => {
+    it('enregistre une adresse confirmée une seule fois par mode', async () => {
         const database = memoryDatabase();
-        expect(await addRestockAlert('live', 'a@b.fr', 'h1', NOW, database)).toBe('created');
-        expect(await addRestockAlert('live', 'a@b.fr', 'h2', NOW, database)).toBe('duplicate');
-        expect(await addRestockAlert('test', 'a@b.fr', 'h3', NOW, database)).toBe('created');
+        expect(await saveConfirmedRestockAlert('live', 'a@b.fr', NOW, database)).toBe('created');
+        expect(await saveConfirmedRestockAlert('live', 'a@b.fr', NOW, database)).toBe('duplicate');
+        expect(await saveConfirmedRestockAlert('test', 'a@b.fr', NOW, database)).toBe('created');
         expect((await listRestockAlerts('live', database)).map((alert) => alert.email)).toEqual(['a@b.fr']);
-    });
-
-    it('plafonne les inscriptions par client et par heure', async () => {
-        const database = memoryDatabase();
-        for (let index = 0; index < RESTOCK_ALERTS_PER_CLIENT_PER_HOUR; index++) {
-            await addRestockAlert('live', `p${index}@b.fr`, 'robot', NOW, database);
-        }
-        expect(await addRestockAlert('live', 'encore@b.fr', 'robot', NOW, database)).toBe('rate_limited');
-        const later = new Date(NOW.getTime() + 2 * 3_600_000);
-        expect(await addRestockAlert('live', 'encore@b.fr', 'robot', later, database)).toBe('created');
     });
 
     it('supprime une inscription', async () => {
         const database = memoryDatabase();
-        await addRestockAlert('live', 'a@b.fr', 'h1', NOW, database);
+        await saveConfirmedRestockAlert('live', 'a@b.fr', NOW, database);
         const [alert] = await listRestockAlerts('live', database);
         expect(await deleteRestockAlert('test', alert.id, database)).toBe(false);
         expect(await deleteRestockAlert('live', alert.id, database)).toBe(true);
@@ -60,9 +49,9 @@ describe('alertes de retour en stock (SQL réel, base en mémoire)', () => {
     it('prévient par lots de 100 et n’efface que les adresses prévenues', async () => {
         const database = memoryDatabase();
         for (let index = 0; index < 150; index++) {
-            await addRestockAlert('live', `p${index}@b.fr`, `h${index}`, NOW, database);
+            await saveConfirmedRestockAlert('live', `p${index}@b.fr`, NOW, database);
         }
-        await addRestockAlert('test', 'test@b.fr', 'ht', NOW, database);
+        await saveConfirmedRestockAlert('test', 'test@b.fr', NOW, database);
         const send = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
         expect(await notifyRestockAlerts('live', send, database)).toEqual({ sent: 100, failed: 50 });
         expect(send.mock.calls[0][0]).toHaveLength(100);
