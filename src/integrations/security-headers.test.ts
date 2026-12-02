@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import securityHeaders, {
     CSP_DIRECTIVES,
     ENFORCE_STRICT_SCRIPT_SRC,
+    MONDIAL_RELAY_SCRIPT_HOSTS,
     SECURITY_HEADERS,
     analyzeHtml,
     buildCsp,
@@ -28,8 +29,21 @@ describe('buildCsp', () => {
         const csp = SECURITY_HEADERS['content-security-policy'];
         expect(csp).toContain("frame-ancestors 'none'");
         expect(csp).toContain("object-src 'none'");
-        expect(CSP_DIRECTIVES['script-src']).toContain('https://widget.mondialrelay.com');
         expect(CSP_DIRECTIVES['script-src']).toContain("'wasm-unsafe-eval'");
+    });
+
+    it('n’autorise les scripts du widget Mondial Relay que sur la page du livre', () => {
+        const scriptSrc = (csp: string) =>
+            csp.split('; ').find((directive) => directive.startsWith('script-src ')) ?? '';
+        const [main, relaxed] = buildHeaderRoutes({ scriptHashes: ["'sha256-a'"], enforceStrictScriptSrc: true });
+        for (const host of MONDIAL_RELAY_SCRIPT_HOSTS) {
+            expect(CSP_DIRECTIVES['script-src']).not.toContain(host);
+            expect(scriptSrc(main.headers['content-security-policy'])).not.toContain(host);
+            expect(scriptSrc(relaxed.headers['content-security-policy'])).toContain(host);
+        }
+        // POURQUOI : même en dépannage (politique historique partout), ces hôtes restent cantonnés à la boutique.
+        const legacy = buildSecurityHeaders({ enforceStrictScriptSrc: false });
+        expect(scriptSrc(legacy['content-security-policy'])).not.toContain('https://unpkg.com');
     });
 
     it('autorise les replis du CDS chargés par le navigateur', () => {
@@ -43,6 +57,7 @@ describe('buildCsp', () => {
 
     it('pose les en-têtes de durcissement attendus', () => {
         expect(SECURITY_HEADERS).toMatchObject({
+            'strict-transport-security': 'max-age=63072000; includeSubDomains',
             'x-frame-options': 'DENY',
             'x-content-type-options': 'nosniff',
             'referrer-policy': 'strict-origin-when-cross-origin',

@@ -248,12 +248,23 @@ const robotsDirective = isPreviewEnv ? "noindex, nofollow" : noindex ? "noindex,
         />
         <ClientRouter />
         <script>
+            import { isRelaxedScriptSrcPath } from "../config/csp-relaxed-paths.mjs";
+
             // The Stellarium WebAssembly engine + `client:only="react"` islands on
             // /carte-du-ciel don't survive Astro's client-side navigation cleanly
             // (the canvas reference and WASM module are tied to the original document).
             // Force a hard navigation on links that target this page.
+            // POURQUOI (pages de `RELAXED_SCRIPT_SRC_PATHS`) : la CSP est celle du document chargé en premier.
+            // Une navigation client vers la page du livre garderait la CSP stricte de la page précédente, qui
+            // bloque les scripts inline du widget Mondial Relay (widget figé, `MondialRelayLanguage is not
+            // defined`) ; dans l'autre sens, la CSP assouplie resterait active sur tout le site.
             document.addEventListener("astro:before-preparation", (e: any) => {
-                if (e?.to?.pathname?.startsWith("/carte-du-ciel")) {
+                const targetPath = e?.to?.pathname ?? "";
+                if (
+                    targetPath.startsWith("/carte-du-ciel") ||
+                    isRelaxedScriptSrcPath(targetPath) ||
+                    isRelaxedScriptSrcPath(window.location.pathname)
+                ) {
                     e.preventDefault();
                     window.location.assign(e.to.href);
                 }

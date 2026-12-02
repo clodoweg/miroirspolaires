@@ -6,7 +6,8 @@
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
-import { Package, Mail, Sparkles, Compass, Home } from "lucide-react";
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+import { Package, Mail, Sparkles } from "lucide-react";
 import { SHOP_CONFIG, isBoutiqueEnabled } from "@/config/shop";
 import { confirmCheckoutSession } from "@/lib/shop/confirm-order";
 import { formatEstimatedMonth } from "@/lib/shop/inventory";
@@ -91,28 +92,7 @@ const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.pre
                 </div>
             </div>
 
-            <!-- Liens de navigation et continuation de la visite -->
-            <div class="pt-6 space-y-4">
-                <p class="text-xs uppercase tracking-wider text-mp-text-muted">
-                    En attendant votre livre, continuez le voyage sur le site :
-                </p>
-                <div class="flex flex-wrap items-center justify-center gap-4">
-                    <a
-                        href="/astrophotographies"
-                        class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-mp-accent text-white text-xs uppercase tracking-wider font-semibold shadow-glow hover:bg-mp-accent/90 transition-all"
-                    >
-                        <Compass className="w-4 h-4" />
-                        Explorer les astrophotographies
-                    </a>
-                    <a
-                        href="/"
-                        class="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-mp-border-light text-xs uppercase tracking-wider text-mp-text-heading hover:border-mp-accent hover:text-mp-accent transition-all"
-                    >
-                        <Home className="w-4 h-4" />
-                        Retour à l'accueil
-                    </a>
-                </div>
-            </div>
+            <PrimaryButton href="/" label="Retour à l'accueil" />
         </div>
     </main>
 </BaseLayout>

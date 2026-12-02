@@ -33,10 +33,19 @@ function callRoute(signature: string | null = 't=1,v1=abc') {
     return POST({ request } as Parameters<typeof POST>[0]);
 }
 
-function completed(metadata: Record<string, string>) {
+function completed(metadata: Record<string, string>, paymentStatus = 'paid', type = 'checkout.session.completed') {
     return {
-        type: 'checkout.session.completed',
-        data: { object: { id: 'cs_test_1', livemode: false, created: 1_800_000_000, status: 'complete', metadata } },
+        type,
+        data: {
+            object: {
+                id: 'cs_test_1',
+                livemode: false,
+                created: 1_800_000_000,
+                status: 'complete',
+                payment_status: paymentStatus,
+                metadata,
+            },
+        },
     };
 }
 
@@ -103,6 +112,37 @@ describe('POST /api/shop/stripe-webhook', () => {
         );
         expect((await callRoute()).status).toBe(200);
         expect(notifyAuthor).not.toHaveBeenCalled();
+    });
+
+    it('attend le paiement différé avant d’enregistrer la vente, mais engage le code dès la fin de la session', async () => {
+        const metadata = {
+            carrier_id: 'remise_main_propre',
+            carrier_type: 'pickup',
+            quantity: '1',
+            pickup_request_id: 'r1',
+        };
+        constructEvent.mockResolvedValue(completed(metadata, 'unpaid'));
+        expect((await callRoute()).status).toBe(200);
+        expect(recordPaidOrder).not.toHaveBeenCalled();
+        expect(markUsed).toHaveBeenCalledWith('r1', 'cs_test_1', expect.any(Date));
+
+        constructEvent.mockResolvedValue(completed(metadata, 'paid', 'checkout.session.async_payment_succeeded'));
+        expect((await callRoute()).status).toBe(200);
+        expect(recordPaidOrder).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'cs_test_1', carrierType: 'pickup' }),
+        );
+    });
+
+    it('ignore l’échec d’un paiement différé', async () => {
+        constructEvent.mockResolvedValue(
+            completed(
+                { carrier_id: 'mondial_relay', carrier_type: 'relay', quantity: '1' },
+                'unpaid',
+                'checkout.session.async_payment_failed',
+            ),
+        );
+        expect((await callRoute()).status).toBe(200);
+        expect(recordPaidOrder).not.toHaveBeenCalled();
     });
 
     it('n’enregistre rien pour une session sans métadonnées de la boutique', async () => {

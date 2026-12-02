@@ -5,6 +5,7 @@ import {
     notifyAuthorOfNewOrder,
     notifyAuthorOfPickupRequest,
     sendPickupCodeToBuyer,
+    sendRestockConfirmationEmail,
     sendRestockEmails,
 } from './pickup-mailer';
 import type { PickupRequest } from './pickup-codes';
@@ -112,6 +113,16 @@ describe('pickup-mailer', () => {
         expect(batch.map((email: { to: string[] }) => email.to)).toEqual([['a@b.fr'], ['c@d.fr']]);
         expect(batch[0].text).toContain('https://www.miroirspolaires.fr/boutique/parmi-les-etoiles');
         expect(batch[0].reply_to).toBe('auteur@example.org');
+    });
+
+    it('demande de confirmer une alerte, lien échappé dans le HTML', async () => {
+        const link = 'https://www.miroirspolaires.fr/boutique/alerte-stock?token=a.b&x="1"';
+        expect(await sendRestockConfirmationEmail('a@b.fr', link)).toBe(true);
+        const body = sentBody();
+        expect(body.to).toEqual(['a@b.fr']);
+        expect(body.text).toContain(link);
+        expect(body.html).toContain('token=a.b&amp;x=&quot;1&quot;');
+        expect(body.html).not.toContain('"1"');
     });
 
     it('ne fait rien pour une liste vide', async () => {

@@ -1,7 +1,8 @@
 /**
  * @file src/components/Shop/RestockAlertForm.tsx
  * @description Bloc « Me prévenir du retour en stock » de la carte de commande, affiché quand le livre est épuisé.
- * Envoie l'e-mail à `POST /api/shop/restock-alert` ; l'auteur prévient les inscrits depuis l'admin.
+ * Envoie l'e-mail à `POST /api/shop/restock-alert`, qui répond par un lien de confirmation (double opt-in) ; l'auteur
+ * prévient les inscrits confirmés depuis l'admin.
  *
  * POURQUOI : un bouton « Épuisé » inerte fait perdre le visiteur ; l'alerte garde le contact jusqu'au prochain tirage.
  */
@@ -39,7 +40,8 @@ export const RestockAlertForm: React.FC = () => {
             <p className="flex items-start gap-2 rounded-xl border border-mp-border-hover bg-mp-surface p-4 text-sm text-mp-text-body">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                 <span>
-                    C’est noté : vous recevrez un e-mail à <strong>{email}</strong> dès le retour du livre.
+                    Presque fini : ouvrez l’e-mail envoyé à <strong>{email}</strong> et confirmez votre alerte. Sans
+                    confirmation, votre adresse n’est pas enregistrée.
                 </span>
             </p>
         );

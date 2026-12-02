@@ -1,0 +1,71 @@
+---
+/**
+ * Page ouverte depuis l'e-mail de confirmation d'une alerte de retour en stock (`?token=…`) : enregistre l'adresse du
+ * jeton (`saveConfirmedRestockAlert`) et le confirme. C'est le second temps du double opt-in de
+ * `/api/shop/restock-alert`.
+ *
+ * POURQUOI sans bouton intermédiaire : un clic dans l'e-mail suffit, comme pour la lettre d'information. Contrepartie
+ * acceptée : un antivirus de messagerie qui ouvre les liens peut confirmer ; l'adresse reçoit alors un seul e-mail de
+ * retour en stock, puis elle est effacée.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+import { BOOK_PAGE_PATH, isBoutiqueEnabled } from "@/config/shop";
+import { getNewsletterConfig } from "@/lib/newsletter/config";
+import { saveConfirmedRestockAlert } from "@/lib/shop/restock-alerts";
+import { verifyRestockConfirmToken } from "@/lib/shop/restock-confirmation";
+
+export const prerender = false;
+
+if (!isBoutiqueEnabled()) {
+    return Astro.redirect("/404");
+}
+
+let result: "confirmed" | "invalidLink" | "unavailable" = "invalidLink";
+const secret = getNewsletterConfig().secret;
+const confirmed = secret ? verifyRestockConfirmToken(Astro.url.searchParams.get("token"), secret) : null;
+if (!secret) {
+    console.error("[shop] alerte-stock : NEWSLETTER_SECRET absent");
+    result = "unavailable";
+} else if (confirmed) {
+    try {
+        await saveConfirmedRestockAlert(confirmed.mode, confirmed.email, new Date());
+        result = "confirmed";
+    } catch (error) {
+        console.error("[shop] alerte-stock : enregistrement impossible", error);
+        result = "unavailable";
+    }
+}
+Astro.response.headers.set("Cache-Control", "no-store");
+// POURQUOI : le jeton figure dans l'URL ; il ne doit pas fuiter vers un site tiers.
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+
+const content = {
+    confirmed: {
+        title: "Alerte confirmée",
+        text: "Vous recevrez un seul e-mail dès le retour du livre en stock. Votre adresse sera effacée juste après.",
+    },
+    invalidLink: {
+        title: "Lien de confirmation invalide",
+        text: "Ce lien est incomplet ou a expiré (il reste valable sept jours). Vous pouvez refaire la demande depuis la page du livre.",
+    },
+    unavailable: {
+        title: "Confirmation momentanément impossible",
+        text: "Le service est indisponible pour le moment. Réessayez dans quelques minutes en rouvrant le lien de l'e-mail.",
+    },
+}[result];
+---
+
+<BaseLayout title={content.title} description={content.text} breadcrumbLabel="Alerte de retour en stock" noindex>
+    <main class="container-mp pb-16">
+        <PageHeader title={content.title} align="center" />
+        <div class="max-w-screen-md mx-auto flex flex-col items-center gap-8 text-center text-mp-text-body">
+            <p>{content.text}</p>
+            <div class="flex flex-col gap-4 sm:flex-row">
+                <PrimaryButton href={BOOK_PAGE_PATH} label="Voir le livre" />
+                <PrimaryButton href="/" label="Retour à l'accueil" variant="secondary" />
+            </div>
+        </div>
+    </main>
+</BaseLayout>

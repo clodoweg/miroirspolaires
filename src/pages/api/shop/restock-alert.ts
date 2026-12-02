@@ -1,31 +1,31 @@
 /**
  * @file src/pages/api/shop/restock-alert.ts
- * @description « Me prévenir du retour en stock » : enregistre l'e-mail laissé sur la page du livre épuisé
- * (`src/lib/shop/restock-alerts.ts`). L'auteur prévient tout le monde depuis `/admin/boutique/alertes`.
+ * @description « Me prévenir du retour en stock » : envoie à l'adresse laissée sur la page du livre épuisé un lien de
+ * confirmation (double opt-in, `src/lib/shop/restock-confirmation.ts`). L'adresse n'est enregistrée qu'à l'ouverture du
+ * lien (`/boutique/alerte-stock`) ; l'auteur prévient ensuite tout le monde depuis `/admin/boutique/alertes`.
  *
  * OPTIONS ET EXEMPLES :
  * - `POST /api/shop/restock-alert`
  *   Body JSON : `{ email: "camille@example.org" }`
- *   Réponse : `{ ok: true }` (201), aussi si l'adresse était déjà inscrite ; 400 si l'adresse est invalide ;
- *   429 au-delà de `RESTOCK_ALERTS_PER_CLIENT_PER_HOUR` inscriptions par client et par heure.
+ *   Réponse : `{ ok: true }` (201), aussi si l'adresse était déjà inscrite ou plafonnée ; 400 si l'adresse est
+ *   invalide ; 503 si l'e-mail de confirmation ne peut pas partir.
  *
- * WARNING: route publique. Champ piège `website`, plafond par client (empreinte de l'IP, jamais l'IP) ; la réponse ne
- * dit pas si l'adresse était déjà inscrite.
+ * WARNING: route publique qui envoie des e-mails. Champ piège, plafonds par adresse et par client
+ * (`registerSignupAttempt`, empreintes, jamais l'IP en clair) ; la réponse ne dit pas si l'adresse était déjà connue
+ * ni si un plafond est atteint. Le lien vient de la configuration (`confirmationSiteUrl`), jamais de l'en-tête `Host`.
  */
 
 import type { APIRoute } from 'astro';
 import { isBoutiqueEnabled } from '../../../config/shop';
 import { errorResponse, internalErrorResponse, jsonResponse } from '../../../lib/api/http';
+import { getNewsletterConfig } from '../../../lib/newsletter/config';
+import { hashForRateLimit, registerSignupAttempt, resolveNewsletterDatabase } from '../../../lib/newsletter/store';
 import { getShopMode } from '../../../lib/shop/inventory';
-import { addRestockAlert, normalizeAlertEmail } from '../../../lib/shop/restock-alerts';
-import { resolveShopDatabase } from '../../../lib/shop/shop-database';
+import { sendRestockConfirmationEmail } from '../../../lib/shop/pickup-mailer';
+import { normalizeAlertEmail } from '../../../lib/shop/restock-alerts';
+import { buildRestockConfirmUrl, createRestockConfirmToken } from '../../../lib/shop/restock-confirmation';
 
 export const prerender = false;
-
-async function hashClient(address: string): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`restock:${address}`));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 function readClientAddress(context: Parameters<APIRoute>[0]): string {
     try {
@@ -53,16 +53,27 @@ export const POST: APIRoute = async (context) => {
     if (!email) {
         return errorResponse(400, 'Merci d’indiquer une adresse e-mail valide.');
     }
-    if (!(await resolveShopDatabase())) {
-        console.error('[api] restock-alert: Turso indisponible');
+    const config = getNewsletterConfig();
+    const database = await resolveNewsletterDatabase();
+    if (!config.secret || !database) {
+        console.error('[api] restock-alert: secret ou Turso indisponible');
         return errorResponse(503, 'L’inscription est momentanément indisponible.');
     }
     try {
-        const clientHash = await hashClient(readClientAddress(context));
-        const result = await addRestockAlert(getShopMode(), email, clientHash, new Date());
-        if (result === 'rate_limited') {
-            return errorResponse(429, 'Trop d’inscriptions depuis cet appareil. Réessayez plus tard.');
-        }
+        // POURQUOI le préfixe `restock:` : plafonds séparés de ceux de la lettre d'information, même table.
+        const limited = await registerSignupAttempt(
+            hashForRateLimit('email', `restock:${email}`),
+            hashForRateLimit('client', `restock:${readClientAddress(context)}`),
+            new Date(),
+            database,
+        );
+        if (limited) return jsonResponse({ ok: true }, { status: 201 });
+        const token = createRestockConfirmToken(email, getShopMode(), config.secret);
+        const sent = await sendRestockConfirmationEmail(
+            email,
+            buildRestockConfirmUrl(config.confirmationSiteUrl, token),
+        );
+        if (!sent) return errorResponse(503, 'L’e-mail de confirmation n’a pas pu partir. Réessayez plus tard.');
         return jsonResponse({ ok: true }, { status: 201 });
     } catch (error) {
         return internalErrorResponse('restock-alert', error);

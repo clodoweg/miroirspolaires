@@ -129,7 +129,11 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 PostCode: postalCode || (currentRelay?.zipCode ?? '75001'),
                 ColLivMod: '24R',
                 NbResults: '7',
-                ShowResultsOnMap: true,
+                // POURQUOI : pas de carte Leaflet sur téléphone. Sur Safari iOS, le widget restait bloqué
+                // pendant la création de la carte (indicateur de chargement sans fin, carte non recentrée)
+                // et la liste ne répondait plus au toucher. Le mode liste n'utilise pas Leaflet et
+                // sélectionne le point relais au premier toucher.
+                ShowResultsOnMap: !window.matchMedia('(max-width: 767px)').matches,
                 // POURQUOI : sans `Responsive`, le widget a une largeur fixe (680 px) et une liste
                 // de 390 px ; en mode responsive il remplit son conteneur, donc toute la fenêtre.
                 Responsive: true,
