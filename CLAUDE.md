@@ -69,6 +69,10 @@ Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-va
 - La limitation de débit est réglée à la main dans le pare-feu Vercel (une seule règle en plan gratuit, liste des chemins dans `docs/architecture.md`, « Pare-feu Vercel ») : toute nouvelle route ou page SSR publique doit y être ajoutée par l'utilisateur, jamais le webhook Stripe. Le lui rappeler en fin de tâche.
 - La CSP est posée par `src/integrations/security-headers.mjs` (pas par `vercel.json` ni `public/_headers`, ignorés avec l'adaptateur). Toute nouvelle ressource externe chargée par le navigateur doit être ajoutée à `CSP_DIRECTIVES`, sinon elle est bloquée en production. Pas de gestionnaire inline (`onerror="…"`, `onclick`) ni d'URL `javascript:` : le build échoue (`script-src` sans `'unsafe-inline'`, empreintes des scripts inline calculées au build, voir `docs/architecture.md`).
 
+## Données personnelles
+
+WARNING: le dépôt GitHub est public et son historique est permanent (une suppression ultérieure ne l'efface pas). Avant d'écrire dans un fichier versionné, un message de commit, une PR ou un commentaire GitHub la moindre donnée personnelle de l'utilisateur ou d'un tiers (nom, adresse e-mail autre que `clodoweg@miroirspolaires.fr`, adresse postale, téléphone, lieu précis, date de naissance, coordonnées GPS ou EXIF d'une image, identifiant de compte…), toujours la lui montrer telle quelle et attendre sa validation explicite. Une validation ne vaut que pour la donnée et l'usage montrés. Le test `src/lib/personal-data.test.ts` bloque les adresses de webmail personnelles.
+
 ## Standards de code
 
 - Noms explicites (`isPresizedThumb`, `getLocalImageDimensions`), pas d'abréviations opaques.
