@@ -18,6 +18,14 @@ const JSON_CONTENT_TYPE = 'application/json; charset=utf-8';
 export const UPSTREAM_TIMEOUT_MS = { tap: 25_000, lookup: 10_000 } as const;
 
 /**
+ * User-Agent des appels sortants vers Nominatim et Wikipédia.
+ *
+ * POURQUOI : leurs politiques d'usage exigent un contact joignable. L'en-tête part chez des
+ * tiers : on n'y met que l'adresse publique du domaine, jamais une adresse personnelle.
+ */
+export const PUBLIC_CONTACT_USER_AGENT = 'miroirspolaires.fr objects-page (clodoweg@miroirspolaires.fr)';
+
+/**
  * Construit une réponse JSON.
  *
  * @param data - Corps sérialisé en JSON.

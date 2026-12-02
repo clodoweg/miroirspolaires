@@ -6,7 +6,7 @@
  */
 
 import type { WikipediaSummary } from './types';
-import { UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
+import { PUBLIC_CONTACT_USER_AGENT, UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
 
 interface WikiPayload {
     title?: string;
@@ -23,7 +23,7 @@ async function fetchSummary(lang: 'fr' | 'en', title: string): Promise<Wikipedia
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS.lookup),
         headers: {
             Accept: 'application/json',
-            'User-Agent': 'miroirspolaires.fr objects-page (clodoweg@gmail.com)',
+            'User-Agent': PUBLIC_CONTACT_USER_AGENT,
         },
     });
     if (!res.ok) return null;

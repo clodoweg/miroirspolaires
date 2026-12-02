@@ -7,8 +7,9 @@
  * Utilisé par `src/pages/api/object/geocode.ts`.
  */
 
+import { PUBLIC_CONTACT_USER_AGENT } from '@/lib/api/http';
+
 const NOMINATIM_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
-const USER_AGENT = 'miroirspolaires.fr objects-page (clodoweg@gmail.com)';
 const MIN_INTERVAL_MS = 1000;
 // POURQUOI : au-delà, une rafale de requêtes ferait attendre la fonction serverless trop
 // longtemps ; on préfère répondre 429 tout de suite.
@@ -106,7 +107,7 @@ export async function geocodePlace(query: string): Promise<GeocodeResult[]> {
             headers: {
                 Accept: 'application/json',
                 // Nominatim usage policy requires a descriptive User-Agent
-                'User-Agent': USER_AGENT,
+                'User-Agent': PUBLIC_CONTACT_USER_AGENT,
                 'Accept-Language': 'fr,en;q=0.7',
             },
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
