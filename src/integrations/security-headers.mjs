@@ -33,6 +33,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromHtml } from 'hast-util-from-html';
 import { visit } from 'unist-util-visit';
+import { RELAXED_SCRIPT_SRC_PATHS } from '../config/csp-relaxed-paths.mjs';
 import astroIslandScript from '@astrojs/runtime/_internal/server/astro-island.prebuilt.js';
 import idleDirectiveScript from '@astrojs/runtime/_internal/client/idle.prebuilt.js';
 import loadDirectiveScript from '@astrojs/runtime/_internal/client/load.prebuilt.js';
@@ -170,15 +171,9 @@ export function withScriptHashes(directives, scriptHashes) {
     };
 }
 
-/**
- * Pages qui gardent `'unsafe-inline'` dans `script-src`, même une fois la politique stricte appliquée.
- *
- * WARNING: sécurité. N'y ajouter qu'une page sans contenu saisi par un tiers, et pour un code tiers qu'on ne
- * peut pas adapter. `/boutique/parmi-les-etoiles` (page du livre, `BOOK_PAGE_PATH`) : le widget Mondial Relay (jQuery, `MondialRelayModal.tsx`) insère ses
- * propres scripts inline et attributs `onclick`, dont le contenu ne nous appartient pas. Ces pages reçoivent aussi
- * `MONDIAL_RELAY_SCRIPT_HOSTS`.
- */
-export const RELAXED_SCRIPT_SRC_PATHS = ['/boutique/parmi-les-etoiles'];
+// POURQUOI : la liste vit dans un module sans dépendance Node, que `BaseLayout.astro` charge aussi côté
+// navigateur. Réexportée ici pour les appelants existants.
+export { RELAXED_SCRIPT_SRC_PATHS };
 
 /**
  * Construit les en-têtes de sécurité.
