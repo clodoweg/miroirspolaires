@@ -6,6 +6,7 @@
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
+import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.astro";
 import { isBoutiqueEnabled } from "@/config/shop";
 
 export const prerender = false;
@@ -140,16 +141,7 @@ if (!isBoutiqueEnabled()) {
                 Les présentes CGV sont soumises à la loi française. En cas de réclamation ou de litige, l'acheteur
                 s'adressera en priorité à l'auteur pour rechercher une solution amiable.
             </p>
-            <p>
-                Conformément aux articles L. 611-1 et suivants du Code de la consommation, si la réclamation écrite
-                adressée au vendeur n'a pas abouti, l'acheteur peut recourir gratuitement au médiateur de la
-                consommation dont relève le vendeur : <strong>CM2C</strong> (Centre de la Médiation de la Consommation
-                de Conciliateurs de Justice), 49 rue de Ponthieu, 75008 Paris —{" "}
-                <a href="https://www.cm2c.net" rel="external noopener">
-                    www.cm2c.net
-                </a>
-                . La saisine doit intervenir dans un délai d'un an à compter de la réclamation écrite.
-            </p>
+            <ConsumerMediationNotice />
             <p>À défaut de résolution amiable, le litige peut être porté devant les juridictions compétentes.</p>
         </article>
     </main>
