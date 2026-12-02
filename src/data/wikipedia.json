@@ -953,5 +953,10 @@
     "id": "1279982",
     "description": "NGC 2020 est une nébuleuse d’émission située dans la constellation de la Dorade, à l’intérieur du Grand Nuage de Magellan, satellite de la Voie lactée. Elle a été découverte en 1826 par l’astronome écossais James Dunlop. Cette nébuleuse, à environ 160 000 lumières, est presque circulaire et se distingue par sa teinte bleutée. Sa couleur provient de l’ionisation de l’oxygène par le rayonnement d’une étoile très chaude, le Wolf‑Rayet Brey 48, qui se forme au centre et crée une bulle d’éjecta. NGC 2020 abrite de nombreux jeunes étoiles et constitue un site actif de formation stellaire, comme le montrent les observations détaillées de l’ESO et de Hubble.",
     "source": "https://fr.wikipedia.org/wiki/NGC_2020"
+  },
+  "1317922": {
+    "id": "1317922",
+    "description": "NGC 5426 est une galaxie spirale située dans la constellation de la Vierge. NGC 5426 a été découverte par l'astronome germano-britannique William Herschel en 1785.",
+    "source": "https://fr.wikipedia.org/wiki/NGC_5426"
   }
 }
