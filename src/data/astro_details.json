@@ -2098,5 +2098,27 @@
     "apparent_magnitude": null,
     "apparent_radius": null,
     "source_url": "https://fr.wikipedia.org/wiki/Le_r%C3%A9cif_cosmique"
+  },
+  "1317922": {
+    "id": "1317922",
+    "discovery": null,
+    "object_type": null,
+    "dimensions_ly": null,
+    "distance_ly": null,
+    "apparent_dimensions": null,
+    "apparent_magnitude": null,
+    "apparent_radius": null,
+    "source_url": "https://fr.wikipedia.org/wiki/ARP_271"
+  },
+  "1319713": {
+    "id": "1319713",
+    "discovery": null,
+    "object_type": null,
+    "dimensions_ly": null,
+    "distance_ly": 20,
+    "apparent_dimensions": null,
+    "apparent_magnitude": null,
+    "apparent_radius": null,
+    "source_url": "https://fr.wikipedia.org/wiki/RCW_42"
   }
 }
