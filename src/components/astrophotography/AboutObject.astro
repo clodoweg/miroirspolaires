@@ -1,4 +1,9 @@
 ---
+/**
+ * Section « À propos de l'objet » de la page d'une astrophotographie : données chiffrées
+ * (`src/data/astro_details.json`) puis description Wikipédia (`src/data/wikipedia.json`), chacune
+ * affichée seulement si elle existe, avec le lien vers chaque source.
+ */
 import { ExternalLink } from "lucide-react";
 
 interface Props {
@@ -14,7 +19,7 @@ const formatNumber = (num: number) => {
 };
 
 // POURQUOI : le pipeline crée une fiche pour chaque photo, même quand le scraping ne trouve rien (champs tous
-// à null) ; sans ce test, la fiche vide masquait la description Wikipédia et la section n'affichait qu'un titre.
+// à null) ; une fiche vide ne doit pas afficher de liste ni de lien de source.
 const hasObjectFacts = Boolean(
     objDetails &&
         (objDetails.discovery ||
@@ -24,78 +29,82 @@ const hasObjectFacts = Boolean(
             objDetails.apparent_magnitude ||
             objDetails.apparent_dimensions),
 );
+
+const descriptionParagraphs: string[] =
+    typeof wikiDesc?.description === "string"
+        ? wikiDesc.description
+              .split("\n")
+              .map((paragraph: string) => paragraph.trim())
+              .filter(Boolean)
+        : [];
+
+// POURQUOI : les données et la description viennent souvent de la même page ; on ne répète pas le lien.
+const sourceUrls = [
+    ...new Set(
+        [hasObjectFacts ? objDetails.source_url : null, descriptionParagraphs.length ? wikiDesc.source : null].filter(
+            (url): url is string => typeof url === "string" && url.length > 0,
+        ),
+    ),
+];
 ---
 
-{hasObjectFacts ? (
+{(hasObjectFacts || descriptionParagraphs.length > 0) && (
     <div>
         <div class="mb-2">
             <h3>À propos de l'objet</h3>
         </div>
-        <ul>
-            {objDetails.discovery && (
-                <li>
-                    <strong>Découverte:</strong> {objDetails.discovery}
-                </li>
-            )}
-            {objDetails.object_type && (
-                <li>
-                    <strong>Type d'objet:</strong> {objDetails.object_type}
-                </li>
-            )}
-            {objDetails.dimensions_ly && (
-                <li>
-                    <strong>Dimensions:</strong> {formatNumber(objDetails.dimensions_ly)} a.l.
-                </li>
-            )}
-            {objDetails.distance_ly && (
-                <li>
-                    <strong>Distance:</strong> {formatNumber(objDetails.distance_ly)} a.l.
-                </li>
-            )}
-
-            {objDetails.apparent_magnitude && (
-                <li>
-                    <strong>Magnitude apparente:</strong> {objDetails.apparent_magnitude.toLocaleString("fr-FR")}
-                </li>
-            )}
-            {objDetails.apparent_dimensions && (
-                <li>
-                    <strong>Taille apparente:</strong> {objDetails.apparent_dimensions} arcmin
-                </li>
-            )}
-        </ul>
-        {objDetails.source_url && (
-            <div class="text-left mt-2">
-                <a
-                    href={objDetails.source_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-xs text-mp-text-body/70 hover:text-mp-text-body inline-flex items-center gap-1"
-                >
-                    Source : Wikipedia <ExternalLink className="w-3 h-3 ml-1" />
-                </a>
+        {hasObjectFacts && (
+            <ul>
+                {objDetails.discovery && (
+                    <li>
+                        <strong>Découverte:</strong> {objDetails.discovery}
+                    </li>
+                )}
+                {objDetails.object_type && (
+                    <li>
+                        <strong>Type d'objet:</strong> {objDetails.object_type}
+                    </li>
+                )}
+                {objDetails.dimensions_ly && (
+                    <li>
+                        <strong>Dimensions:</strong> {formatNumber(objDetails.dimensions_ly)} a.l.
+                    </li>
+                )}
+                {objDetails.distance_ly && (
+                    <li>
+                        <strong>Distance:</strong> {formatNumber(objDetails.distance_ly)} a.l.
+                    </li>
+                )}
+                {objDetails.apparent_magnitude && (
+                    <li>
+                        <strong>Magnitude apparente:</strong> {objDetails.apparent_magnitude.toLocaleString("fr-FR")}
+                    </li>
+                )}
+                {objDetails.apparent_dimensions && (
+                    <li>
+                        <strong>Taille apparente:</strong> {objDetails.apparent_dimensions} arcmin
+                    </li>
+                )}
+            </ul>
+        )}
+        {descriptionParagraphs.length > 0 && (
+            <div class:list={["desc-content space-y-4 mb-2 text-sm leading-relaxed text-mp-text-body/80", { "mt-4": hasObjectFacts }]}>
+                {descriptionParagraphs.map((paragraph) => <p>{paragraph}</p>)}
+            </div>
+        )}
+        {sourceUrls.length > 0 && (
+            <div class="text-left mt-2 flex flex-col gap-1">
+                {sourceUrls.map((url) => (
+                    <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-xs text-mp-text-body/70 hover:text-mp-text-body inline-flex items-center gap-1"
+                    >
+                        Source : Wikipedia <ExternalLink className="w-3 h-3 ml-1" />
+                    </a>
+                ))}
             </div>
         )}
     </div>
-) : wikiDesc && wikiDesc.description ? (
-    <div>
-        <div class="mb-2">
-            <h3>À propos de l'objet</h3>
-        </div>
-        <div class="desc-content space-y-4 mb-2 text-sm leading-relaxed text-mp-text-body/80">
-            {wikiDesc.description.split("\n").map((paragraph: string) => paragraph.trim() && <p>{paragraph.trim()}</p>)}
-        </div>
-        {wikiDesc.source && (
-            <div class="text-left">
-                <a
-                    href={wikiDesc.source}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-xs text-mp-text-body/70 hover:text-mp-text-body inline-flex items-center gap-1"
-                >
-                    Source : Wikipedia <ExternalLink className="w-3 h-3 ml-1" />
-                </a>
-            </div>
-        )}
-    </div>
-) : null}
+)}
