@@ -38,11 +38,12 @@ if (!isBoutiqueEnabled()) {
             <p>
                 Le vendeur est <strong>Julien Bourdette EI</strong>, entrepreneur individuel exerçant sous le nom
                 commercial Miroirs Polaires, immatriculé au RCS de Versailles sous le numéro 131 071 136, établi à
-                Saint-Rémy-lès-Chevreuse (78470). TVA non applicable, article 293 B du Code général des impôts. Contact
-                : <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>, téléphone{" "}
+                Saint-Rémy-lès-Chevreuse (78470), dont l'adresse postale complète figure dans les{" "}
+                <a href="/mentions-legales#vendeur">mentions légales</a>. TVA non applicable, article 293 B du Code
+                général des impôts. Contact :{" "}
+                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>, téléphone{" "}
                 <a href="tel:+33986759575">09 86 75 95 75</a>.
             </p>
-            {/* TODO: [Remplacer la ville par une adresse postale complète (domiciliation) : l'article L. 221-5 du Code de la consommation exige une adresse géographique] */}
             <p>
                 Toute commande passée sur le site implique l'adhésion pleine et entière du client aux présentes
                 conditions, consultables à tout moment avant la validation du paiement.
@@ -106,35 +107,77 @@ if (!isBoutiqueEnabled()) {
             <h2>Article 5 — Droit de rétractation (14 jours)</h2>
             <p>
                 Conformément aux dispositions de l'article L. 221-18 du Code de la consommation, l'acheteur dispose d'un
-                délai de <strong>quatorze (14) jours francs</strong> à compter de la réception de son colis pour exercer
-                son droit de rétractation, sans avoir à motiver sa décision.
+                délai de <strong>quatorze (14) jours</strong> à compter de la réception de son colis pour exercer son
+                droit de rétractation, sans avoir à motiver sa décision ni à supporter d'autres coûts que ceux prévus
+                ci-dessous.
             </p>
             <p>
-                Pour exercer ce droit, le client notifie sa demande par écrit à{" "}
-                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a> ou via le{" "}
-                <a href="/a-propos#contact">formulaire de contact</a> du site. Le livre doit être retourné complet, dans
-                son état d'origine, neuf et sans trace de manipulation, soigneusement emballé.
+                Pour exercer ce droit, l'acheteur notifie sa décision par une déclaration dénuée d'ambiguïté, par e-mail
+                à <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>, via le{" "}
+                <a href="/a-propos#contact">formulaire de contact</a> du site, ou en utilisant le{" "}
+                <a href="#formulaire-retractation">formulaire de rétractation</a> ci-dessous (son utilisation n'est pas
+                obligatoire). L'adresse de retour lui est communiquée en réponse.
             </p>
             <p>
-                Les frais de renvoi postal sont à la charge de l'acheteur. Le remboursement intégral du prix du livre
-                sera effectué dans un délai maximal de 14 jours suivant la récupération effective du livre par l'auteur.
+                L'acheteur renvoie le livre au plus tard 14 jours après avoir communiqué sa décision, soigneusement
+                emballé. Les frais de renvoi sont à sa charge. Sa responsabilité n'est engagée qu'en cas de dépréciation
+                du livre résultant de manipulations autres que celles nécessaires pour en établir la nature et les
+                caractéristiques.
+            </p>
+            <p>
+                Le vendeur rembourse la totalité des sommes versées, frais de livraison initiaux compris, au plus tard
+                14 jours après avoir été informé de la décision de rétractation, par le même moyen de paiement que celui
+                utilisé pour la commande. Il peut différer ce remboursement jusqu'à la récupération du livre ou jusqu'à
+                la preuve de son expédition, la date retenue étant celle du premier de ces faits.
             </p>
 
             <h2>Article 6 — Garanties légales</h2>
             <p>
-                Tous les produits bénéficient de la garantie légale de conformité (articles L. 217-4 et suivants du Code
-                de la consommation) et de la garantie des vices cachés (articles 1641 et suivants du Code civil). En cas
-                de réception d'un livre endommagé pendant le transport, l'acheteur est invité à prendre contact
+                Tous les produits bénéficient de la garantie légale de conformité (articles L. 217-1 et suivants du Code
+                de la consommation) et de la garantie des vices cachés (articles 1641 et suivants du Code civil).
+            </p>
+            <p>
+                Au titre de la garantie légale de conformité, l'acheteur dispose d'un délai de deux ans à compter de la
+                délivrance du livre pour agir. Il peut obtenir la réparation ou le remplacement du livre, ou à défaut
+                une réduction du prix ou la résolution de la vente. Pendant ces deux ans, il n'a pas à prouver que le
+                défaut existait au moment de la délivrance. Au titre de la garantie des vices cachés, il peut agir dans
+                les deux ans suivant la découverte du vice et choisir entre la résolution de la vente et une réduction
+                du prix.
+            </p>
+            <p>
+                En cas de réception d'un livre endommagé pendant le transport, l'acheteur est invité à prendre contact
                 rapidement avec des photos du colis et du produit pour un échange ou un remboursement.
             </p>
 
-            <h2>Article 7 — Données personnelles</h2>
+            <h2 id="donnees-personnelles">Article 7 — Données personnelles</h2>
             <p>
-                Les données personnelles collectées lors de la commande (nom, adresse, email, téléphone) sont
-                strictement nécessaires au traitement de la commande, à l'expédition postale et à l'émission de la
-                facture. Elles ne sont en aucun cas cédées ou revendues à des tiers. Les paiements sont traités
-                directement par l'opérateur certifié Stripe sans que le site Miroirs Polaires n'ait accès aux numéros de
-                carte bancaire.
+                Les données collectées lors de la commande (nom, adresse de livraison ou point relais, e-mail,
+                téléphone) sont traitées par Julien Bourdette EI, responsable du traitement, uniquement pour exécuter la
+                commande : paiement, expédition, facturation, échanges avec l'acheteur et service après-vente. La base
+                légale est l'exécution du contrat de vente. Elles ne sont ni cédées ni revendues, et ne servent pas à de
+                la prospection.
+            </p>
+            <p>
+                Elles sont transmises aux seuls prestataires nécessaires à la commande : <strong>Stripe</strong>{" "}
+                (paiement ; le site n'a jamais accès aux numéros de carte), <strong>Mondial Relay</strong> (livraison en
+                point relais), <strong>Resend</strong> (envoi des e-mails liés à la commande), <strong>Turso</strong>{" "}
+                (base de données du site) et <strong>Vercel</strong> (hébergement). Certains de ces prestataires sont
+                établis aux États-Unis ; les transferts sont encadrés par les clauses contractuelles types de la
+                Commission européenne ou par le cadre de protection des données UE–États-Unis.
+            </p>
+            <p>
+                Les données de commande sont conservées le temps nécessaire au suivi de la commande et des garanties
+                légales, et les pièces comptables (factures) dix ans, comme l'exige le Code de commerce.
+            </p>
+            <p>
+                L'acheteur dispose d'un droit d'accès, de rectification, d'effacement, de limitation, d'opposition et de
+                portabilité de ses données, qu'il exerce en écrivant à{" "}
+                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>. Il peut aussi adresser une
+                réclamation à la CNIL (
+                <a href="https://www.cnil.fr" rel="external noopener">
+                    www.cnil.fr
+                </a>
+                ).
             </p>
 
             <h2>Article 8 — Droit applicable et Litiges</h2>
@@ -144,6 +187,34 @@ if (!isBoutiqueEnabled()) {
             </p>
             <ConsumerMediationNotice />
             <p>À défaut de résolution amiable, le litige peut être porté devant les juridictions compétentes.</p>
+
+            <h2 id="formulaire-retractation">Annexe — Formulaire de rétractation</h2>
+            <p>
+                Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter de
+                votre commande, par e-mail à{" "}
+                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>.
+            </p>
+            <blockquote>
+                <p>
+                    À l'attention de Julien Bourdette EI (Miroirs Polaires), à l'adresse postale indiquée dans les{" "}
+                    <a href="/mentions-legales#vendeur">mentions légales</a>, ou par e-mail à
+                    boutique@miroirspolaires.fr :
+                </p>
+                <p>
+                    Je vous notifie par la présente ma rétractation du contrat portant sur la vente du bien ci-dessous :
+                </p>
+                <p>
+                    Commandé le : …………………… / reçu le : ……………………
+                    <br />
+                    Nom du consommateur : ……………………
+                    <br />
+                    Adresse du consommateur : ……………………
+                    <br />
+                    Signature du consommateur (uniquement en cas de notification sur papier) : ……………………
+                    <br />
+                    Date : ……………………
+                </p>
+            </blockquote>
         </article>
     </main>
 </BaseLayout>

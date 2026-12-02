@@ -284,8 +284,8 @@ En France, les frais de transaction Stripe standard sont de **1,5 % + 0,25 €**
 3. **ISBN & Dépôt légal :**
    - Demander l'attribution de l'ISBN auprès de l'[AFNIL](https://www.afnil.org/) (gratuit pour les auto-éditeurs).
    - Réaliser le dépôt légal auprès de la Bibliothèque Nationale de France (BNF) à la parution (affranchissement postal gratuit).
-4. **Conditions Générales de Vente (CGV) :**
-   - Mise en ligne d'une page `/cgv` sur le site rappelant les délais de livraison, l'adresse de contact et le délai légal de rétractation de 14 jours.
+4. **Conditions Générales de Vente (CGV) :** page `/cgv` (vendeur Julien Bourdette EI, RCS Versailles 131 071 136, rétractation de 14 jours et formulaire type en annexe, garanties légales, données personnelles, médiateur CM2C). Le texte du médiateur est dans `src/components/Shop/ConsumerMediationNotice.astro`, repris par les CGV, les mentions légales et `/boutique/confirmation`.
+5. **Acceptation des CGV au paiement :** `create-checkout-session.ts` impose la case `consent_collection.terms_of_service` de Stripe Checkout, avec un texte qui renvoie vers `/cgv`. Stripe refuse de créer la session si l'URL des conditions n'est pas renseignée dans le compte (voir § 6.3).
 
 ### 6.3 Configuration technique restant à faire
 
@@ -296,6 +296,7 @@ Tant que la boutique est en test, tout se fait en **mode test Stripe** (`sk_test
 - [ ] **Webhook Stripe de test** : Stripe (mode test) › Développeurs › Webhooks, endpoint `<URL du déploiement testé>/api/shop/stripe-webhook`, événements `checkout.session.completed` et `checkout.session.async_payment_succeeded` ; secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET` de l'environnement Vercel correspondant (Production si le test se fait sur www, Preview pour la Preview de `dev`, qui doit alors laisser passer Stripe malgré la Deployment Protection). En local : `stripe listen --forward-to localhost:4321/api/shop/stripe-webhook`. Désormais **recommandé** : il enregistre les ventes et sorties de stock (§ 4.6). Sans lui, une vente n'est comptée que si l'acheteur revient sur la page de confirmation après le paiement, et un code payé reste affiché « Code envoyé » au lieu de « Commandé ». Voir § 4.5.
 - [ ] **Resend** : domaine `miroirspolaires.fr` « Verified », clé `Sending access` limitée au domaine, variables `RESEND_API_KEY`, `SHOP_EMAIL_FROM` (Production + Preview), `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` (Production).
 - [ ] **Turso** : jeton en écriture pour la Production (le site public enregistre les demandes de remise en main propre).
+- [ ] **Informations publiques Stripe (mode test)** : *Paramètres › Informations publiques*, URL des conditions d'utilisation `https://www.miroirspolaires.fr/cgv` et de la politique de confidentialité `https://www.miroirspolaires.fr/cgv#donnees-personnelles`. Sans l'URL des conditions, toute création de session Checkout échoue (502 « Impossible de créer la session de paiement »).
 
 **Au passage en production (paiements réels)**
 
@@ -306,7 +307,10 @@ Tant que la boutique est en test, tout se fait en **mode test Stripe** (`sk_test
 5. [ ] Vérifier `ENABLE_BOUTIQUE=true` en Production, puis redéployer.
 6. [ ] Enregistrer le stock réel dans `/admin/boutique/stock` (bascule « Ventes réelles » : arrivée de livres) et régler la précommande en mode réel.
 7. [ ] Révoquer dans `/admin/boutique` les codes de remise en main propre émis pendant les tests (la table Turso est partagée entre test et production).
-8. [ ] Faire **un achat réel** avec sa propre carte, si possible en remise en main propre avec un code : vérifier le reçu Stripe, l'e-mail du code, le passage en « Commandé » ; puis rembourser depuis Stripe (les frais, environ 0,85 €, ne sont pas rendus).
+8. [ ] **Informations publiques Stripe en mode live** (elles ne sont pas reprises du mode test) : nom commercial Miroirs Polaires, e-mail `boutique@miroirspolaires.fr`, téléphone, URL des conditions `https://www.miroirspolaires.fr/cgv` (obligatoire, sinon le paiement échoue) et de confidentialité `https://www.miroirspolaires.fr/cgv#donnees-personnelles`. Dans *Paramètres › Reçus* (ou *Personnalisation des e-mails*), ajouter si possible un lien vers `/cgv` et la mention du médiateur CM2C au reçu, qui fait office de bon de commande.
+9. [ ] **Mentions légales et CGV complètes** : l'adresse postale complète n'est publiée qu'une fois, dans les mentions légales (`#vendeur`) ; les CGV et le formulaire de rétractation y renvoient. En cas de domiciliation, ne modifier que `src/pages/mentions-legales.astro` (et le Kbis). Vérifier que la date « Dernière mise à jour » des CGV est à jour, et que l'adhésion CM2C est active.
+10. [ ] **Pages publiées** : `ENABLE_BOUTIQUE=true` affiche `/cgv`, le lien « CGV » du pied de page et la section « Commandes de la boutique » des mentions légales ; vérifier les trois en production.
+11. [ ] Faire **un achat réel** avec sa propre carte, si possible en remise en main propre avec un code : vérifier la case « J'accepte les CGV » sur la page Stripe (et `consent.terms_of_service = accepted` sur la session), le reçu Stripe, l'e-mail du code, la section « Réclamations et médiation » de `/boutique/confirmation`, le passage en « Commandé » ; puis rembourser depuis Stripe (les frais, environ 0,85 €, ne sont pas rendus).
 
 ---
 
