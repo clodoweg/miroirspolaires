@@ -94,5 +94,5 @@ Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-va
 - `docs/architecture.md` : rendu, pipeline d'images, worker, plugins, carte du ciel, admin, Turso, problèmes connus.
 - `docs/style-guide.md` : tokens, classes, typographie, thèmes.
 - `docs/audits/2026-05-performance-audit.md` : archive historique, ne fait pas autorité.
-- `.claude/rules/` se chargent automatiquement selon les fichiers ouverts. `.claude/skills/` contient les procédures (vérification, nouvelle astrophoto, voyage ou article, alts et SEO à écrire via `/generate-alts` et `/generate-seo`, audit perf, sync R2, données astro). Le subagent `code-reviewer` (`.claude/agents/`) relit un diff selon ces règles.
+- `.claude/rules/` se chargent automatiquement selon les fichiers ouverts. `.claude/skills/` contient les procédures (vérification, nouvelle astrophoto, voyage ou article, alts, SEO et descriptions « À propos » des astrophotos à écrire via `/generate-alts` et `/generate-seo`, audit perf, sync R2, données astro). Le subagent `code-reviewer` (`.claude/agents/`) relit un diff selon ces règles.
 - `CLAUDE.local.md` (non versionné) : préférences personnelles.
