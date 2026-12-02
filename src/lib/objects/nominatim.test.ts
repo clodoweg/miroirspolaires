@@ -35,6 +35,7 @@ describe('geocodePlace', () => {
         ]);
         const [, init] = fetchMock.mock.calls[0];
         expect(init.headers['User-Agent']).toMatch(/miroirspolaires\.fr/);
+        expect(init.headers['User-Agent']).toContain('clodoweg@miroirspolaires.fr');
         expect(init.signal).toBeInstanceOf(AbortSignal);
     });
 
