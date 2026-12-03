@@ -374,7 +374,7 @@ Où les définir : `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` et `STRIPE_WEBHOOK_SECR
    - [src/lib/shop/pickup-codes.ts](../src/lib/shop/pickup-codes.ts), [src/lib/shop/pickup-mailer.ts](../src/lib/shop/pickup-mailer.ts) : stockage Turso des demandes et des codes, e-mails Resend.
    - [src/pages/admin/boutique/index.astro](../src/pages/admin/boutique/index.astro), [src/components/Admin/PickupRequestsPanel.tsx](../src/components/Admin/PickupRequestsPanel.tsx), `src/pages/api/admin/shop/pickup-requests/` : tableau de bord des demandes.
 4. **Actifs visuels :**
-   - `public/images/shop/livre-miroirs-polaires.jpg` : Mockup haute définition du livre avec couverture rigide et dorure or à chaud.
+   - `public/images/shop/livre-miroirs-polaires.jpg` : Photo du livre posé sur une table en bois (1200 × 900, 4/3).
 
 ### 9.2 Guide pratique : Tester et activer Stripe en production
 
