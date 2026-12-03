@@ -15,6 +15,7 @@ import {
     listOrders,
     listStockMovements,
     orderFromCheckoutSession,
+    isPreorderOpeningSoon,
     parsePreorderLimit,
     parseShopMode,
     recordPaidOrder,
@@ -91,6 +92,16 @@ describe('mode, dates et disponibilité (logique pure)', () => {
         expect(decideAvailability(input).status).toBe(status);
     });
 
+    it('annonce l’ouverture des précommandes seulement avec un maximum de 0 et sans stock', () => {
+        const announced = { ...PREORDER_50, limit: 0 };
+        expect(isPreorderOpeningSoon(0, announced)).toBe(true);
+        expect(isPreorderOpeningSoon(-2, announced)).toBe(true);
+        expect(isPreorderOpeningSoon(3, announced)).toBe(false);
+        expect(isPreorderOpeningSoon(0, { ...announced, enabled: false })).toBe(false);
+        expect(isPreorderOpeningSoon(-50, PREORDER_50)).toBe(false);
+        expect(decideAvailability({ stock: 0, quantity: 1, preorder: announced }).status).toBe('sold_out');
+    });
+
     it('compte les exemplaires encore commandables, précommandes comprises', () => {
         expect(getOrderableQuantity(3, NO_PREORDER)).toBe(3);
         expect(getOrderableQuantity(-2, NO_PREORDER)).toBe(0);
@@ -107,7 +118,8 @@ describe('mode, dates et disponibilité (logique pure)', () => {
     it.each([
         [50, 50],
         ['12', 12],
-        [0, null],
+        [0, 0],
+        [-1, null],
         [1.5, null],
         [10_001, null],
         ['', null],

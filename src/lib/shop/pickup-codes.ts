@@ -9,11 +9,15 @@
  * POURQUOI Turso : la production (`/api/shop/**`) et l'admin (local ou Preview de `dev`) partagent la même
  * base ; un code accepté dans l'admin est aussitôt valable sur le site public, sans redéploiement.
  *
+ * Chaque demande porte le mode (`test` / `live`) du site qui l'a reçue, d'après sa clé Stripe : la Preview de `dev`
+ * et la production partagent la table, et l'admin les affiche séparément, comme le stock et les commandes.
+ *
  * WARNING: sécurité. Le code est la seule preuve de l'accord de l'auteur : il est tiré au hasard
- * (`crypto.getRandomValues`), lié à l'e-mail de la demande (imposé dans Stripe Checkout), expire et ne
- * sert qu'à une commande payée.
+ * (`crypto.getRandomValues`), lié à l'e-mail de la demande (imposé dans Stripe Checkout), expire, ne
+ * sert qu'à une commande payée et seulement dans le mode de sa demande (un code de test est refusé en production).
  */
 
+import type { ShopMode } from './inventory';
 import { resolveShopDatabase, type ShopDatabase } from './shop-database';
 
 /** Base de la boutique (alias conservé pour les appelants existants). */
@@ -23,6 +27,8 @@ export type PickupRequestStatus = 'pending' | 'approved' | 'rejected' | 'revoked
 
 export interface PickupRequest {
     id: string;
+    /** Site qui a reçu la demande : `live` (production) ou `test` (Preview, admin local). */
+    mode: ShopMode;
     createdAt: string;
     name: string;
     email: string;
@@ -33,14 +39,23 @@ export interface PickupRequest {
     expiresAt: string | null;
     stripeSessionId: string | null;
     usedAt: string | null;
+    /**
+     * Origine du site où la demande a été faite, enregistrée seulement hors production (Preview, `npm run dev`).
+     * `null` pour une demande du site public : le code renvoie alors vers la production.
+     */
+    siteUrl: string | null;
 }
 
 export interface NewPickupRequest {
+    /** Mode du site qui reçoit la demande (`getShopMode()`). */
+    mode: ShopMode;
     name: string;
     email: string;
     message: string;
     /** Empreinte de l'adresse IP (jamais l'adresse elle-même), pour limiter le débit. */
     clientHash: string;
+    /** Origine du site de test d'où vient la demande (voir `PickupRequest.siteUrl`). */
+    siteUrl?: string | null;
 }
 
 /** Durée de validité d'un code après acceptation. */
@@ -55,6 +70,30 @@ const CODE_GROUP_LENGTH = 4;
 const CODE_PREFIX = 'MP';
 
 const preparedDatabases = new WeakSet<PickupDatabase>();
+
+/**
+ * Origine à retenir pour une demande faite hors production, afin que le code renvoie vers le site où l'on teste.
+ *
+ * POURQUOI : la Preview de `dev` et la production partagent Turso. Sans cela, un test sur la Preview recevait un
+ * lien vers www, où le paiement est réel.
+ *
+ * WARNING: sécurité. En production, toujours `null` : un vrai acheteur est toujours renvoyé vers l'URL publique,
+ * quel que soit l'en-tête `Host` de sa requête.
+ *
+ * @param requestUrl - URL de la requête reçue par `/api/shop/pickup-request`.
+ * @param isDev - `true` sous `npm run dev`.
+ * @param vercelEnv - Valeur de `VERCEL_ENV` (`production`, `preview`…).
+ * @returns L'origine (`https://….vercel.app`, `http://localhost:4321`) ou `null`.
+ */
+export function resolveTestSiteUrl(requestUrl: string, isDev: boolean, vercelEnv: string | undefined): string | null {
+    if (!isDev && vercelEnv !== 'preview') return null;
+    try {
+        const { origin, protocol } = new URL(requestUrl);
+        return protocol === 'http:' || protocol === 'https:' ? origin : null;
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Base Turso par défaut, ou `null` si elle n'est pas configurée.
@@ -82,12 +121,36 @@ async function ensureTable(database: PickupDatabase): Promise<void> {
             decided_at TEXT,
             expires_at TEXT,
             stripe_session_id TEXT,
-            used_at TEXT
+            used_at TEXT,
+            mode TEXT NOT NULL DEFAULT 'live',
+            site_url TEXT
         )`,
     );
+    await addModeColumn(database);
+    // POURQUOI : la colonne `site_url` est arrivée après la création de la table en production.
+    const columns = await database.execute(`PRAGMA table_info(${TABLE})`);
+    if (!Array.from(columns.rows).some((column) => column.name === 'site_url')) {
+        await database.execute(`ALTER TABLE ${TABLE} ADD COLUMN site_url TEXT`);
+    }
     await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_email_created ON ${TABLE} (email, created_at)`);
     await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_client_created ON ${TABLE} (client_hash, created_at)`);
+    await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_mode_created ON ${TABLE} (mode, created_at)`);
     preparedDatabases.add(database);
+}
+
+/**
+ * Ajoute la colonne `mode` à une table créée avant elle, et classe les demandes existantes.
+ *
+ * POURQUOI `live` par défaut : une demande ancienne dont on ignore l'origine est traitée comme réelle, donc jamais
+ * effacée avec les données de test ; seule une demande payée par une session `cs_test_…` est reclassée en test.
+ */
+async function addModeColumn(database: PickupDatabase): Promise<void> {
+    const columns = await database.execute(`PRAGMA table_info(${TABLE})`);
+    if (Array.from(columns.rows).some((column) => column.name === 'mode')) return;
+    await database.execute(`ALTER TABLE ${TABLE} ADD COLUMN mode TEXT NOT NULL DEFAULT 'live'`);
+    await database.execute(
+        `UPDATE ${TABLE} SET mode = 'test' WHERE stripe_session_id LIKE 'cs\\_test\\_%' ESCAPE '\\'`,
+    );
 }
 
 async function requireDatabase(database?: PickupDatabase): Promise<PickupDatabase> {
@@ -104,6 +167,7 @@ function toNullableString(value: unknown): string | null {
 function rowToRequest(row: Record<string, unknown>): PickupRequest {
     return {
         id: String(row.id),
+        mode: row.mode === 'test' ? 'test' : 'live',
         createdAt: String(row.created_at),
         name: String(row.name),
         email: String(row.email),
@@ -114,6 +178,7 @@ function rowToRequest(row: Record<string, unknown>): PickupRequest {
         expiresAt: toNullableString(row.expires_at),
         stripeSessionId: toNullableString(row.stripe_session_id),
         usedAt: toNullableString(row.used_at),
+        siteUrl: toNullableString(row.site_url),
     };
 }
 
@@ -201,15 +266,17 @@ export async function createPickupRequest(
     const target = await requireDatabase(database);
     const id = crypto.randomUUID();
     const createdAt = now.toISOString();
+    const siteUrl = request.siteUrl ?? null;
     await target.execute({
         // POURQUOI `place` vide : colonne du premier formulaire (lieu souhaité), retirée depuis ; une table déjà
         // créée l'exige encore (NOT NULL sans valeur par défaut).
-        sql: `INSERT INTO ${TABLE} (id, created_at, name, email, place, message, client_hash, status)
-              VALUES (?, ?, ?, ?, '', ?, ?, 'pending')`,
-        args: [id, createdAt, request.name, request.email, request.message, request.clientHash],
+        sql: `INSERT INTO ${TABLE} (id, created_at, name, email, place, message, client_hash, status, mode, site_url)
+              VALUES (?, ?, ?, ?, '', ?, ?, 'pending', ?, ?)`,
+        args: [id, createdAt, request.name, request.email, request.message, request.clientHash, request.mode, siteUrl],
     });
     return {
         id,
+        mode: request.mode,
         createdAt,
         name: request.name,
         email: request.email,
@@ -220,22 +287,28 @@ export async function createPickupRequest(
         expiresAt: null,
         stripeSessionId: null,
         usedAt: null,
+        siteUrl,
     };
 }
 
 /**
- * Dernières demandes, les plus récentes en premier.
+ * Dernières demandes d'un mode, les plus récentes en premier.
  *
+ * @param mode - `live` (production) ou `test`.
  * @param limit - Nombre maximal (1 à 500).
  * @param database - Base (par défaut, Turso).
  * @returns Les demandes.
  */
-export async function listPickupRequests(limit = 200, database?: PickupDatabase): Promise<PickupRequest[]> {
+export async function listPickupRequests(
+    mode: ShopMode,
+    limit = 200,
+    database?: PickupDatabase,
+): Promise<PickupRequest[]> {
     const target = await requireDatabase(database);
     const boundedLimit = Math.min(Math.max(Math.trunc(limit), 1), 500);
     const result = await target.execute({
-        sql: `SELECT * FROM ${TABLE} ORDER BY created_at DESC LIMIT ?`,
-        args: [boundedLimit],
+        sql: `SELECT * FROM ${TABLE} WHERE mode = ? ORDER BY created_at DESC LIMIT ?`,
+        args: [mode, boundedLimit],
     });
     return Array.from(result.rows, rowToRequest);
 }
@@ -311,22 +384,24 @@ export async function closePickupRequest(
 }
 
 /**
- * Retrouve la demande acceptée correspondant à un code encore valable.
+ * Retrouve la demande acceptée correspondant à un code encore valable dans ce mode.
  *
  * @param code - Code normalisé (`normalizePickupCode`).
+ * @param mode - Mode du site qui encaisse (`getShopMode()`) : un code de test ne vaut pas en production.
  * @param now - Instant courant.
  * @param database - Base (par défaut, Turso).
- * @returns La demande, ou `null` si le code est inconnu, expiré, révoqué ou déjà utilisé.
+ * @returns La demande, ou `null` si le code est inconnu, d'un autre mode, expiré, révoqué ou déjà utilisé.
  */
 export async function findUsablePickupCode(
     code: string,
+    mode: ShopMode,
     now: Date,
     database?: PickupDatabase,
 ): Promise<PickupRequest | null> {
     const target = await requireDatabase(database);
     const result = await target.execute({
-        sql: `SELECT * FROM ${TABLE} WHERE code = ? AND status = 'approved' AND expires_at > ?`,
-        args: [code, now.toISOString()],
+        sql: `SELECT * FROM ${TABLE} WHERE code = ? AND mode = ? AND status = 'approved' AND expires_at > ?`,
+        args: [code, mode, now.toISOString()],
     });
     const row = result.rows[0];
     return row ? rowToRequest(row) : null;

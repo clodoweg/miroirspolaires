@@ -267,7 +267,7 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                             Maximum en précommande
                             <input
                                 type="number"
-                                min={1}
+                                min={0}
                                 step={1}
                                 value={preorderDraft.limit}
                                 onChange={(event) =>
@@ -298,7 +298,8 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                     <p className="text-xs text-mp-text-muted">
                         Le maximum correspond au tirage commandé à l’imprimeur. À l’arrivée des livres, enregistrez-les
                         comme une arrivée : les précommandes sont servies en premier. Pour le tirage suivant, mettez à
-                        jour le maximum (ou désactivez la précommande).
+                        jour le maximum (ou désactivez la précommande). Avec un maximum de 0 et sans stock, la page
+                        annonce l’ouverture prochaine des précommandes : paiement fermé, inscription à l’alerte ouverte.
                     </p>
                 </section>
             )}

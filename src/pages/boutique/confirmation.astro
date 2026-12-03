@@ -7,7 +7,6 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import PrimaryButton from "@/components/UI/PrimaryButton.astro";
-import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.astro";
 import { Package, Mail, Sparkles } from "lucide-react";
 import { SHOP_CONFIG, isBoutiqueEnabled } from "@/config/shop";
 import { confirmCheckoutSession } from "@/lib/shop/confirm-order";
@@ -46,9 +45,10 @@ const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.pre
                         <>
                             Votre précommande de{" "}
                             <strong class="text-mp-accent font-serif font-normal">{book.title}</strong> est enregistrée.
+                            <br />
                             {preorderMonth
-                                ? ` Livraison estimée : ${preorderMonth}.`
-                                : " Vous serez prévenu dès l'arrivée des exemplaires."}
+                                ? `Livraison estimée : ${preorderMonth}.`
+                                : "Vous serez prévenu dès l'arrivée des exemplaires."}
                         </>
                     ) : (
                         <>
@@ -92,22 +92,6 @@ const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.pre
                     </div>
                 </div>
             </div>
-
-            <!-- POURQUOI : la mention du médiateur doit aussi figurer sur le bon de commande (article L. 616-1 du Code de la consommation) -->
-            <section
-                aria-labelledby="mediation-heading"
-                class="text-left prose prose-sm prose-slate max-w-none prose-p:text-mp-text-muted prose-strong:text-mp-text-heading"
-            >
-                <h2 id="mediation-heading" class="text-base font-serif font-normal text-mp-text-heading">
-                    Réclamations et médiation
-                </h2>
-                <p>
-                    Pour toute réclamation, écrivez à{" "}
-                    <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>. Conditions complètes
-                    dans les <a href="/cgv">conditions générales de vente</a>.
-                </p>
-                <ConsumerMediationNotice />
-            </section>
 
             <PrimaryButton href="/" label="Retour à l'accueil" />
         </div>

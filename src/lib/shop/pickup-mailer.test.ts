@@ -11,6 +11,7 @@ import {
 import type { PickupRequest } from './pickup-codes';
 
 const REQUEST: PickupRequest = {
+    mode: 'live',
     id: '00000000-0000-4000-8000-000000000001',
     createdAt: '2026-11-28T10:00:00.000Z',
     name: 'Camille <b>',
@@ -22,6 +23,7 @@ const REQUEST: PickupRequest = {
     expiresAt: '2026-12-28T11:00:00.000Z',
     stripeSessionId: null,
     usedAt: null,
+    siteUrl: null,
 };
 
 const fetchMock = vi.fn();
@@ -113,6 +115,25 @@ describe('pickup-mailer', () => {
         expect(batch.map((email: { to: string[] }) => email.to)).toEqual([['a@b.fr'], ['c@d.fr']]);
         expect(batch[0].text).toContain('https://www.miroirspolaires.fr/boutique/parmi-les-etoiles');
         expect(batch[0].reply_to).toBe('auteur@example.org');
+    });
+
+    it('annonce l’ouverture des précommandes avec le mois estimé', async () => {
+        await sendRestockEmails(['a@b.fr'], 'https://www.miroirspolaires.fr', {
+            kind: 'preorder-open',
+            month: 'janvier 2027',
+        });
+        const [batch] = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+        expect(batch.subject).toContain('précommande');
+        expect(batch.text).toContain(
+            'précommandes du livre Parmi les étoiles sont ouvertes (livraison estimée en janvier 2027)',
+        );
+        expect(batch.html).toContain('Précommander le livre');
+        expect(batch.html).toContain('<strong>Parmi les étoiles</strong>');
+    });
+
+    it('confirme une alerte d’ouverture des précommandes', async () => {
+        await sendRestockConfirmationEmail('a@b.fr', 'https://x.fr/c', 'opening-soon');
+        expect(sentBody().text).toContain('prévenu de l’ouverture des précommandes du livre');
     });
 
     it('demande de confirmer une alerte, lien échappé dans le HTML', async () => {

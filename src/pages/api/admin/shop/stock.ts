@@ -110,7 +110,7 @@ export const PUT: APIRoute = async ({ locals, request }) => {
     const limit = rawLimit === null ? null : parsePreorderLimit(rawLimit);
     if (rawLimit !== null && limit === null) {
         return jsonResponse(
-            { error: `Le maximum de précommandes doit être un entier entre 1 et ${MAX_PREORDER_LIMIT}.` },
+            { error: `Le maximum de précommandes doit être un entier entre 0 et ${MAX_PREORDER_LIMIT}.` },
             400,
         );
     }

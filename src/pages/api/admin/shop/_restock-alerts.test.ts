@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { alerts, sendRestockEmails, resolveShopDatabase } = vi.hoisted(() => ({
+const { alerts, sendRestockEmails, resolveShopDatabase, getShopAvailability } = vi.hoisted(() => ({
+    getShopAvailability: vi.fn(),
     alerts: { listRestockAlerts: vi.fn(), deleteRestockAlert: vi.fn(), notifyRestockAlerts: vi.fn() },
     sendRestockEmails: vi.fn(),
     resolveShopDatabase: vi.fn(),
@@ -9,6 +10,12 @@ const { alerts, sendRestockEmails, resolveShopDatabase } = vi.hoisted(() => ({
 vi.mock('@/lib/shop/restock-alerts', () => alerts);
 vi.mock('@/lib/shop/pickup-mailer', () => ({ sendRestockEmails }));
 vi.mock('@/lib/shop/shop-database', () => ({ resolveShopDatabase }));
+vi.mock('@/lib/shop/inventory', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/shop/inventory')>()),
+    getShopAvailability,
+}));
+
+const IN_STOCK = { stock: 12, preorder: { enabled: false, estimatedMonth: null, limit: null } };
 
 import { GET, POST } from './restock-alerts';
 
@@ -28,6 +35,8 @@ describe('API admin des alertes de retour en stock', () => {
         sendRestockEmails.mockReset();
         resolveShopDatabase.mockReset();
         resolveShopDatabase.mockResolvedValue({});
+        getShopAvailability.mockReset();
+        getShopAvailability.mockResolvedValue(IN_STOCK);
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });
     afterEach(() => vi.restoreAllMocks());
@@ -48,7 +57,27 @@ describe('API admin des alertes de retour en stock', () => {
         sendRestockEmails.mockResolvedValue(true);
         const response = await post({ mode: 'live', action: 'notify' });
         expect(await response.json()).toEqual({ sent: 1, failed: 0 });
-        expect(sendRestockEmails).toHaveBeenCalledWith(['a@b.fr'], expect.stringMatching(/^https:\/\//));
+        expect(sendRestockEmails).toHaveBeenCalledWith(['a@b.fr'], expect.stringMatching(/^https:\/\//), {
+            kind: 'back-in-stock',
+        });
+    });
+
+    it('annonce l’ouverture des précommandes quand il n’y a pas de stock mais des places', async () => {
+        getShopAvailability.mockResolvedValue({
+            stock: 0,
+            preorder: { enabled: true, estimatedMonth: '2027-01', limit: 30 },
+        });
+        alerts.notifyRestockAlerts.mockImplementation(async (_mode, send) => {
+            await send(['a@b.fr']);
+            return { sent: 1, failed: 0 };
+        });
+        sendRestockEmails.mockResolvedValue(true);
+        await post({ mode: 'live', action: 'notify' });
+        expect(getShopAvailability).toHaveBeenCalledWith('live');
+        expect(sendRestockEmails).toHaveBeenCalledWith(['a@b.fr'], expect.any(String), {
+            kind: 'preorder-open',
+            month: 'janvier 2027',
+        });
     });
 
     it('supprime une inscription', async () => {

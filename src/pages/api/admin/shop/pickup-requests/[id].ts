@@ -60,8 +60,9 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
             return jsonResponse({ error: 'Seul un code accepté peut être renvoyé.' }, 409);
         }
 
-        // POURQUOI l'URL publique : l'admin tourne sur la Preview de `dev`, l'acheteur doit commander en production.
-        const siteUrl = import.meta.env.SITE || FALLBACK_SITE_URL;
+        // POURQUOI l'URL publique par défaut : l'admin tourne sur la Preview de `dev`, mais un vrai acheteur doit
+        // commander en production. Seule une demande faite sur un site de test (`siteUrl`) y renvoie.
+        const siteUrl = updated.siteUrl ?? (import.meta.env.SITE || FALLBACK_SITE_URL);
         const emailSent = updated.status === 'approved' ? await sendPickupCodeToBuyer(updated, siteUrl) : false;
         return jsonResponse({ request: updated, emailSent });
     } catch (error) {

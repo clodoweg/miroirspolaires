@@ -1,6 +1,7 @@
 /**
  * @file src/components/Shop/RestockAlertForm.tsx
- * @description Bloc « Me prévenir du retour en stock » de la carte de commande, affiché quand le livre est épuisé.
+ * @description Bloc « Me prévenir » de la carte de commande, affiché quand le paiement est fermé : livre épuisé
+ * (`variant="restock"`) ou précommande annoncée mais pas encore ouverte (`variant="opening-soon"`).
  * Envoie l'e-mail à `POST /api/shop/restock-alert`, qui répond par un lien de confirmation (double opt-in) ; l'auteur
  * prévient les inscrits confirmés depuis l'admin.
  *
@@ -10,7 +11,26 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Loader2, Mail } from 'lucide-react';
 
-export const RestockAlertForm: React.FC = () => {
+const TEXTS = {
+    restock: {
+        title: 'Bientôt de Retour !',
+        intro: 'Un nouveau tirage est prévu. Laissez votre e-mail : vous serez prévenu dès son arrivée.',
+        button: 'Me prévenir du retour en stock',
+    },
+    'opening-soon': {
+        title: 'Précommandes bientôt ouvertes',
+        intro: 'Les précommandes ouvrent bientôt. Laissez votre e-mail : vous serez prévenu dès leur ouverture.',
+        button: 'Me prévenir de l’ouverture',
+    },
+} as const;
+
+interface RestockAlertFormProps {
+    /** Texte affiché : retour en stock (par défaut) ou ouverture prochaine des précommandes. */
+    variant?: keyof typeof TEXTS;
+}
+
+export const RestockAlertForm: React.FC<RestockAlertFormProps> = ({ variant = 'restock' }) => {
+    const texts = TEXTS[variant];
     const [email, setEmail] = useState('');
     const [website, setWebsite] = useState('');
     const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -49,10 +69,8 @@ export const RestockAlertForm: React.FC = () => {
 
     return (
         <form onSubmit={submit} className="space-y-3 rounded-xl border border-mp-border-hover bg-mp-surface p-4">
-            <p className="text-sm font-semibold text-mp-text-heading">Bientôt de Retour !</p>
-            <p className="text-xs leading-relaxed text-mp-text-muted">
-                Un nouveau tirage est prévu. Laissez votre e-mail : vous serez prévenu dès son arrivée.
-            </p>
+            <p className="text-sm font-semibold text-mp-text-heading">{texts.title}</p>
+            <p className="text-xs leading-relaxed text-mp-text-muted">{texts.intro}</p>
             <input
                 required
                 type="email"
@@ -80,7 +98,7 @@ export const RestockAlertForm: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-mp-accent px-8 py-4 text-xs font-medium tracking-uppercase text-white uppercase shadow-glow transition-all hover:bg-mp-accent/90 disabled:opacity-50"
             >
                 {status === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-                Me prévenir du retour en stock
+                {texts.button}
             </button>
             <p className="text-[11px] text-mp-text-muted">
                 Votre adresse ne sert qu’à cette alerte et est effacée après l’envoi.{' '}

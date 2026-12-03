@@ -7,6 +7,7 @@ import SectionHeader from "@/components/sections/SectionHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import BentoGridItem from "@/components/UI/BentoGridItem.astro";
 import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+import NewsletterInline from "@/components/Newsletter/NewsletterInline.astro";
 import { Play } from "lucide-react";
 import { getHomepageData } from "@/utils/homepage";
 import { generateSiteSchema } from "@/utils/seo";
@@ -55,7 +56,13 @@ const {
         <link rel="preload" as="image" href={heroPreloadMobile.src} media="(max-width: 767px)" fetchpriority="high" />
         <link rel="preload" as="image" href={heroPreloadDesktop.src} media="(min-width: 768px)" fetchpriority="high" />
     </Fragment>
-    <Hero title="Astronomie amateur et photographie polaire" ctaText="Explorer" ctaHref="#portfolios" />
+    <Hero
+        title="Astronomie amateur et photographie polaire"
+        ctaText="Explorer"
+        ctaHref="#portfolios"
+        secondaryCtaText="S'abonner"
+        secondaryCtaHref="/newsletter"
+    />
 
     <!-- Blog Section -->
     <section
@@ -201,4 +208,6 @@ const {
             </div>
         </div>
     </section>
+
+    <NewsletterInline />
 </BaseLayout>

@@ -153,52 +153,91 @@ export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: str
     });
 }
 
+/** Ce qu'attend la personne inscrite : le retour du livre en stock, ou l'ouverture des précommandes. */
+export type RestockAlertKind = 'restock' | 'opening-soon';
+
+const ALERT_PURPOSES: Record<RestockAlertKind, string> = {
+    restock: 'du retour en stock',
+    'opening-soon': 'de l’ouverture des précommandes',
+};
+
 /**
- * Demande de confirmer une alerte de retour en stock (double opt-in).
+ * Demande de confirmer une alerte de retour en stock ou d'ouverture des précommandes (double opt-in).
  *
  * @param to - Adresse saisie sur la page du livre.
  * @param confirmUrl - Lien de confirmation (`buildRestockConfirmUrl`).
+ * @param kind - Ce que la page annonçait au moment de l'inscription.
  * @returns `true` si Resend a accepté l'e-mail.
  */
-export async function sendRestockConfirmationEmail(to: string, confirmUrl: string): Promise<boolean> {
+export async function sendRestockConfirmationEmail(
+    to: string,
+    confirmUrl: string,
+    kind: RestockAlertKind = 'restock',
+): Promise<boolean> {
     const subject = 'Confirmez votre alerte · Parmi les étoiles';
+    const purpose = ALERT_PURPOSES[kind];
     const lines = [
         'Bonjour,',
-        'Pour être prévenu du retour en stock du livre Parmi les étoiles, confirmez votre adresse :',
+        `Pour être prévenu ${purpose} du livre Parmi les étoiles, confirmez votre adresse :`,
         confirmUrl,
         'Sans confirmation, votre adresse n’est pas enregistrée. Si vous n’avez rien demandé, ignorez cet e-mail.',
     ];
     const html = paragraphs([
         escapeHtml(lines[0]),
-        'Pour être prévenu du retour en stock du livre <strong>Parmi les étoiles</strong>, confirmez votre adresse :',
+        `Pour être prévenu ${purpose} du livre <strong>Parmi les étoiles</strong>, confirmez votre adresse :`,
         `<a href="${escapeHtml(confirmUrl)}">Confirmer mon alerte</a>`,
         escapeHtml(lines[3]),
     ]);
     return sendEmail({ to, subject, text: lines.join('\n\n'), html });
 }
 
+/** Ce que l'e-mail groupé annonce : livre de nouveau en stock, ou précommandes ouvertes (mois estimé mis en forme). */
+export type RestockAnnouncement = { kind: 'back-in-stock' } | { kind: 'preorder-open'; month: string | null };
+
+function describeAnnouncement(announcement: RestockAnnouncement): { subject: string; news: string; action: string } {
+    if (announcement.kind === 'preorder-open') {
+        const delivery = announcement.month ? ` (livraison estimée en ${announcement.month})` : '';
+        return {
+            subject: 'Parmi les étoiles est en précommande · Miroirs Polaires',
+            news: `les précommandes du livre Parmi les étoiles sont ouvertes${delivery}.`,
+            action: 'Précommander le livre',
+        };
+    }
+    return {
+        subject: 'Parmi les étoiles est de retour · Miroirs Polaires',
+        news: 'le livre Parmi les étoiles est de nouveau disponible.',
+        action: 'Commander le livre',
+    };
+}
+
 /**
- * Annonce le retour en stock, un e-mail par personne (aucune adresse n'est visible des autres).
+ * Prévient les inscrits du retour en stock ou de l'ouverture des précommandes, un e-mail par personne (aucune adresse
+ * n'est visible des autres).
  *
  * @param emails - Adresses inscrites (100 au plus : limite d'un envoi groupé Resend).
  * @param siteUrl - URL de base du site public.
+ * @param announcement - Nouvelle annoncée (par défaut, retour en stock).
  * @returns `true` si Resend a accepté le lot.
  */
-export async function sendRestockEmails(emails: string[], siteUrl: string): Promise<boolean> {
+export async function sendRestockEmails(
+    emails: string[],
+    siteUrl: string,
+    announcement: RestockAnnouncement = { kind: 'back-in-stock' },
+): Promise<boolean> {
     if (emails.length === 0) return true;
     const bookUrl = `${siteUrl.replace(/\/+$/, '')}${BOOK_PAGE_PATH}`;
     const notifyEmail = readEnv('SHOP_NOTIFY_EMAIL');
-    const subject = 'Parmi les étoiles est de retour · Miroirs Polaires';
+    const { subject, news, action } = describeAnnouncement(announcement);
     const lines = [
         'Bonjour,',
-        'Vous avez demandé à être prévenu : le livre Parmi les étoiles est de nouveau disponible.',
-        `Pour le commander : ${bookUrl}`,
+        `Vous avez demandé à être prévenu : ${news}`,
+        `${action} : ${bookUrl}`,
         'Votre adresse a été effacée après cet envoi ; vous ne recevrez pas d’autre message.',
     ];
     const html = [
         escapeHtml(lines[0]),
-        'Vous avez demandé à être prévenu : le livre <strong>Parmi les étoiles</strong> est de nouveau disponible.',
-        `<a href="${escapeHtml(bookUrl)}">Commander le livre</a>`,
+        escapeHtml(lines[1]).replace('Parmi les étoiles', '<strong>Parmi les étoiles</strong>'),
+        `<a href="${escapeHtml(bookUrl)}">${escapeHtml(action)}</a>`,
         escapeHtml(lines[3]),
     ]
         .map((line) => `<p>${line}</p>`)

@@ -59,6 +59,7 @@ const APPROVED = {
     expiresAt: '2026-12-28T11:00:00.000Z',
     stripeSessionId: null as string | null,
     usedAt: null,
+    siteUrl: null,
 };
 
 function callRoute(body: unknown) {
@@ -196,6 +197,8 @@ describe('POST /api/shop/create-checkout-session', () => {
         const response = await callRoute({ carrierId: 'remise_main_propre', pickupCode: 'mp-7k4q-x9rt' });
         expect(response.status).toBe(400);
         expect(pickup.findUsablePickupCode.mock.calls[0][0]).toBe('MP-7K4Q-X9RT');
+        // POURQUOI : le code n'est cherché que dans le mode de la clé Stripe ; un code de test ne vaut pas en production.
+        expect(pickup.findUsablePickupCode.mock.calls[0][1]).toBe('test');
         expect(createSession).not.toHaveBeenCalled();
     });
 
@@ -265,6 +268,17 @@ describe('POST /api/shop/create-checkout-session', () => {
             const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
             expect(response.status).toBe(409);
             expect((await response.json()).error).toContain('épuisé');
+            expect(createSession).not.toHaveBeenCalled();
+        });
+
+        it('annonce l’ouverture prochaine quand la précommande est active avec un maximum de 0', async () => {
+            getShopAvailability.mockResolvedValue({
+                stock: 0,
+                preorder: { enabled: true, estimatedMonth: '2027-01', limit: 0 },
+            });
+            const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
+            expect(response.status).toBe(409);
+            expect((await response.json()).error).toBe('Les précommandes ouvrent bientôt.');
             expect(createSession).not.toHaveBeenCalled();
         });
 

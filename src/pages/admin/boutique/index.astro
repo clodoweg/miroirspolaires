@@ -1,18 +1,22 @@
 ---
 /**
  * Demandes de remise en main propre : liste lue dans Turso, acceptation (code envoyé à l'acheteur), refus,
- * révocation. Fonctionne en local et sur l'admin distant.
+ * révocation. En bas, suppression des données de test de la boutique (`ShopTestDataPanel`). Fonctionne en local et
+ * sur l'admin distant.
  */
-import { isAdminGranted } from "@/lib/admin/auth/access";
+import { isAdminGranted, isLocalAdmin } from "@/lib/admin/auth/access";
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import AdminHelp from "@/components/Admin/AdminHelp.astro";
 import PickupRequestsPanel from "@/components/Admin/PickupRequestsPanel";
+import ShopTestDataPanel from "@/components/Admin/ShopTestDataPanel";
 
 export const prerender = false;
 
 if (!isAdminGranted(Astro.locals)) {
     return new Response("Not Found", { status: 404 });
 }
+
+const isLocal = isLocalAdmin(Astro.locals);
 ---
 
 <AdminLayout
@@ -66,8 +70,10 @@ if (!isAdminGranted(Astro.locals)) {
             <h3>À savoir</h3>
             <ul>
                 <li>
-                    Contrairement au stock et aux commandes, les demandes ne sont pas séparées entre test et réel :
-                    <strong>avant le lancement, révoquez les codes créés pendant les tests</strong>.
+                    Comme le stock et les commandes, les demandes sont séparées entre « Ventes réelles » (reçues par le
+                    site en production) et « Paiements de test » (Preview, admin local). Un code de test ne marche pas
+                    sur le site en production. Le bouton « Supprimer les données de test », en bas de page, efface les
+                    demandes de test.
                 </li>
                 <li>
                     L'encadré « Configuration incomplète » liste les variables Vercel manquantes (Resend, webhook) sur
@@ -76,4 +82,7 @@ if (!isAdminGranted(Astro.locals)) {
             </ul>
         </AdminHelp>
     </PickupRequestsPanel>
+    <div class="mt-8">
+        <ShopTestDataPanel client:only="react" remote={!isLocal} />
+    </div>
 </AdminLayout>

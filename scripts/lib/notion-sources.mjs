@@ -357,12 +357,17 @@ export function collectAstroItems(projectRoot, resolveImage) {
     return items;
 }
 
-async function readTable(turso, sql) {
+async function readTable(turso, sql, sqlWithoutNewColumns = null) {
     try {
         return (await turso.execute(sql)).rows;
     } catch (error) {
         // POURQUOI : les tables de la boutique et du journal sont créées à la première écriture.
         if (/no such table/i.test(String(error?.message))) return [];
+        // POURQUOI : une colonne ajoutée par le site (`mode` des remises en main propre) n'existe qu'après le premier
+        // passage du code qui migre la table ; la synchronisation ne doit pas échouer d'ici là.
+        if (sqlWithoutNewColumns && /no such column/i.test(String(error?.message))) {
+            return readTable(turso, sqlWithoutNewColumns);
+        }
         throw error;
     }
 }
@@ -389,6 +394,7 @@ export async function collectTursoItems(turso) {
     );
     const pickups = await readTable(
         turso,
+        'SELECT id, mode, created_at, status, decided_at, expires_at, used_at FROM shop_pickup_requests',
         'SELECT id, created_at, status, decided_at, expires_at, used_at FROM shop_pickup_requests',
     );
     const movements = await readTable(
@@ -437,6 +443,8 @@ export async function collectTursoItems(turso) {
             withKey(row.id, {
                 Demande: prop.title(`Demande du ${String(row.created_at).slice(0, 10)}`),
                 'Reçue le': prop.date(row.created_at),
+                // POURQUOI `live` par défaut : valeur de la colonne pour une demande antérieure au mode.
+                Mode: prop.select(row.mode || 'live'),
                 Statut: prop.select(row.status),
                 'Décidée le': prop.date(row.decided_at || null),
                 'Expire le': prop.date(row.expires_at || null),

@@ -1,8 +1,8 @@
 /**
  * Tableau de bord des remises en main propre (`/admin/boutique`).
  *
- * Responsabilité : lister les demandes lues dans Turso (`GET /api/admin/shop/pickup-requests`), les filtrer par
- * statut, et les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
+ * Responsabilité : lister les demandes lues dans Turso (`GET /api/admin/shop/pickup-requests`), séparées entre
+ * ventes réelles et paiements de test (`ShopModeToggle`), les filtrer par statut, et les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
  * (`POST /api/admin/shop/pickup-requests/:id`). Signale aussi la configuration e-mail manquante.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -10,7 +10,9 @@ import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
 import SegmentedTabs from './SegmentedTabs';
+import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
+import type { ShopMode } from '@/lib/shop/inventory';
 import type { PickupRequest, PickupRequestStatus } from '@/lib/shop/pickup-codes';
 
 type Filter = 'pending' | 'approved' | 'closed' | 'all';
@@ -52,14 +54,30 @@ const dateFormat = new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'Europe/Paris',
 });
 
-type LoadResult = { requests: PickupRequest[]; email: EmailStatus | null } | { error: string };
+type LoadResult =
+    | { requests: PickupRequest[]; email: EmailStatus | null; mode: ShopMode; environmentMode: ShopMode | null }
+    | { error: string };
 
-async function fetchPickupRequests(): Promise<LoadResult> {
+/**
+ * @param mode - Mode demandé ; `null` au premier chargement, pour recevoir celui du déploiement.
+ */
+async function fetchPickupRequests(mode: ShopMode | null): Promise<LoadResult> {
     try {
-        const response = await fetch('/api/admin/shop/pickup-requests');
-        const body = (await response.json()) as { requests?: PickupRequest[]; email?: EmailStatus; error?: string };
+        const response = await fetch(`/api/admin/shop/pickup-requests${mode ? `?mode=${mode}` : ''}`);
+        const body = (await response.json()) as {
+            requests?: PickupRequest[];
+            email?: EmailStatus;
+            mode?: ShopMode;
+            environmentMode?: ShopMode;
+            error?: string;
+        };
         if (!response.ok || !body.requests) return { error: body.error ?? `HTTP ${response.status}` };
-        return { requests: body.requests, email: body.email ?? null };
+        return {
+            requests: body.requests,
+            email: body.email ?? null,
+            mode: body.mode ?? mode ?? 'live',
+            environmentMode: body.environmentMode ?? null,
+        };
     } catch (error) {
         return { error: String((error as Error).message ?? error) };
     }
@@ -87,6 +105,8 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [filter, setFilter] = useState<Filter>('pending');
     const [busyId, setBusyId] = useState<string | null>(null);
+    const [mode, setMode] = useState<ShopMode | null>(null);
+    const [environmentMode, setEnvironmentMode] = useState<ShopMode | null>(null);
 
     const applyResult = useCallback((result: LoadResult) => {
         if ('error' in result) {
@@ -95,21 +115,28 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
         }
         setRequests(result.requests);
         setEmailStatus(result.email);
+        setMode(result.mode);
+        setEnvironmentMode(result.environmentMode);
         setLoadError(null);
     }, []);
 
     useEffect(() => {
         let cancelled = false;
-        fetchPickupRequests().then((result) => {
+        fetchPickupRequests(mode).then((result) => {
             if (!cancelled) applyResult(result);
         });
         return () => {
             cancelled = true;
         };
-    }, [applyResult]);
+    }, [mode, applyResult]);
 
     const reload = () => {
-        void fetchPickupRequests().then(applyResult);
+        void fetchPickupRequests(mode).then(applyResult);
+    };
+
+    const changeMode = (next: ShopMode) => {
+        setRequests(null);
+        setMode(next);
     };
 
     const counts = useMemo(() => {
@@ -204,6 +231,8 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                 }
             />
             {children}
+
+            {mode && <ShopModeToggle value={mode} environmentMode={environmentMode} onChange={changeMode} />}
 
             {missingConfig.length > 0 && (
                 <section className="rounded-xl border border-mp-accent/30 bg-mp-accent/5 p-4 text-sm text-mp-text-body">

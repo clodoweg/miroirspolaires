@@ -16,6 +16,7 @@ import {
     markPickupCodeUsed,
     normalizePickupCode,
     resolvePickupDatabase,
+    resolveTestSiteUrl,
     type PickupDatabase,
 } from './pickup-codes';
 
@@ -24,7 +25,13 @@ function memoryDatabase(): PickupDatabase {
 }
 
 const NOW = new Date('2026-11-28T10:00:00Z');
-const INPUT = { name: 'Camille', email: 'camille@example.org', message: 'Possible à Lyon ?', clientHash: 'h1' };
+const INPUT = {
+    mode: 'live' as const,
+    name: 'Camille',
+    email: 'camille@example.org',
+    message: 'Possible à Lyon ?',
+    clientHash: 'h1',
+};
 
 describe('generatePickupCode / normalizePickupCode', () => {
     it('tire des codes au format MP-XXXX-XXXX sans caractère ambigu', () => {
@@ -46,12 +53,43 @@ describe('generatePickupCode / normalizePickupCode', () => {
     });
 });
 
+describe('resolveTestSiteUrl', () => {
+    const URL_PREVIEW = 'https://dev-preview.vercel.app/api/shop/pickup-request';
+
+    it('ne retient jamais d’origine en production', () => {
+        expect(resolveTestSiteUrl(URL_PREVIEW, false, 'production')).toBeNull();
+        expect(resolveTestSiteUrl(URL_PREVIEW, false, undefined)).toBeNull();
+    });
+
+    it('retient l’origine sur la Preview et sous npm run dev', () => {
+        expect(resolveTestSiteUrl(URL_PREVIEW, false, 'preview')).toBe('https://dev-preview.vercel.app');
+        expect(resolveTestSiteUrl('http://localhost:4321/api/shop/pickup-request', true, undefined)).toBe(
+            'http://localhost:4321',
+        );
+        expect(resolveTestSiteUrl('pas une url', true, undefined)).toBeNull();
+    });
+});
+
 describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
+    it('enregistre l’origine d’une demande de test et ajoute la colonne à une table ancienne', async () => {
+        const database = memoryDatabase();
+        await database.execute(
+            `CREATE TABLE shop_pickup_requests (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, name TEXT NOT NULL,
+             email TEXT NOT NULL, place TEXT NOT NULL, message TEXT NOT NULL, client_hash TEXT NOT NULL,
+             status TEXT NOT NULL, code TEXT UNIQUE, decided_at TEXT, expires_at TEXT, stripe_session_id TEXT,
+             used_at TEXT)`,
+        );
+        const created = await createPickupRequest({ ...INPUT, siteUrl: 'http://localhost:4321' }, NOW, database);
+        expect((await getPickupRequest(created.id, database))?.siteUrl).toBe('http://localhost:4321');
+        const publicRequest = await createPickupRequest(INPUT, NOW, database);
+        expect((await getPickupRequest(publicRequest.id, database))?.siteUrl).toBeNull();
+    });
+
     it('crée, liste puis accepte une demande avec un code valable 30 jours', async () => {
         const database = memoryDatabase();
         const created = await createPickupRequest(INPUT, NOW, database);
         expect(created.status).toBe('pending');
-        expect(await listPickupRequests(10, database)).toEqual([created]);
+        expect(await listPickupRequests('live', 10, database)).toEqual([created]);
 
         const approved = await approvePickupRequest(created.id, NOW, database);
         expect(approved?.status).toBe('approved');
@@ -67,10 +105,10 @@ describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
         expect(await getPickupRequest('inconnu', database)).toBeNull();
         const approved = await approvePickupRequest(created.id, NOW, database);
         const code = approved!.code!;
-        expect((await findUsablePickupCode(code, NOW, database))?.id).toBe(created.id);
+        expect((await findUsablePickupCode(code, 'live', NOW, database))?.id).toBe(created.id);
         const later = new Date(NOW.getTime() + (PICKUP_CODE_VALIDITY_DAYS + 1) * 86_400_000);
-        expect(await findUsablePickupCode(code, later, database)).toBeNull();
-        expect(await findUsablePickupCode('MP-AAAA-AAAA', NOW, database)).toBeNull();
+        expect(await findUsablePickupCode(code, 'live', later, database)).toBeNull();
+        expect(await findUsablePickupCode('MP-AAAA-AAAA', 'live', NOW, database)).toBeNull();
     });
 
     it('refuse une demande en attente et révoque un code accepté', async () => {
@@ -82,7 +120,7 @@ describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
         const other = await createPickupRequest({ ...INPUT, email: 'b@example.org' }, NOW, database);
         const approved = await approvePickupRequest(other.id, NOW, database);
         expect((await closePickupRequest(other.id, NOW, database))?.status).toBe('revoked');
-        expect(await findUsablePickupCode(approved!.code!, NOW, database)).toBeNull();
+        expect(await findUsablePickupCode(approved!.code!, 'live', NOW, database)).toBeNull();
     });
 
     it('rattache la session Stripe puis consomme le code une seule fois', async () => {
@@ -96,7 +134,7 @@ describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
         // POURQUOI : Stripe peut renvoyer le même événement ; le rejouer reste un succès.
         expect(await markPickupCodeUsed(created.id, 'cs_test_1', NOW, database)).toBe(true);
         expect(await markPickupCodeUsed(created.id, 'cs_test_2', NOW, database)).toBe(false);
-        expect(await findUsablePickupCode(approved!.code!, NOW, database)).toBeNull();
+        expect(await findUsablePickupCode(approved!.code!, 'live', NOW, database)).toBeNull();
         expect((await getPickupRequest(created.id, database))?.usedAt).toBe(NOW.toISOString());
     });
 
@@ -167,5 +205,41 @@ describe('compatibilité avec la première version de la table', () => {
         )`);
         const created = await createPickupRequest(INPUT, NOW, database);
         expect((await getPickupRequest(created.id, database))?.message).toBe(INPUT.message);
+    });
+
+    it('sépare les demandes de test des demandes réelles et refuse un code hors de son mode', async () => {
+        const database = memoryDatabase();
+        const live = await createPickupRequest(INPUT, NOW, database);
+        const test = await createPickupRequest({ ...INPUT, mode: 'test', email: 't@example.org' }, NOW, database);
+        expect((await listPickupRequests('live', 10, database)).map((request) => request.id)).toEqual([live.id]);
+        expect((await listPickupRequests('test', 10, database)).map((request) => request.id)).toEqual([test.id]);
+
+        const approved = await approvePickupRequest(test.id, NOW, database);
+        expect(approved?.mode).toBe('test');
+        expect(await findUsablePickupCode(approved!.code!, 'live', NOW, database)).toBeNull();
+        expect((await findUsablePickupCode(approved!.code!, 'test', NOW, database))?.id).toBe(test.id);
+    });
+
+    it('ajoute la colonne mode à une table ancienne et classe en test les seules demandes payées en test', async () => {
+        const database = memoryDatabase();
+        await database.execute(`CREATE TABLE shop_pickup_requests (
+            id TEXT PRIMARY KEY, created_at TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL,
+            place TEXT NOT NULL DEFAULT '', message TEXT NOT NULL, client_hash TEXT NOT NULL, status TEXT NOT NULL,
+            code TEXT UNIQUE, decided_at TEXT, expires_at TEXT, stripe_session_id TEXT, used_at TEXT
+        )`);
+        const insert = (id: string, session: string | null) =>
+            database.execute({
+                sql: `INSERT INTO shop_pickup_requests (id, created_at, name, email, message, client_hash, status,
+                      stripe_session_id) VALUES (?, ?, 'A', 'a@example.org', 'm', 'h', 'used', ?)`,
+                args: [id, NOW.toISOString(), session],
+            });
+        await insert('paid-test', 'cs_test_aaaaaaaaaa1');
+        await insert('paid-live', 'cs_live_aaaaaaaaaa2');
+        await insert('lookalike', 'cs_testXaaaaaaaaa3');
+        await insert('unpaid', null);
+
+        expect((await listPickupRequests('test', 10, database)).map((request) => request.id)).toEqual(['paid-test']);
+        const live = await listPickupRequests('live', 10, database);
+        expect(live.map((request) => request.id).sort()).toEqual(['lookalike', 'paid-live', 'unpaid']);
     });
 });

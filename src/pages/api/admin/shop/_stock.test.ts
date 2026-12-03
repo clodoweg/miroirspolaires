@@ -104,7 +104,7 @@ describe('API admin du stock', () => {
         expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: '01/2027' })).status).toBe(400);
         const missingLimit = await call(PUT, 'PUT', { preorderEnabled: true, preorderMonth: '2027-01' });
         expect((await missingLimit.json()).error).toContain('maximum');
-        const badLimit = await call(PUT, 'PUT', { preorderEnabled: false, preorderLimit: 0 });
+        const badLimit = await call(PUT, 'PUT', { preorderEnabled: false, preorderLimit: -1 });
         expect(badLimit.status).toBe(400);
         inventory.savePreorderSettings.mockRejectedValueOnce(new Error('x'));
         expect((await call(PUT, 'PUT', { preorderEnabled: false, preorderMonth: null })).status).toBe(500);

@@ -1,11 +1,12 @@
 /**
- * GET /api/admin/shop/pickup-requests : demandes de remise en main propre (Turso), les plus récentes d'abord,
- * et l'état de la configuration des e-mails.
+ * GET /api/admin/shop/pickup-requests?mode=test|live : demandes de remise en main propre (Turso) de ce mode, les plus
+ * récentes d'abord, et l'état de la configuration des e-mails. Sans `mode`, celui de la clé Stripe du déploiement.
  *
  * Admin local et distant (même base Turso que la production).
  */
 import type { APIRoute } from 'astro';
 import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
+import { getShopMode, parseShopMode } from '@/lib/shop/inventory';
 import { listPickupRequests, resolvePickupDatabase } from '@/lib/shop/pickup-codes';
 
 export const prerender = false;
@@ -14,15 +15,18 @@ function isSet(name: string): boolean {
     return Boolean(process.env[name] || import.meta.env[name]);
 }
 
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ locals, url }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     if (!(await resolvePickupDatabase())) {
         return jsonResponse({ error: 'Turso n’est pas configuré sur ce déploiement.' }, 503);
     }
+    const mode = parseShopMode(url.searchParams.get('mode')) ?? getShopMode();
     try {
         return jsonResponse({
-            requests: await listPickupRequests(200),
+            mode,
+            environmentMode: getShopMode(),
+            requests: await listPickupRequests(mode, 200),
             email: {
                 apiKey: isSet('RESEND_API_KEY'),
                 notifyAddress: isSet('SHOP_NOTIFY_EMAIL'),
