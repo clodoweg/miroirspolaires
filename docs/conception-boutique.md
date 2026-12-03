@@ -284,7 +284,7 @@ En France, les frais de transaction Stripe standard sont de **1,5 % + 0,25 €**
 3. **ISBN & Dépôt légal :**
    - Demander l'attribution de l'ISBN auprès de l'[AFNIL](https://www.afnil.org/) (gratuit pour les auto-éditeurs).
    - Réaliser le dépôt légal auprès de la Bibliothèque Nationale de France (BNF) à la parution (affranchissement postal gratuit).
-4. **Conditions Générales de Vente (CGV) :** page `/cgv` (vendeur Julien Bourdette EI, RCS Versailles 131 071 136, rétractation de 14 jours et formulaire type en annexe, garanties légales, données personnelles, médiateur CM2C). Le texte du médiateur est dans `src/components/Shop/ConsumerMediationNotice.astro`, repris par les CGV, les mentions légales et `/boutique/confirmation`.
+4. **Conditions Générales de Vente (CGV) :** page `/cgv` (vendeur Julien Bourdette EI, RCS Versailles 131 071 136, rétractation de 14 jours et formulaire type en annexe, garanties légales, données personnelles, médiateur CM2C). Le texte du médiateur est dans `src/components/Shop/ConsumerMediationNotice.astro`, repris par les CGV et les mentions légales (l'article L. 616-1 demande le site ou les CGV, pas chaque bon de commande : `/boutique/confirmation` renvoie seulement aux CGV par leur lien en pied de page).
 5. **Acceptation des CGV au paiement :** `create-checkout-session.ts` impose la case `consent_collection.terms_of_service` de Stripe Checkout, avec un texte qui renvoie vers `/cgv`. Stripe refuse de créer la session si l'URL des conditions n'est pas renseignée dans le compte (voir § 6.3).
 
 ### 6.3 Configuration technique restant à faire
