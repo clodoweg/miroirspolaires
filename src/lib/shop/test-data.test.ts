@@ -9,6 +9,7 @@ import {
     recordPaidOrder,
     savePreorderSettings,
     type PaidOrderInput,
+    type ShopMode,
 } from './inventory';
 import { approvePickupRequest, createPickupRequest, listPickupRequests, markPickupCodeUsed } from './pickup-codes';
 import { listRestockAlerts, saveConfirmedRestockAlert } from './restock-alerts';
@@ -41,9 +42,14 @@ function order(overrides: Partial<PaidOrderInput>): PaidOrderInput {
     };
 }
 
-async function paidPickup(database: ShopTestDataDatabase, sessionId: string, email: string): Promise<string> {
+async function paidPickup(
+    database: ShopTestDataDatabase,
+    mode: ShopMode,
+    sessionId: string,
+    email: string,
+): Promise<string> {
     const request = await createPickupRequest(
-        { name: 'Camille', email, message: 'Lyon', clientHash: 'h' },
+        { mode, name: 'Camille', email, message: 'Lyon', clientHash: 'h' },
         NOW,
         database,
     );
@@ -61,28 +67,33 @@ async function seed(database: ShopTestDataDatabase) {
     await saveConfirmedRestockAlert('test', 'test@example.org', NOW, database);
     await saveConfirmedRestockAlert('live', 'vrai@example.org', NOW, database);
 
-    const testPickup = await paidPickup(database, 'cs_test_bbbbbbbbbb2', 'a@example.org');
+    const testPickup = await paidPickup(database, 'test', 'cs_test_bbbbbbbbbb2', 'a@example.org');
     await recordPaidOrder(order({ id: 'cs_test_bbbbbbbbbb2', pickupRequestId: testPickup }), database);
     await recordPaidOrder(order({ id: 'cs_test_cccccccccc3', carrierId: 'mondial_relay' }), database);
 
-    const livePickup = await paidPickup(database, 'cs_live_dddddddddd4', 'b@example.org');
+    const livePickup = await paidPickup(database, 'live', 'cs_live_dddddddddd4', 'b@example.org');
     await recordPaidOrder(order({ id: 'cs_live_dddddddddd4', mode: 'live', pickupRequestId: livePickup }), database);
 
-    // POURQUOI : ni payée ni rattachée à un mode, elle peut venir d'un vrai client.
+    // POURQUOI : des demandes non payées de chaque mode ; seule celle de test part.
     await createPickupRequest(
-        { name: 'Inconnu', email: 'c@example.org', message: 'x', clientHash: 'h' },
+        { mode: 'test', name: 'Testeur', email: 'c@example.org', message: 'x', clientHash: 'h' },
         NOW,
         database,
     );
-    return { livePickup };
+    const livePending = await createPickupRequest(
+        { mode: 'live', name: 'Client', email: 'd@example.org', message: 'x', clientHash: 'h' },
+        NOW,
+        database,
+    );
+    return { livePickup, livePending: livePending.id };
 }
 
 describe('données de test de la boutique', () => {
     it('compte puis supprime les données de test sans toucher aux ventes réelles', async () => {
         const database = memoryDatabase();
-        const { livePickup } = await seed(database);
+        const { livePickup, livePending } = await seed(database);
 
-        const expected = { orders: 2, stockMovements: 3, pickupRequests: 1, restockAlerts: 1, settings: 3 };
+        const expected = { orders: 2, stockMovements: 3, pickupRequests: 2, restockAlerts: 1, settings: 3 };
         expect(await previewShopTestData(database)).toEqual(expected);
         expect(await purgeShopTestData({ resetSettings: false }, database)).toEqual({ ...expected, settings: 0 });
 
@@ -96,9 +107,9 @@ describe('données de test de la boutique', () => {
         expect(await listRestockAlerts('live', database)).toHaveLength(1);
         expect((await getPreorderSettings('live', database)).enabled).toBe(true);
 
-        const remaining = await listPickupRequests(50, database);
-        expect(remaining.map((request) => request.status).sort()).toEqual(['pending', 'used']);
-        expect(remaining.some((request) => request.id === livePickup)).toBe(true);
+        expect(await listPickupRequests('test', 50, database)).toEqual([]);
+        const remaining = await listPickupRequests('live', 50, database);
+        expect(remaining.map((request) => request.id).sort()).toEqual([livePickup, livePending].sort());
         expect(await previewShopTestData(database)).toEqual({ ...EMPTY, settings: 3 });
     });
 
@@ -109,15 +120,6 @@ describe('données de test de la boutique', () => {
         expect(deleted.settings).toBe(3);
         expect((await getPreorderSettings('test', database)).enabled).toBe(false);
         expect((await getPreorderSettings('live', database)).enabled).toBe(true);
-    });
-
-    it('garde une demande payée en test mais rattachée à une commande réelle', async () => {
-        const database = memoryDatabase();
-        const pickup = await paidPickup(database, 'cs_test_eeeeeeeeee5', 'd@example.org');
-        await recordPaidOrder(order({ id: 'cs_live_ffffffffff6', mode: 'live', pickupRequestId: pickup }), database);
-        expect((await previewShopTestData(database)).pickupRequests).toBe(0);
-        await purgeShopTestData({ resetSettings: true }, database);
-        expect(await listPickupRequests(50, database)).toHaveLength(1);
     });
 
     it('accepte une base sans tables de la boutique', async () => {
@@ -137,7 +139,7 @@ describe('données de test de la boutique', () => {
         expect(await previewShopTestData(database)).toEqual({
             orders: 2,
             stockMovements: 3,
-            pickupRequests: 1,
+            pickupRequests: 2,
             restockAlerts: 1,
             settings: 3,
         });

@@ -70,10 +70,10 @@ const isLocal = isLocalAdmin(Astro.locals);
             <h3>À savoir</h3>
             <ul>
                 <li>
-                    Contrairement au stock et aux commandes, les demandes ne sont pas séparées entre test et réel :
-                    <strong>avant le lancement, révoquez les codes créés pendant les tests</strong>. Le bouton «
-                    Supprimer les données de test », en bas de page, efface les demandes payées en test, jamais les
-                    autres.
+                    Comme le stock et les commandes, les demandes sont séparées entre « Ventes réelles » (reçues par le
+                    site en production) et « Paiements de test » (Preview, admin local). Un code de test ne marche pas
+                    sur le site en production. Le bouton « Supprimer les données de test », en bas de page, efface les
+                    demandes de test.
                 </li>
                 <li>
                     L'encadré « Configuration incomplète » liste les variables Vercel manquantes (Resend, webhook) sur

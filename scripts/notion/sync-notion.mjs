@@ -6,6 +6,7 @@
  *   sources du dépôt et de Turso : astrophotos (CSV AstroBin), articles, voyages, vidéos
  *   (`src/content/`), envois de la lettre d'information, commandes, remises en main propre et
  *   mouvements de stock de la boutique, tâches et journal des écritures de l'admin.
+ * - Crée dans chaque base les propriétés que les fiches utilisent et qui y manquent (avec leur type).
  * - Crée les fiches manquantes, met à jour les propriétés modifiées et, pour les astrophotos,
  *   articles, voyages et vidéos, réécrit le corps de la page (texte, photos en lien vers R2,
  *   vidéos YouTube) quand le contenu source a changé.
@@ -97,21 +98,40 @@ function readFingerprint(page) {
     return { propertiesHash, contentHash };
 }
 
-async function ensureProperties(notion, databaseId, names, isDryRun) {
+/**
+ * Type Notion de chaque propriété écrite par les fiches (`select`, `date`, `number`…), titre exclu.
+ *
+ * POURQUOI : une propriété ajoutée côté source (comme « Mode » des remises en main propre) est créée dans la base
+ * Notion avec le bon type au lieu de faire échouer chaque fiche.
+ */
+function collectPropertyTypes(items) {
+    const types = new Map();
+    for (const item of items) {
+        for (const [name, value] of Object.entries(item.properties)) {
+            const [type] = Object.keys(value ?? {});
+            if (type && type !== 'title' && !types.has(name)) types.set(name, type);
+        }
+    }
+    return types;
+}
+
+async function ensureProperties(notion, databaseId, types, isDryRun) {
     const database = await notion.request('GET', `/databases/${databaseId}`);
-    const missing = names.filter((name) => !database.properties[name]);
+    const missing = [...types.keys()].filter((name) => !database.properties[name]);
     if (missing.length === 0) return;
     console.log(`  + propriétés ajoutées : ${missing.join(', ')}${isDryRun ? ' (simulation)' : ''}`);
     if (isDryRun) return;
     await notion.request('PATCH', `/databases/${databaseId}`, {
-        properties: Object.fromEntries(missing.map((name) => [name, { rich_text: {} }])),
+        properties: Object.fromEntries(missing.map((name) => [name, { [types.get(name)]: {} }])),
     });
 }
 
 async function syncBase(notion, name, config, items, options) {
     const stats = { created: 0, updated: 0, rewritten: 0, unchanged: 0, orphans: 0, errors: 0 };
-    const extraProperties = [FINGERPRINT_PROPERTY, ...(config.keyProperty === 'Clé source' ? ['Clé source'] : [])];
-    await ensureProperties(notion, config.databaseId, extraProperties, options.isDryRun);
+    const propertyTypes = collectPropertyTypes(items);
+    propertyTypes.set(FINGERPRINT_PROPERTY, 'rich_text');
+    if (config.keyProperty === 'Clé source') propertyTypes.set('Clé source', 'rich_text');
+    await ensureProperties(notion, config.databaseId, propertyTypes, options.isDryRun);
 
     const pages = await queryAllPages(notion, config.databaseId);
     const pagesByKey = new Map();

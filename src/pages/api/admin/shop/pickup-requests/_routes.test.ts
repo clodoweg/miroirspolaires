@@ -22,6 +22,12 @@ const PENDING = { id: ID, status: 'pending', email: 'camille@example.org', code:
 const APPROVED = { ...PENDING, status: 'approved', code: 'MP-7K4Q-X9RT', expiresAt: '2026-12-28T00:00:00Z' };
 const GRANTED = { adminAccess: { mode: 'local' } } as App.Locals;
 
+function list(query = '') {
+    return { locals: GRANTED, url: new URL(`http://localhost/api/admin/shop/pickup-requests${query}`) } as Parameters<
+        typeof GET
+    >[0];
+}
+
 function post(action: unknown, id = ID, locals: App.Locals = GRANTED) {
     const request = new Request(`http://localhost/api/admin/shop/pickup-requests/${id}`, {
         method: 'POST',
@@ -48,17 +54,27 @@ describe('API admin des remises en main propre', () => {
         vi.stubEnv('RESEND_API_KEY', 're_x');
         vi.stubEnv('SHOP_NOTIFY_EMAIL', '');
         store.listPickupRequests.mockResolvedValue([PENDING]);
-        const response = await GET({ locals: GRANTED } as Parameters<typeof GET>[0]);
+        vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy');
+        const response = await GET(list('?mode=live'));
         const body = await response.json();
         expect(body.requests).toEqual([PENDING]);
+        expect(body).toMatchObject({ mode: 'live', environmentMode: 'test' });
+        expect(store.listPickupRequests).toHaveBeenCalledWith('live', 200);
         expect(body.email).toMatchObject({ apiKey: true, notifyAddress: false });
+    });
+
+    it('liste par défaut les demandes du mode de la clé Stripe', async () => {
+        vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy');
+        store.listPickupRequests.mockResolvedValue([]);
+        expect((await (await GET(list('?mode=autre'))).json()).mode).toBe('test');
+        expect(store.listPickupRequests).toHaveBeenCalledWith('test', 200);
     });
 
     it('signale Turso absent ou en échec', async () => {
         store.resolvePickupDatabase.mockResolvedValueOnce(null);
-        expect((await GET({ locals: GRANTED } as Parameters<typeof GET>[0])).status).toBe(503);
+        expect((await GET(list())).status).toBe(503);
         store.listPickupRequests.mockRejectedValueOnce(new Error('x'));
-        expect((await GET({ locals: GRANTED } as Parameters<typeof GET>[0])).status).toBe(500);
+        expect((await GET(list())).status).toBe(500);
         store.resolvePickupDatabase.mockResolvedValueOnce(null);
         expect((await post('approve')).status).toBe(503);
     });
