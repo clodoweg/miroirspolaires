@@ -3,7 +3,7 @@
  *
  * Responsabilité : compter puis supprimer, en une seule transaction Turso, ce que les paiements de test ont laissé
  * dans les tables de la boutique (commandes, mouvements de stock, alertes de retour en stock, demandes de remise en
- * main propre payées en test et, sur demande, réglages de précommande de test). Utilisé par
+ * main propre et, sur demande, réglages de précommande de test). Utilisé par
  * `/api/admin/shop/test-data` et le panneau « Données de test » de `/admin/boutique`.
  *
  * WARNING: effet destructif, sans retour arrière (hors restauration d'une sauvegarde, `npm run restore-db`).
@@ -36,38 +36,16 @@ type CountKey = keyof ShopTestDataCounts;
 interface Target {
     key: CountKey;
     table: string;
-    /** Condition SQL qui désigne les lignes de test, sans paramètre fourni par l'appelant. */
-    where: (existingTables: Set<string>) => string;
 }
 
-const ORDERS_TABLE = 'shop_orders';
-const PICKUP_TABLE = 'shop_pickup_requests';
+const TEST_ONLY = `mode = 'test'`;
 
-/**
- * POURQUOI cette condition : les demandes de remise en main propre n'ont pas de colonne `mode`. Seule la session
- * Stripe payée (`cs_test_…`) les rattache aux tests ; une demande en attente, acceptée, refusée ou révoquée peut
- * venir d'un vrai client et n'est jamais supprimée. Par prudence, une demande rattachée à une commande hors test est
- * gardée même si sa session porte le préfixe de test.
- */
-function testPickupCondition(existingTables: Set<string>): string {
-    const paidInTest = `stripe_session_id LIKE 'cs\\_test\\_%' ESCAPE '\\'`;
-    if (!existingTables.has(ORDERS_TABLE)) return paidInTest;
-    return `${paidInTest} AND NOT EXISTS (
-        SELECT 1 FROM ${ORDERS_TABLE} WHERE ${ORDERS_TABLE}.pickup_request_id = ${PICKUP_TABLE}.id
-            AND ${ORDERS_TABLE}.mode <> 'test'
-    )`;
-}
-
-const TEST_ONLY = () => `mode = 'test'`;
-
-// POURQUOI cet ordre : les demandes de remise en main propre sont lues avant que les commandes de test ne
-// disparaissent, la condition qui les protège s'appuyant sur `shop_orders`.
 const TARGETS: Target[] = [
-    { key: 'pickupRequests', table: PICKUP_TABLE, where: testPickupCondition },
-    { key: 'orders', table: ORDERS_TABLE, where: TEST_ONLY },
-    { key: 'stockMovements', table: 'shop_stock_movements', where: TEST_ONLY },
-    { key: 'restockAlerts', table: 'shop_restock_alerts', where: TEST_ONLY },
-    { key: 'settings', table: 'shop_settings', where: TEST_ONLY },
+    { key: 'pickupRequests', table: 'shop_pickup_requests' },
+    { key: 'orders', table: 'shop_orders' },
+    { key: 'stockMovements', table: 'shop_stock_movements' },
+    { key: 'restockAlerts', table: 'shop_restock_alerts' },
+    { key: 'settings', table: 'shop_settings' },
 ];
 
 const EMPTY_COUNTS: ShopTestDataCounts = {
@@ -84,26 +62,35 @@ async function requireDatabase(database?: ShopTestDataDatabase): Promise<ShopTes
     return target as ShopTestDataDatabase;
 }
 
-async function listExistingTables(database: ShopDatabase): Promise<Set<string>> {
-    const names = TARGETS.map((target) => `'${target.table}'`).join(', ');
-    const result = await database.execute(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${names})`);
-    return new Set(Array.from(result.rows, (row) => String(row.name)));
+/**
+ * Tables de la boutique présentes et pourvues d'une colonne `mode`.
+ *
+ * POURQUOI la colonne : `shop_pickup_requests` ne la reçoit qu'au premier usage du module des remises en main propre
+ * (`pickup-codes.ts`) ; sans elle, la table est ignorée plutôt que vidée.
+ */
+async function listTablesWithMode(database: ShopDatabase): Promise<Set<string>> {
+    const ready = new Set<string>();
+    for (const { table } of TARGETS) {
+        const columns = await database.execute(`PRAGMA table_info(${table})`);
+        if (Array.from(columns.rows).some((column) => column.name === 'mode')) ready.add(table);
+    }
+    return ready;
 }
 
 /**
  * Compte les lignes que `purgeShopTestData` supprimerait.
  *
  * @param database - Base injectée (tests).
- * @returns Les nombres de lignes, par nature ; 0 pour une table absente.
+ * @returns Les nombres de lignes, par nature ; 0 pour une table absente ou sans colonne `mode`.
  * @throws Error si Turso n'est pas configuré.
  */
 export async function previewShopTestData(database?: ShopTestDataDatabase): Promise<ShopTestDataCounts> {
     const target = await requireDatabase(database);
-    const existingTables = await listExistingTables(target);
+    const readyTables = await listTablesWithMode(target);
     const counts = { ...EMPTY_COUNTS };
-    for (const { key, table, where } of TARGETS) {
-        if (!existingTables.has(table)) continue;
-        const result = await target.execute(`SELECT COUNT(*) AS total FROM ${table} WHERE ${where(existingTables)}`);
+    for (const { key, table } of TARGETS) {
+        if (!readyTables.has(table)) continue;
+        const result = await target.execute(`SELECT COUNT(*) AS total FROM ${table} WHERE ${TEST_ONLY}`);
         counts[key] = Number(result.rows[0]?.total ?? 0);
     }
     return counts;
@@ -122,12 +109,12 @@ export async function purgeShopTestData(
     database?: ShopTestDataDatabase,
 ): Promise<ShopTestDataCounts> {
     const target = await requireDatabase(database);
-    const existingTables = await listExistingTables(target);
+    const readyTables = await listTablesWithMode(target);
     const selected = TARGETS.filter(
-        ({ key, table }) => existingTables.has(table) && (key !== 'settings' || options.resetSettings),
+        ({ key, table }) => readyTables.has(table) && (key !== 'settings' || options.resetSettings),
     );
     const results = await target.batch(
-        selected.map(({ table, where }) => ({ sql: `DELETE FROM ${table} WHERE ${where(existingTables)}` })),
+        selected.map(({ table }) => ({ sql: `DELETE FROM ${table} WHERE ${TEST_ONLY}` })),
         'write',
     );
     const counts = { ...EMPTY_COUNTS };

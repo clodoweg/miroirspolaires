@@ -6,7 +6,7 @@
  * `notion-archive-shop-orphans` qui archive dans Notion les fiches correspondantes. En local, la commande à lancer
  * est affichée.
  *
- * WARNING: action destructive. Le périmètre (mode `test` seulement, remises en main propre payées en test) est
+ * WARNING: action destructive. Le périmètre (lignes du mode `test` seulement, dans toutes les tables) est
  * fixé côté serveur par `src/lib/shop/test-data.ts`.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -22,7 +22,7 @@ const NOTION_LOCAL_COMMAND = 'npm run sync-notion -- --only=orders,pickups,stock
 const LABELS: { key: keyof ShopTestDataCounts; label: string }[] = [
     { key: 'orders', label: 'commande(s) de test' },
     { key: 'stockMovements', label: 'mouvement(s) de stock de test' },
-    { key: 'pickupRequests', label: 'remise(s) en main propre payée(s) en test' },
+    { key: 'pickupRequests', label: 'demande(s) de remise en main propre de test' },
     { key: 'restockAlerts', label: 'alerte(s) de retour en stock de test' },
 ];
 
@@ -121,7 +121,7 @@ function ShopTestDataContent({ remote }: Props) {
                             <li key={line}>{line}</li>
                         ))}
                     </ul>
-                    <p>Les ventes réelles et les demandes de remise en main propre non payées ne sont pas touchées.</p>
+                    <p>Les ventes réelles et les demandes reçues par le site en production ne sont pas touchées.</p>
                     <p>Suppression définitive : seule une sauvegarde de la base permet de revenir en arrière.</p>
                 </div>
             ),
@@ -162,8 +162,8 @@ function ShopTestDataContent({ remote }: Props) {
         <section className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4">
             <h2 className="font-sans text-base font-semibold text-mp-text-heading">Données de test</h2>
             <p className="text-sm text-mp-text-secondary">
-                Efface ce que les paiements de test ont laissé dans la base : commandes, mouvements de stock, alertes et
-                remises en main propre payées en test. Les ventes réelles et les demandes non payées sont conservées.
+                Efface ce que les tests ont laissé dans la base : commandes, mouvements de stock, alertes et demandes de
+                remise en main propre du mode test. Les ventes réelles et leurs demandes sont conservées.
                 {remote
                     ? ' Les fiches correspondantes sont ensuite archivées dans Notion (corbeille, restaurable 30 jours).'
                     : ''}

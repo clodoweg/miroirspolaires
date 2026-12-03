@@ -11,6 +11,7 @@ import {
 import type { PickupRequest } from './pickup-codes';
 
 const REQUEST: PickupRequest = {
+    mode: 'live',
     id: '00000000-0000-4000-8000-000000000001',
     createdAt: '2026-11-28T10:00:00.000Z',
     name: 'Camille <b>',

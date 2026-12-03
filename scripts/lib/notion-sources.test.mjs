@@ -142,4 +142,20 @@ describe('collectTursoItems', () => {
         expect(items.audit).toEqual([]);
         expect(items.pickups).toEqual([]);
     });
+
+    it('reprend le mode des remises en main propre, ou suppose une vente réelle sur une table sans colonne mode', async () => {
+        const pickup = { id: 'p1', created_at: '2026-12-01T08:00:00Z', status: 'pending' };
+        const withMode = await collectTursoItems(fakeTurso({ shop_pickup_requests: [{ ...pickup, mode: 'test' }] }));
+        expect(withMode.pickups[0].properties.Mode).toEqual({ select: { name: 'test' } });
+
+        const legacy = {
+            execute: async (sql) => {
+                if (!sql.includes('shop_pickup_requests')) throw new Error('SQLITE_ERROR: no such table: x');
+                if (sql.includes('mode')) throw new Error('SQLITE_ERROR: no such column: mode');
+                return { rows: [pickup] };
+            },
+        };
+        const withoutMode = await collectTursoItems(legacy);
+        expect(withoutMode.pickups[0].properties.Mode).toEqual({ select: { name: 'live' } });
+    });
 });

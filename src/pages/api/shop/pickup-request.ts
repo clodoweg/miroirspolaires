@@ -19,6 +19,7 @@ import type { APIRoute } from 'astro';
 import { isBoutiqueEnabled } from '../../../config/shop';
 import { errorResponse, internalErrorResponse, jsonResponse } from '../../../lib/api/http';
 import { validatePickupRequestInput } from '../../../lib/shop/checkout-validation';
+import { getShopMode } from '../../../lib/shop/inventory';
 import { createPickupRequest, isPickupRequestRateLimited, resolvePickupDatabase } from '../../../lib/shop/pickup-codes';
 import { notifyAuthorOfPickupRequest } from '../../../lib/shop/pickup-mailer';
 
@@ -69,7 +70,8 @@ export const POST: APIRoute = async (context) => {
         if (await isPickupRequestRateLimited(input.email, clientHash, now)) {
             return errorResponse(429, 'Vous avez déjà envoyé plusieurs demandes. Réessayez plus tard.');
         }
-        const request = await createPickupRequest({ ...input, clientHash }, now);
+        // POURQUOI le mode de la clé Stripe : une demande faite sur la Preview reste un test, comme le paiement qui suivra.
+        const request = await createPickupRequest({ ...input, clientHash, mode: getShopMode() }, now);
         // POURQUOI sans échec : la demande est enregistrée et visible dans l'admin même si l'e-mail ne part pas.
         await notifyAuthorOfPickupRequest(request);
         return jsonResponse({ ok: true }, { status: 201 });
