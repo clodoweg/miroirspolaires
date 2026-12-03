@@ -45,9 +45,10 @@ const preorderMonth = confirmed?.isPreorder ? formatEstimatedMonth(confirmed.pre
                         <>
                             Votre précommande de{" "}
                             <strong class="text-mp-accent font-serif font-normal">{book.title}</strong> est enregistrée.
+                            <br />
                             {preorderMonth
-                                ? ` Livraison estimée : ${preorderMonth}.`
-                                : " Vous serez prévenu dès l'arrivée des exemplaires."}
+                                ? `Livraison estimée : ${preorderMonth}.`
+                                : "Vous serez prévenu dès l'arrivée des exemplaires."}
                         </>
                     ) : (
                         <>
