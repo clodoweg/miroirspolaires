@@ -125,7 +125,7 @@ export const POST: APIRoute = async ({ request, url }) => {
             return errorResponse(503, 'La remise en main propre est momentanément indisponible.');
         }
         try {
-            pickupRequest = await findUsablePickupCode(code, new Date());
+            pickupRequest = await findUsablePickupCode(code, getShopMode(stripeSecretKey), new Date());
             if (pickupRequest && !(await releasePreviousSession(stripe, pickupRequest))) {
                 pickupRequest = null;
             }

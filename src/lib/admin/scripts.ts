@@ -525,6 +525,20 @@ export const SCRIPTS: ScriptDef[] = [
         ],
     },
     {
+        // WARNING: archive des fiches Notion (corbeille, restaurable 30 jours). Bases de la boutique seulement :
+        // jamais les bases éditoriales, que `--archive-orphans` viderait de toute fiche ajoutée à la main.
+        // Lancé après la suppression des données de test (`ShopTestDataPanel.tsx`).
+        id: 'notion-archive-shop-orphans',
+        label: 'Notion : archiver les fiches de la boutique disparues de Turso',
+        description:
+            'Synchronise les bases Notion des commandes, remises en main propre et mouvements de stock, puis archive (corbeille Notion, restaurable 30 jours) les fiches qui n’existent plus dans Turso, comme les données de test supprimées.',
+        category: 'pipeline',
+        command: 'node',
+        args: ['scripts/notion/sync-notion.mjs', '--only=orders,pickups,stock', '--archive-orphans'],
+        writes: true,
+        remote: true,
+    },
+    {
         id: 'check-variable-stars',
         label: 'Audit des Étoiles Variables',
         description: 'Vérifie la complétude des étoiles variables par magnitude et mesure la couverture Gaia DR3.',

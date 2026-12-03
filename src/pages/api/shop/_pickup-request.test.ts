@@ -69,6 +69,7 @@ describe('POST /api/shop/pickup-request', () => {
         expect(response.status).toBe(201);
         const stored = pickup.createPickupRequest.mock.calls[0][0];
         expect(stored).toMatchObject(VALID);
+        expect(stored.mode).toBe('test');
         expect(stored.clientHash).toMatch(/^[0-9a-f]{64}$/);
         expect(JSON.stringify(stored)).not.toContain('203.0.113.7');
         expect(notify).toHaveBeenCalledOnce();

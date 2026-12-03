@@ -197,6 +197,8 @@ describe('POST /api/shop/create-checkout-session', () => {
         const response = await callRoute({ carrierId: 'remise_main_propre', pickupCode: 'mp-7k4q-x9rt' });
         expect(response.status).toBe(400);
         expect(pickup.findUsablePickupCode.mock.calls[0][0]).toBe('MP-7K4Q-X9RT');
+        // POURQUOI : le code n'est cherché que dans le mode de la clé Stripe ; un code de test ne vaut pas en production.
+        expect(pickup.findUsablePickupCode.mock.calls[0][1]).toBe('test');
         expect(createSession).not.toHaveBeenCalled();
     });
 

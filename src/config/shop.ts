@@ -94,7 +94,6 @@ export interface BookProduct {
         src: string;
         alt: string;
         isCover?: boolean;
-        caption?: string;
     }[];
 }
 
