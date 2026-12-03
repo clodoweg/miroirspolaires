@@ -51,6 +51,8 @@ export interface BookAvailability {
     preorderMonth: string | null;
     /** Exemplaires encore commandables : stock, plus les places de précommande restantes (`getOrderableQuantity`). */
     orderable: number;
+    /** Précommande activée avec un maximum de 0 et sans stock : paiement fermé, ouverture annoncée (`isPreorderOpeningSoon`). */
+    preorderOpeningSoon: boolean;
 }
 
 export interface ShippingCarrier {

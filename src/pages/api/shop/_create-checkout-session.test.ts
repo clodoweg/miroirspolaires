@@ -271,6 +271,17 @@ describe('POST /api/shop/create-checkout-session', () => {
             expect(createSession).not.toHaveBeenCalled();
         });
 
+        it('annonce l’ouverture prochaine quand la précommande est active avec un maximum de 0', async () => {
+            getShopAvailability.mockResolvedValue({
+                stock: 0,
+                preorder: { enabled: true, estimatedMonth: '2027-01', limit: 0 },
+            });
+            const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
+            expect(response.status).toBe(409);
+            expect((await response.json()).error).toBe('Les précommandes ouvrent bientôt.');
+            expect(createSession).not.toHaveBeenCalled();
+        });
+
         it('refuse une quantité supérieure au stock restant', async () => {
             getShopAvailability.mockResolvedValue({
                 stock: 1,

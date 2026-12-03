@@ -10,7 +10,13 @@ import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { BookPurchaseCard } from "@/components/Shop/BookPurchaseCard";
 import { SHOP_CONFIG, isBoutiqueEnabled, type BookAvailability } from "@/config/shop";
-import { formatEstimatedMonth, getOrderableQuantity, getShopAvailability, getShopMode } from "@/lib/shop/inventory";
+import {
+    formatEstimatedMonth,
+    getOrderableQuantity,
+    getShopAvailability,
+    getShopMode,
+    isPreorderOpeningSoon,
+} from "@/lib/shop/inventory";
 import { ShieldCheck } from "lucide-react";
 
 export const prerender = false;
@@ -35,12 +41,14 @@ try {
         preorderEnabled: preorder.enabled,
         preorderMonth: formatEstimatedMonth(preorder.estimatedMonth),
         orderable: getOrderableQuantity(stock, preorder),
+        preorderOpeningSoon: isPreorderOpeningSoon(stock, preorder),
     };
 } catch (error) {
     console.error("[boutique] lecture du stock impossible", error);
 }
 
-const isSoldOut = availability !== null && availability.orderable <= 0;
+// POURQUOI : une précommande annoncée mais pas encore ouverte n'est pas « épuisée ».
+const isSoldOut = availability !== null && availability.orderable <= 0 && !availability.preorderOpeningSoon;
 
 const headerStats = [
     { icon: "file-text", value: pageCount, label: "pages" },
