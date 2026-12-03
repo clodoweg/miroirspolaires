@@ -16,6 +16,7 @@ import {
     markPickupCodeUsed,
     normalizePickupCode,
     resolvePickupDatabase,
+    resolveTestSiteUrl,
     type PickupDatabase,
 } from './pickup-codes';
 
@@ -46,7 +47,38 @@ describe('generatePickupCode / normalizePickupCode', () => {
     });
 });
 
+describe('resolveTestSiteUrl', () => {
+    const URL_PREVIEW = 'https://dev-preview.vercel.app/api/shop/pickup-request';
+
+    it('ne retient jamais d’origine en production', () => {
+        expect(resolveTestSiteUrl(URL_PREVIEW, false, 'production')).toBeNull();
+        expect(resolveTestSiteUrl(URL_PREVIEW, false, undefined)).toBeNull();
+    });
+
+    it('retient l’origine sur la Preview et sous npm run dev', () => {
+        expect(resolveTestSiteUrl(URL_PREVIEW, false, 'preview')).toBe('https://dev-preview.vercel.app');
+        expect(resolveTestSiteUrl('http://localhost:4321/api/shop/pickup-request', true, undefined)).toBe(
+            'http://localhost:4321',
+        );
+        expect(resolveTestSiteUrl('pas une url', true, undefined)).toBeNull();
+    });
+});
+
 describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
+    it('enregistre l’origine d’une demande de test et ajoute la colonne à une table ancienne', async () => {
+        const database = memoryDatabase();
+        await database.execute(
+            `CREATE TABLE shop_pickup_requests (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, name TEXT NOT NULL,
+             email TEXT NOT NULL, place TEXT NOT NULL, message TEXT NOT NULL, client_hash TEXT NOT NULL,
+             status TEXT NOT NULL, code TEXT UNIQUE, decided_at TEXT, expires_at TEXT, stripe_session_id TEXT,
+             used_at TEXT)`,
+        );
+        const created = await createPickupRequest({ ...INPUT, siteUrl: 'http://localhost:4321' }, NOW, database);
+        expect((await getPickupRequest(created.id, database))?.siteUrl).toBe('http://localhost:4321');
+        const publicRequest = await createPickupRequest(INPUT, NOW, database);
+        expect((await getPickupRequest(publicRequest.id, database))?.siteUrl).toBeNull();
+    });
+
     it('crée, liste puis accepte une demande avec un code valable 30 jours', async () => {
         const database = memoryDatabase();
         const created = await createPickupRequest(INPUT, NOW, database);

@@ -59,6 +59,7 @@ const APPROVED = {
     expiresAt: '2026-12-28T11:00:00.000Z',
     stripeSessionId: null as string | null,
     usedAt: null,
+    siteUrl: null,
 };
 
 function callRoute(body: unknown) {

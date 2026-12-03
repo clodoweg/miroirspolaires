@@ -9,7 +9,10 @@ const { pickup, notify } = vi.hoisted(() => ({
     notify: vi.fn(),
 }));
 
-vi.mock('../../../lib/shop/pickup-codes', () => pickup);
+vi.mock('../../../lib/shop/pickup-codes', async (importOriginal) => ({
+    ...pickup,
+    resolveTestSiteUrl: (await importOriginal<typeof import('../../../lib/shop/pickup-codes')>()).resolveTestSiteUrl,
+}));
 vi.mock('../../../lib/shop/pickup-mailer', () => ({ notifyAuthorOfPickupRequest: notify }));
 
 import { POST } from './pickup-request';
@@ -44,6 +47,16 @@ describe('POST /api/shop/pickup-request', () => {
     afterEach(() => {
         vi.unstubAllEnvs();
         vi.restoreAllMocks();
+    });
+
+    it('ne retient pas l’origine en production, la retient sur la Preview', async () => {
+        vi.stubEnv('DEV', false);
+        vi.stubEnv('VERCEL_ENV', 'production');
+        await callRoute(VALID);
+        expect(pickup.createPickupRequest.mock.calls[0][0].siteUrl).toBeNull();
+        vi.stubEnv('VERCEL_ENV', 'preview');
+        await callRoute(VALID);
+        expect(pickup.createPickupRequest.mock.calls[1][0].siteUrl).toBe('https://www.miroirspolaires.fr');
     });
 
     it('renvoie 403 quand la boutique est désactivée', async () => {
