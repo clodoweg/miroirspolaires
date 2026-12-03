@@ -6,6 +6,7 @@ import AppImage from "@/components/UI/AppImage.astro";
 import ContactForm from "@/components/ContactForm.astro";
 import { resolveImage } from "@/utils/imageService";
 import { socialLinks } from "@/config/social";
+import { getPageSeo } from "@/config/page-seo";
 
 const julienTelescope = resolveImage("assets/a-propos/julien-telescope.jpg");
 
@@ -21,14 +22,11 @@ const aboutStats = [
     { icon: "camera", value: "", label: "Photographe" },
     { icon: "compass", value: "", label: "Baroudeur" },
 ];
+
+const pageSeo = getPageSeo("/a-propos");
 ---
 
-<BaseLayout
-    title="À propos de Julien Bourdette"
-    description="Je m'appelle Julien Bourdette, astronome, photographe et baroudeur. Je publie depuis de nombreuses années mes clichés du ciel profond et des paysages polaires."
-    image={julienTelescope}
-    breadcrumbLabel="À propos"
->
+<BaseLayout title={pageSeo.title} description={pageSeo.description} image={julienTelescope} breadcrumbLabel="À propos">
     {/* POURQUOI pas de preload : l'image est servie par Astro (/_astro/…), pas par le worker ;
         l'ancien preload visait une URL du worker inexistante (404). Elle est déjà eager + priorité haute. */}
     <PageHeader title="Julien Bourdette" align="center">

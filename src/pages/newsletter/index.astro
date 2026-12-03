@@ -5,13 +5,12 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import NewsletterForm from "@/components/Newsletter/NewsletterForm.astro";
+import { getPageSeo } from "@/config/page-seo";
+
+const pageSeo = getPageSeo("/newsletter");
 ---
 
-<BaseLayout
-    title="S'abonner"
-    description="Recevez un e-mail à chaque nouvel article, galerie de photos de voyage, astrophotographie ou vidéo de Miroirs Polaires, ou suivez le flux RSS."
-    breadcrumbLabel="S'abonner"
->
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="S'abonner">
     <main class="container-mp pb-16">
         <PageHeader title="S'abonner" align="center" />
 

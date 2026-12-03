@@ -72,7 +72,7 @@ async function seoTodos(reader: ContentReader): Promise<AdminTodo[]> {
         todos.push({
             section: 'Pages du site',
             title: `${plural(pageDescriptions, 'page')} sans description SEO`,
-            detail: 'À rédiger dans src/data/seo.json.',
+            detail: 'À rédiger dans Pages du site.',
             href: '/admin/pages',
         });
     }

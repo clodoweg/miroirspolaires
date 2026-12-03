@@ -5,6 +5,7 @@ import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import AppImage from "@/components/UI/AppImage.astro";
 import { resolveImage } from "@/utils/imageService";
 import { getUniqueTelescopes, getUniqueCameras, getUniqueMounts } from "@/lib/photos";
+import { getPageSeo } from "@/config/page-seo";
 
 // Get stats from photos data
 const telescopes = getUniqueTelescopes();
@@ -66,13 +67,11 @@ L'imagerie ciel profond est effectuée avec une caméra monochrome Atik One 6.0.
 Pour le prétraitement et le traitement j'utilise Pixinsight, et pour les finitions Photoshop. En juin 2018 j'ai revendu ce setup.`,
     },
 ];
+
+const pageSeo = getPageSeo("/observatoires");
 ---
 
-<BaseLayout
-    title="Observatoires et matériel"
-    description="Découvrez les observatoires où je capture le ciel depuis 2014, de mon télescope dans les Yvelines au CDK17’’ de l’Atria Observatory dans le désert d'Atacama."
-    breadcrumbLabel="Observatoires"
->
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Observatoires">
     <PageHeader title="Observatoires et matériel" align="center">
         <Fragment slot="metadata">
             <StatsMetadata stats={headerStats} />

@@ -5,6 +5,7 @@ import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import ExoplanetViewer from "@/components/Objects/ExoplanetViewer";
 
 import { db } from "@/lib/db";
+import { getPageSeo } from "@/config/page-seo";
 
 // POURQUOI: Calcule dynamiquement les statistiques des exoplanètes à partir de la base de données
 // pour l'affichage de l'en-tête de page au moment du build. Sépare confirmées et candidates TESS.
@@ -23,11 +24,10 @@ const headerStats = [
     { icon: "telescope", value: maxMagnitude.toFixed(1), suffix: " V", label: "magnitude max" },
 ];
 
-const description =
-    "Planifiez et simulez l'observation de transits d'exoplanètes depuis votre propre observatoire en fonction de votre équipement.";
+const pageSeo = getPageSeo("/outils/exoplanetes");
 ---
 
-<BaseLayout title="Transit d'exoplanètes" description={description} breadcrumbLabel="Exoplanètes">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Exoplanètes">
     <main class="container-mp pb-16">
         <PageHeader title="Transit d'exoplanètes">
             <Fragment slot="metadata">

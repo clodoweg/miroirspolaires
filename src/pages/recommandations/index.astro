@@ -3,10 +3,10 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import RecommendationsViewer from "@/components/Recommendations/RecommendationsViewer";
-import seoData from "@/data/seo.json";
 import { buildRecommendations } from "@/lib/recommendations/score";
 import { recommendationsCacheControl } from "@/lib/recommendations/query";
 import { DEFAULT_LOCATION } from "@/lib/objects/observation";
+import { getPageSeo } from "@/config/page-seo";
 
 // SSR so we can pre-compute the default-location recommendations server-side.
 // Without this, <RecommendationsViewer> renders an empty wrapper,
@@ -47,10 +47,6 @@ const headerStats = [
     { icon: "mountain", value: "≥ 30°", label: "Hauteur min." },
 ];
 
-const description =
-    (seoData as Record<string, string>)["recommandations/index"] ||
-    "Recommandations d'observation du ciel profond ce mois ci";
-
 // referenceMonthStart is typed as Date in buildRecommendations() but as string
 // in the React InitialPayload — Astro serializes Date → ISO at the prop
 // boundary, so we make that conversion explicit here for astro check.
@@ -64,9 +60,11 @@ const initialPayload = initialData
           location: DEFAULT_LOCATION,
       }
     : null;
+
+const pageSeo = getPageSeo("/recommandations");
 ---
 
-<BaseLayout title="Recommandations d'observation" description={description} breadcrumbLabel="Recommandations">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Recommandations">
     <main class="container-mp pb-16">
         <PageHeader title="Recommandations d'observation">
             <Fragment slot="metadata">

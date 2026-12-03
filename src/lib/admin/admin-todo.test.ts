@@ -44,11 +44,11 @@ describe('collectAdminTodos', () => {
                 'Blog | 1 article sans description',
                 'Blog | 1 image sans alt',
                 'Voyages | 1 voyage sans description SEO',
-                'Pages du site | 8 pages sans description SEO',
                 'Qualité | Rapport Lighthouse de plus de 30 jours',
                 'Publication | 3 commits sur dev pas encore en production',
             ]),
         );
+        expect(titles.some((title) => title.startsWith('Pages du site | '))).toBe(false);
         expect(titles.some((title) => title.startsWith('Données astronomiques | '))).toBe(true);
         const sections = todos.map((todo) => todo.section);
         expect(sections.indexOf('Publication')).toBe(sections.length - 1);

@@ -8,6 +8,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import ConsumerMediationNotice from "@/components/Shop/ConsumerMediationNotice.astro";
 import { isBoutiqueEnabled } from "@/config/shop";
+import { getPageSeo } from "@/config/page-seo";
 
 export const prerender = false;
 
@@ -16,13 +17,11 @@ export const prerender = false;
 if (!isBoutiqueEnabled()) {
     return Astro.redirect("/404");
 }
+
+const pageSeo = getPageSeo("/cgv");
 ---
 
-<BaseLayout
-    title="Conditions Générales de Vente"
-    description="Conditions Générales de Vente (CGV) du site Miroirs Polaires applicables à l'achat du livre d'art et aux livraisons."
-    breadcrumbLabel="CGV"
->
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="CGV">
     <main class="container-mp pb-16">
         <PageHeader title="Conditions Générales de Vente" align="center" />
 
