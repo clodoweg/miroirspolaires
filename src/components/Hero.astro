@@ -10,9 +10,20 @@ interface Props {
     subtitle?: string;
     ctaText?: string;
     ctaHref?: string;
+    /** Second bouton, au même style que le premier (ex. abonnement). Absent si `secondaryCtaText` n'est pas fourni. */
+    secondaryCtaText?: string;
+    secondaryCtaHref?: string;
 }
 
-const { title, subtitle, ctaText = "Découvrir", ctaHref = "#content" } = Astro.props;
+const {
+    title,
+    subtitle,
+    ctaText = "Découvrir",
+    ctaHref = "#content",
+    secondaryCtaText,
+    secondaryCtaHref,
+} = Astro.props;
+const heroButtonClasses = "text-white! border-white/60! hover:border-mp-accent! hover:text-white!";
 ---
 
 <section class="hero relative flex flex-col justify-end min-h-[calc(100vh-theme('spacing.navbar'))] md:min-h-[calc(100vh-theme('spacing.navbar'))] overflow-hidden">
@@ -64,15 +75,18 @@ const { title, subtitle, ctaText = "Découvrir", ctaHref = "#content" } = Astro.
                 </p>
             )}
             <div
-                class="motion-safe:opacity-0 motion-safe:animate-heroFadeIn flex justify-center mt-8 md:mt-8"
+                class="motion-safe:opacity-0 motion-safe:animate-heroFadeIn flex flex-wrap justify-center gap-4 mt-8 md:mt-8"
                 style={`animation-delay: ${tokens.transitions.slow};`}
             >
-                <PrimaryButton
-                    href={ctaHref}
-                    label={ctaText}
-                    variant="glow"
-                    class="text-white! border-white/60! hover:border-mp-accent! hover:text-white!"
-                />
+                <PrimaryButton href={ctaHref} label={ctaText} variant="glow" class={heroButtonClasses} />
+                {secondaryCtaText && secondaryCtaHref && (
+                    <PrimaryButton
+                        href={secondaryCtaHref}
+                        label={secondaryCtaText}
+                        variant="glow"
+                        class={heroButtonClasses}
+                    />
+                )}
             </div>
         </div>
     </div>
