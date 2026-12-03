@@ -43,7 +43,8 @@ Détail technique sorti de `CLAUDE.md`. Le code fait foi : les numéros de ligne
   - `voyages` : `src/content/voyages/<année>/<slug>.md` ; requis `title`, `image` ; optionnels `date`, `description`, `gallery[]`, `country` (chaîne ou liste), `season` (`Hiver|Printemps|Été|Automne`), `year`, `draft`.
   - `videos` : `src/content/videos/<slug>.md` (sans dossier d'année) ; requis `title`, `date`, `image`, `videoUrl`, `description` ; optionnels `duration`, `categories`.
 - Les astrophotos **ne sont pas** une collection : `src/lib/photos.ts` parse `data/astrobin_clodoweg_gallery_python.csv` (import `?raw`), complété par `src/data/filter_mapping.json` et `drafts.json`. Slug de page : `<slug(Title)>-<ID>`.
-- Données générées et versionnées dans `src/data/` : `alt.json`, `seo.json`, `blog.json`, `wikipedia.json`, `astro_details.json`, `image-dimensions.json`, `lighthouse-results.json`.
+- SEO des pages fixes (accueil, index des sections, outils, boutique, pages légales) : `getPageSeo(path)` de `src/config/page-seo.ts`, qui déclare chaque page et sa valeur par défaut ; les valeurs modifiées depuis `/admin/pages` sont dans `src/data/page-seo.json` et priment, puis `seo.json` pour les index qui le lisaient déjà. Une nouvelle page fixe s'y déclare (test `page-seo.test.ts`).
+- Données générées et versionnées dans `src/data/` : `alt.json`, `seo.json`, `page-seo.json`, `blog.json`, `wikipedia.json`, `astro_details.json`, `image-dimensions.json`, `lighthouse-results.json`.
 
 ## Images
 

@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import VariableStarsViewer from "@/components/Objects/VariableStarsViewer";
 import { db } from "@/lib/db";
+import { getPageSeo } from "@/config/page-seo";
 
 // POURQUOI: Récupère rapidement les statistiques des étoiles variables depuis database_metadata
 // pour éviter des requêtes de type COUNT(*) très lentes (plusieurs dizaines de secondes) sur 4.8M de lignes.
@@ -29,11 +30,10 @@ const headerStats = [
     { icon: "telescope", value: maxMagnitude.toFixed(1), suffix: " V", label: "magnitude max" },
 ];
 
-const description =
-    "Planifiez et simulez l'observation d'étoiles variables célèbres (binaires à éclipses, céphéides, mirides, cataclysmiques) selon votre équipement.";
+const pageSeo = getPageSeo("/outils/etoiles-variables");
 ---
 
-<BaseLayout title="Études d'Étoiles Variables" description={description} breadcrumbLabel="Étoiles Variables">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Étoiles Variables">
     <main class="container-mp pb-16">
         <PageHeader title="Études d'Étoiles Variables">
             <Fragment slot="metadata">

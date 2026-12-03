@@ -13,6 +13,7 @@ import { getHomepageData } from "@/utils/homepage";
 import { generateSiteSchema } from "@/utils/seo";
 import { getImage } from "astro:assets";
 import testHero from "@/assets/index/hero.jpg";
+import { getPageSeo } from "@/config/page-seo";
 
 const siteSchema = generateSiteSchema();
 
@@ -43,14 +44,11 @@ const {
     featuredVoyageSlugs: FEATURED_VOYAGE_SLUGS,
     featuredBlogSlugs: FEATURED_BLOG_SLUGS,
 });
+
+const pageSeo = getPageSeo("/");
 ---
 
-<BaseLayout
-    title="Miroirs Polaires - Julien Bourdette"
-    description="Des aurores boréales sous les cieux polaires aux galaxies lointaines, en passant par l'Himalaya, ce site est une porte ouverte les univers de Julien Bourdette."
-    image={heroImage}
-    hideBreadcrumb={true}
->
+<BaseLayout title={pageSeo.title} description={pageSeo.description} image={heroImage} hideBreadcrumb={true}>
     <Fragment slot="head">
         <script type="application/ld+json" set:html={siteSchema} />
         <link rel="preload" as="image" href={heroPreloadMobile.src} media="(max-width: 767px)" fetchpriority="high" />

@@ -3,7 +3,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { PAGE_SEO_DEFINITIONS } from '@/config/page-seo';
 import { GET } from './seo';
+
+// POURQUOI : les pages fixes ont toujours une description (valeur par défaut de `src/config/page-seo.ts`).
+const PAGE_COUNT = PAGE_SEO_DEFINITIONS.length;
 
 type AuditedItem = {
     id: string;
@@ -134,8 +138,8 @@ describe('GET /api/admin/seo', () => {
         expect(body.items.some((item) => item.path.includes('notes') || item.path.includes('LISEZMOI'))).toBe(false);
 
         expect(body.summary).toMatchObject({
-            totalAuditedItems: 8 + 4 + 4 + 2,
-            missingDescriptionsCount: 7 + 2 + 2 + 1,
+            totalAuditedItems: PAGE_COUNT + 4 + 4 + 2,
+            missingDescriptionsCount: 2 + 2 + 1,
             missingAltsCount: 1,
             totalPhotos: 2,
             technicalStatus: {
@@ -147,7 +151,8 @@ describe('GET /api/admin/seo', () => {
                 structuredDataFilesCount: 2,
             },
         });
-        expect(body.summary.score).toBe(Math.round(50 + ((18 - 12) / 18) * 50));
+        const total = PAGE_COUNT + 10;
+        expect(body.summary.score).toBe(Math.round(50 + ((total - 5) / total) * 50));
         expect(body.technicalChecks.every((check) => check.status === 'ok')).toBe(true);
         expect(body.technicalChecks[4].message).toContain('2 composants');
     });
@@ -155,9 +160,9 @@ describe('GET /api/admin/seo', () => {
     it('signale chaque contrôle technique manquant sur un projet vide', async () => {
         const body: SeoBody = await (await callGet()).json();
         expect(body.summary).toMatchObject({
-            score: 0,
-            totalAuditedItems: 8,
-            missingDescriptionsCount: 8,
+            score: 50,
+            totalAuditedItems: PAGE_COUNT,
+            missingDescriptionsCount: 0,
             totalPhotos: 0,
         });
         expect(body.technicalChecks.map((check) => check.status)).toEqual([

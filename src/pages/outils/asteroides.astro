@@ -4,6 +4,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import AsteroidsViewer from "@/components/Objects/AsteroidsViewer";
 import { db } from "@/lib/db";
+import { getPageSeo } from "@/config/page-seo";
 
 // POURQUOI: Calcule dynamiquement les statistiques des astéroïdes à partir de la base de données
 // pour l'affichage de l'en-tête de page au moment du build.
@@ -22,11 +23,10 @@ const headerStats = [
     { icon: "sparkles", value: minAbsoluteH.toFixed(1), suffix: " H", label: "éclat absolu max" },
 ];
 
-const description =
-    "Simulez et planifiez l'observation d'astéroïdes potentiellement dangereux (PHAs) visibles ce soir depuis votre observatoire d'après leurs éléments orbitaux officiels du Minor Planet Center.";
+const pageSeo = getPageSeo("/outils/asteroides");
 ---
 
-<BaseLayout title="Planificateur d'Astéroïdes" description={description} breadcrumbLabel="Astéroïdes">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Astéroïdes">
     <main class="container-mp pb-16">
         <PageHeader title="Planificateur d'Astéroïdes">
             <Fragment slot="metadata">

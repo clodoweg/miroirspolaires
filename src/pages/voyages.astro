@@ -10,7 +10,7 @@ import { resolveImage, toThumbUrl } from "@/utils/imageService";
 import { getSeasonIcon } from "@/utils/constants";
 import { normalizeCountries } from "@/utils/data";
 import { getCollection } from "astro:content";
-import seoData from "@/data/seo.json";
+import { getPageSeo } from "@/config/page-seo";
 
 const voyages = (await getCollection("voyages")).filter((v) => !v.data.draft);
 
@@ -64,15 +64,14 @@ const filterConfig = [
 const title = "Photos de voyage";
 const description =
     "Depuis plus de vingt ans, mes voyages m'ont conduit des sommets de l'Himalaya aux étendues glacées du Grand Nord, à travers road-trips et expéditions, en été comme en hiver.";
-const seoDescription =
-    seoData["voyages/index"] ||
-    "Photographies de mes expéditions, entre paysages polaires et des hauteurs himalayennes, entre glaciers, banquise, toundra, et montagnes défiants les cieux.";
 
 const firstVoyageRaw = sortedVoyages.length > 0 ? sortedVoyages[0].data.image : undefined;
 const firstVoyageImage = firstVoyageRaw ? resolveImage(firstVoyageRaw) : undefined;
+
+const pageSeo = getPageSeo("/voyages");
 ---
 
-<BaseLayout title={title} description={seoDescription} image={firstVoyageImage} breadcrumbLabel="Voyages">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} image={firstVoyageImage} breadcrumbLabel="Voyages">
     <PageHeader title={title} description={description}>
         <Fragment slot="metadata">
             <StatsMetadata stats={voyageStats} />

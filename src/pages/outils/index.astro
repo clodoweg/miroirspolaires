@@ -2,13 +2,9 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
-import seoData from "@/data/seo.json";
 
 import { db } from "@/lib/db";
-
-const description =
-    (seoData as Record<string, string>)["outils/index"] ||
-    "Accédez aux différents outils d'astronomie pour planifier et optimiser vos observations : carte du ciel, transits d'exoplanètes, suivi de comètes, variabilité stellaire et calculs d'observabilité locale.";
+import { getPageSeo } from "@/config/page-seo";
 
 // Calcul dynamique du nombre total d'objets en base de données
 let totalObjects = 4843000;
@@ -129,9 +125,11 @@ const tools = [
         iconName: "asteroids",
     },
 ];
+
+const pageSeo = getPageSeo("/outils");
 ---
 
-<BaseLayout title="Outils d'observation" description={description} breadcrumbLabel="Outils">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Outils">
     <main class="container-mp pb-16">
         <PageHeader title="Outils d'observation">
             <Fragment slot="metadata">

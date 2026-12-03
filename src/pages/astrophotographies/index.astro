@@ -5,7 +5,6 @@ import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import GalleryGrid from "@/components/Gallery/GalleryGrid.astro";
 import UniversalFilterBar from "@/components/Filters/UniversalFilterBar";
-import seoData from "@/data/seo.json";
 import {
     photos,
     getUniqueTypes,
@@ -17,6 +16,7 @@ import {
     getUniqueYears,
 } from "@/lib/photos";
 import { resolveImage, getWebImageSet } from "@/utils/imageService";
+import { getPageSeo } from "@/config/page-seo";
 
 const types = getUniqueTypes();
 const constellations = getUniqueConstellations();
@@ -92,14 +92,13 @@ const lcpPreloadUrl = typeof firstCardImage === "string" ? firstCardImage : (fir
 // srcset et les mêmes sizes que GalleryGrid, sinon le navigateur télécharge deux images.
 const lcpPreloadSet = lcpPreloadUrl ? getWebImageSet(lcpPreloadUrl) : null;
 const GRID_CARD_SIZES = "(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw";
+
+const pageSeo = getPageSeo("/astrophotographies");
 ---
 
 <BaseLayout
-    title="Astrophotographies"
-    description={
-        seoData["astrophotographies/index"] ||
-        "Astrophotographies réalisées à partir de mon télescope dans les Yvelines mais aussi de Provence, d’Espagne ou du Chili."
-    }
+    title={pageSeo.title}
+    description={pageSeo.description}
     image={featuredImage}
     breadcrumbLabel="Astrophotographies"
 >
