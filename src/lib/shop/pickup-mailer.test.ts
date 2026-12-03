@@ -117,6 +117,25 @@ describe('pickup-mailer', () => {
         expect(batch[0].reply_to).toBe('auteur@example.org');
     });
 
+    it('annonce l’ouverture des précommandes avec le mois estimé', async () => {
+        await sendRestockEmails(['a@b.fr'], 'https://www.miroirspolaires.fr', {
+            kind: 'preorder-open',
+            month: 'janvier 2027',
+        });
+        const [batch] = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+        expect(batch.subject).toContain('précommande');
+        expect(batch.text).toContain(
+            'précommandes du livre Parmi les étoiles sont ouvertes (livraison estimée en janvier 2027)',
+        );
+        expect(batch.html).toContain('Précommander le livre');
+        expect(batch.html).toContain('<strong>Parmi les étoiles</strong>');
+    });
+
+    it('confirme une alerte d’ouverture des précommandes', async () => {
+        await sendRestockConfirmationEmail('a@b.fr', 'https://x.fr/c', 'opening-soon');
+        expect(sentBody().text).toContain('prévenu de l’ouverture des précommandes du livre');
+    });
+
     it('demande de confirmer une alerte, lien échappé dans le HTML', async () => {
         const link = 'https://www.miroirspolaires.fr/boutique/alerte-stock?token=a.b&x="1"';
         expect(await sendRestockConfirmationEmail('a@b.fr', link)).toBe(true);

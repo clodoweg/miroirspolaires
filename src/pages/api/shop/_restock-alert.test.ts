@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { registerSignupAttempt, resolveNewsletterDatabase, sendConfirmation } = vi.hoisted(() => ({
+const { registerSignupAttempt, resolveNewsletterDatabase, sendConfirmation, getShopAvailability } = vi.hoisted(() => ({
+    getShopAvailability: vi.fn(),
     registerSignupAttempt: vi.fn(),
     resolveNewsletterDatabase: vi.fn(),
     sendConfirmation: vi.fn(),
@@ -12,6 +13,10 @@ vi.mock('../../../lib/newsletter/store', async (importOriginal) => ({
     resolveNewsletterDatabase,
 }));
 vi.mock('../../../lib/shop/pickup-mailer', () => ({ sendRestockConfirmationEmail: sendConfirmation }));
+vi.mock('../../../lib/shop/inventory', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../lib/shop/inventory')>()),
+    getShopAvailability,
+}));
 
 import { POST } from './restock-alert';
 import { verifyRestockConfirmToken } from '../../../lib/shop/restock-confirmation';
@@ -43,6 +48,11 @@ describe('POST /api/shop/restock-alert', () => {
         resolveNewsletterDatabase.mockResolvedValue({});
         sendConfirmation.mockReset();
         sendConfirmation.mockResolvedValue(true);
+        getShopAvailability.mockReset();
+        getShopAvailability.mockResolvedValue({
+            stock: 0,
+            preorder: { enabled: false, estimatedMonth: null, limit: null },
+        });
         vi.spyOn(console, 'error').mockImplementation(() => {});
     });
     afterEach(() => {
@@ -58,11 +68,24 @@ describe('POST /api/shop/restock-alert', () => {
     it('n’enregistre rien et envoie un lien signé, sur l’origine configurée et non celle de la requête', async () => {
         const response = await callRoute({ email: ' A@B.fr ' });
         expect(response.status).toBe(201);
-        const [to, url] = sendConfirmation.mock.calls[0];
+        const [to, url, kind] = sendConfirmation.mock.calls[0];
         expect(to).toBe('a@b.fr');
+        expect(kind).toBe('restock');
         expect(url).toMatch(/^https:\/\/www\.miroirspolaires\.fr\/boutique\/alerte-stock\?token=/);
         const token = new URL(url).searchParams.get('token');
         expect(verifyRestockConfirmToken(token, SECRET)).toEqual({ email: 'a@b.fr', mode: 'live' });
+    });
+
+    it('parle de l’ouverture des précommandes quand la page l’annonce, du retour en stock si le stock est illisible', async () => {
+        getShopAvailability.mockResolvedValueOnce({
+            stock: 0,
+            preorder: { enabled: true, estimatedMonth: '2027-01', limit: 0 },
+        });
+        await callRoute({ email: 'a@b.fr' });
+        expect(sendConfirmation.mock.calls[0][2]).toBe('opening-soon');
+        getShopAvailability.mockRejectedValueOnce(new Error('Turso'));
+        await callRoute({ email: 'c@d.fr' });
+        expect(sendConfirmation.mock.calls[1][2]).toBe('restock');
     });
 
     it('plafonne avec des empreintes propres aux alertes, et retombe sur x-forwarded-for', async () => {

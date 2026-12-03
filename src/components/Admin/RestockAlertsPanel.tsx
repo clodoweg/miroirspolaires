@@ -108,7 +108,7 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
         const accepted = await confirm({
             title: `Prévenir ${count} personne${count > 1 ? 's' : ''} ?`,
             message:
-                'Chacune reçoit l’e-mail « Parmi les étoiles est de retour » avec le lien vers la page du livre, puis son adresse est effacée. Enregistrez d’abord l’arrivée des livres dans Stock & précommande.',
+                'Chacune reçoit un e-mail avec le lien vers la page du livre, puis son adresse est effacée. L’e-mail annonce « de retour » si le livre est en stock, « précommandes ouvertes » s’il n’y a pas de stock mais que la précommande accepte des commandes. Enregistrez d’abord l’arrivée des livres ou ouvrez la précommande dans Stock & précommande.',
             confirmLabel: 'Envoyer',
         });
         if (!accepted) return;
