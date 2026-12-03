@@ -9,6 +9,7 @@ name: Admin job
 # du dépôt privé clodoweg/astrobin), R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME ;
 # Pour `warm-cache-ci` et `purge-cache-ci` : les mêmes secrets R2 et IMAGE_WORKER_URL (plus IMAGE_WORKER_PURGE_KEY pour la purge).
 # Pour `backup-db` : R2_ACCOUNT_ID, R2_BACKUP_BUCKET_NAME, R2_BACKUP_ACCESS_KEY_ID, R2_BACKUP_SECRET_ACCESS_KEY (bucket privé des sauvegardes).
+# Pour `notion-archive-shop-orphans` : NOTION_TOKEN (déjà requis par notion-sync.yml).
 # Pour la mise à jour des photos, facultatifs : IMAGE_WORKER_URL, IMAGE_WORKER_PURGE_KEY (purge du cache du worker des images remplacées),
 # CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN (jeton « Zone › Cache Purge » ; purge du CDN de R2).
 # POURQUOI le workflow doit exister sur main : GitHub ne déclenche un workflow_dispatch que pour un
@@ -33,8 +34,9 @@ permissions:
 # Les deux variantes de la mise à jour des photos partagent un groupe : elles écrivent les mêmes fichiers et sur R2.
 # L'import VSX reprend le groupe du workflow dédié (update-variable-stars.yml) : une seule écriture de la table à la fois.
 # La sauvegarde reprend celui de backup-db.yml : une seule rotation du bucket à la fois.
+# L'archivage Notion de la boutique reprend celui de notion-sync.yml : deux synchronisations simultanées créeraient des doublons.
 concurrency:
-  group: ${{ inputs.script_id == 'update-variable-stars-ci' && 'Update Variable Stars Database' || inputs.script_id == 'backup-db' && 'Backup Turso Database' || format('admin-job-{0}', startsWith(inputs.script_id, 'update-photos-ci') && 'update-photos-ci' || inputs.script_id) }}
+  group: ${{ inputs.script_id == 'update-variable-stars-ci' && 'Update Variable Stars Database' || inputs.script_id == 'backup-db' && 'Backup Turso Database' || inputs.script_id == 'notion-archive-shop-orphans' && 'Sync Notion' || format('admin-job-{0}', startsWith(inputs.script_id, 'update-photos-ci') && 'update-photos-ci' || inputs.script_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -56,6 +58,8 @@ jobs:
       NEEDS_IMAGE_SECRETS: ${{ inputs.script_id == 'update-photos-ci' || inputs.script_id == 'update-photos-ci-force' || inputs.script_id == 'update-annotations-ci' || inputs.script_id == 'warm-cache-ci' || inputs.script_id == 'purge-cache-ci' }}
       # POURQUOI : seule la sauvegarde reçoit le jeton du bucket privé des sauvegardes (données personnelles).
       NEEDS_BACKUP_SECRETS: ${{ inputs.script_id == 'backup-db' }}
+      # POURQUOI : seul l'archivage des fiches Notion de la boutique reçoit le jeton de l'intégration Notion.
+      NEEDS_NOTION_SECRETS: ${{ inputs.script_id == 'notion-archive-shop-orphans' }}
 
     steps:
       - name: Checkout repository
@@ -107,6 +111,7 @@ jobs:
           IMAGE_WORKER_PURGE_KEY: ${{ env.NEEDS_IMAGE_SECRETS == 'true' && secrets.IMAGE_WORKER_PURGE_KEY || '' }}
           CLOUDFLARE_ZONE_ID: ${{ env.IS_PHOTO_UPDATE == 'true' && secrets.CLOUDFLARE_ZONE_ID || '' }}
           CLOUDFLARE_API_TOKEN: ${{ env.IS_PHOTO_UPDATE == 'true' && secrets.CLOUDFLARE_API_TOKEN || '' }}
+          NOTION_TOKEN: ${{ env.NEEDS_NOTION_SECRETS == 'true' && secrets.NOTION_TOKEN || '' }}
           # POURQUOI : adresse publique, pas un secret ; une variable de dépôt PUBLIC_R2_URL la remplace au besoin.
           PUBLIC_R2_URL: ${{ env.IS_PHOTO_UPDATE == 'true' && (vars.PUBLIC_R2_URL || 'https://pub-r2.miroirspolaires.fr') || '' }}
         run: node scripts/admin/run-admin-job.mjs --job="$JOB_ID" --script="$SCRIPT_ID"
