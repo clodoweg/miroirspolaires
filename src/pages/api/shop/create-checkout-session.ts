@@ -54,6 +54,7 @@ import {
     formatEstimatedMonth,
     getShopAvailability,
     getShopMode,
+    isPreorderOpeningSoon,
     type Availability,
 } from '../../../lib/shop/inventory';
 
@@ -96,15 +97,20 @@ export const POST: APIRoute = async ({ request, url }) => {
     }
 
     let availability: Availability;
+    let openingSoon: boolean;
     try {
         const { stock, preorder } = await getShopAvailability(getShopMode(stripeSecretKey));
         availability = decideAvailability({ stock, quantity: safeQuantity, preorder });
+        openingSoon = isPreorderOpeningSoon(stock, preorder);
     } catch (error) {
         console.error('[api] create-checkout-session: lecture du stock impossible', error);
         return errorResponse(503, 'Le paiement est momentanément indisponible.');
     }
     if (availability.status === 'sold_out') {
-        return errorResponse(409, 'Le livre est épuisé pour le moment.');
+        return errorResponse(
+            409,
+            openingSoon ? 'Les précommandes ouvrent bientôt.' : 'Le livre est épuisé pour le moment.',
+        );
     }
     if (availability.status === 'insufficient') {
         const plural = availability.remaining > 1 ? 's' : '';

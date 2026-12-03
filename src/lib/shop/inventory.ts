@@ -305,12 +305,27 @@ export async function getPreorderSettings(mode: ShopMode, database?: ShopDatabas
  * Lit un maximum de précommandes.
  *
  * @param value - Valeur brute (nombre ou texte).
- * @returns Un entier entre 1 et `MAX_PREORDER_LIMIT`, ou `null` s'il est absent ou invalide.
+ * @returns Un entier entre 0 et `MAX_PREORDER_LIMIT`, ou `null` s'il est absent ou invalide. 0 annonce une
+ *   précommande à venir (`isPreorderOpeningSoon`).
  */
 export function parsePreorderLimit(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null;
     const limit = Number(value);
-    return Number.isInteger(limit) && limit >= 1 && limit <= MAX_PREORDER_LIMIT ? limit : null;
+    return Number.isInteger(limit) && limit >= 0 && limit <= MAX_PREORDER_LIMIT ? limit : null;
+}
+
+/**
+ * Précommande annoncée mais pas encore ouverte : active, avec un maximum de 0, et plus aucun exemplaire en stock.
+ *
+ * POURQUOI : l'auteur active la précommande avant d'avoir commandé le tirage ; la page reste fermée au paiement mais
+ * propose l'alerte e-mail, sans afficher « Épuisé ».
+ *
+ * @param stock - Stock courant.
+ * @param preorder - Réglages de précommande.
+ * @returns `true` si la page doit annoncer l'ouverture prochaine des précommandes.
+ */
+export function isPreorderOpeningSoon(stock: number, preorder: PreorderSettings): boolean {
+    return preorder.enabled && preorder.limit === 0 && stock <= 0;
 }
 
 /**
