@@ -10,9 +10,19 @@ interface Props {
     subtitle?: string;
     ctaText?: string;
     ctaHref?: string;
+    /** Bouton secondaire, plus discret (ex. abonnement). Absent si `secondaryCtaText` n'est pas fourni. */
+    secondaryCtaText?: string;
+    secondaryCtaHref?: string;
 }
 
-const { title, subtitle, ctaText = "Découvrir", ctaHref = "#content" } = Astro.props;
+const {
+    title,
+    subtitle,
+    ctaText = "Découvrir",
+    ctaHref = "#content",
+    secondaryCtaText,
+    secondaryCtaHref,
+} = Astro.props;
 ---
 
 <section class="hero relative flex flex-col justify-end min-h-[calc(100vh-theme('spacing.navbar'))] md:min-h-[calc(100vh-theme('spacing.navbar'))] overflow-hidden">
@@ -64,7 +74,7 @@ const { title, subtitle, ctaText = "Découvrir", ctaHref = "#content" } = Astro.
                 </p>
             )}
             <div
-                class="motion-safe:opacity-0 motion-safe:animate-heroFadeIn flex justify-center mt-8 md:mt-8"
+                class="motion-safe:opacity-0 motion-safe:animate-heroFadeIn flex flex-wrap justify-center gap-4 mt-8 md:mt-8"
                 style={`animation-delay: ${tokens.transitions.slow};`}
             >
                 <PrimaryButton
@@ -73,6 +83,14 @@ const { title, subtitle, ctaText = "Découvrir", ctaHref = "#content" } = Astro.
                     variant="glow"
                     class="text-white! border-white/60! hover:border-mp-accent! hover:text-white!"
                 />
+                {secondaryCtaText && secondaryCtaHref && (
+                    <a
+                        href={secondaryCtaHref}
+                        class="inline-flex items-center justify-center min-h-touch px-6 uppercase tracking-uppercase text-xs font-medium text-white/85 no-underline underline-offset-4 hover:underline hover:text-white transition-colors duration-300"
+                    >
+                        {secondaryCtaText}
+                    </a>
+                )}
             </div>
         </div>
     </div>

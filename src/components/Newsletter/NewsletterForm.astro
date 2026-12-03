@@ -10,13 +10,18 @@ import PrimaryButton from "@/components/UI/PrimaryButton.astro";
 interface Props {
     /** Identifiant du champ e-mail, unique dans la page. */
     inputId?: string;
+    /** Variante compacte : libellé réservé aux lecteurs d'écran et mention légale raccourcie. */
+    compact?: boolean;
 }
 
-const { inputId = "newsletter-email" } = Astro.props;
+const { inputId = "newsletter-email", compact = false } = Astro.props;
 ---
 
 <form action="/api/newsletter/subscribe" method="POST" class="flex flex-col gap-4">
-    <label for={inputId} class="block text-sm font-medium text-mp-text-body uppercase tracking-wider">
+    <label
+        for={inputId}
+        class:list={["block text-sm font-medium text-mp-text-body uppercase tracking-wider", compact && "sr-only"]}
+    >
         Votre adresse e-mail
     </label>
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
@@ -38,8 +43,9 @@ const { inputId = "newsletter-email" } = Astro.props;
         <input type="text" name="website" id={`${inputId}-website`} tabindex="-1" autocomplete="off" />
     </div>
     <p class="text-xs text-mp-text-muted">
-        Vous pourrez vous désinscrire en un clic depuis chaque e-mail. Votre adresse sert uniquement à ces envois (voir
-        les{" "}
+        {compact
+            ? "Désinscription en un clic depuis chaque e-mail ("
+            : "Vous pourrez vous désinscrire en un clic depuis chaque e-mail. Votre adresse sert uniquement à ces envois (voir les "}
         <a href="/mentions-legales#lettre-information" class="underline hover:text-mp-text-primary">
             mentions légales
         </a>
