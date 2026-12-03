@@ -1,7 +1,8 @@
 /**
  * @file src/pages/api/shop/restock-alert.ts
- * @description « Me prévenir du retour en stock » : envoie à l'adresse laissée sur la page du livre épuisé un lien de
- * confirmation (double opt-in, `src/lib/shop/restock-confirmation.ts`). L'adresse n'est enregistrée qu'à l'ouverture du
+ * @description « Me prévenir du retour en stock » (ou « de l'ouverture » des précommandes annoncées) : envoie à
+ * l'adresse laissée sur la page du livre un lien de confirmation (double opt-in, `src/lib/shop/restock-confirmation.ts`),
+ * dont le texte suit ce que la page annonce (`isPreorderOpeningSoon`). L'adresse n'est enregistrée qu'à l'ouverture du
  * lien (`/boutique/alerte-stock`) ; l'auteur prévient ensuite tout le monde depuis `/admin/boutique/alertes`.
  *
  * OPTIONS ET EXEMPLES :
@@ -20,8 +21,8 @@ import { isBoutiqueEnabled } from '../../../config/shop';
 import { errorResponse, internalErrorResponse, jsonResponse } from '../../../lib/api/http';
 import { getNewsletterConfig } from '../../../lib/newsletter/config';
 import { hashForRateLimit, registerSignupAttempt, resolveNewsletterDatabase } from '../../../lib/newsletter/store';
-import { getShopMode } from '../../../lib/shop/inventory';
-import { sendRestockConfirmationEmail } from '../../../lib/shop/pickup-mailer';
+import { getShopAvailability, getShopMode, isPreorderOpeningSoon, type ShopMode } from '../../../lib/shop/inventory';
+import { sendRestockConfirmationEmail, type RestockAlertKind } from '../../../lib/shop/pickup-mailer';
 import { normalizeAlertEmail } from '../../../lib/shop/restock-alerts';
 import { buildRestockConfirmUrl, createRestockConfirmToken } from '../../../lib/shop/restock-confirmation';
 
@@ -33,6 +34,17 @@ function readClientAddress(context: Parameters<APIRoute>[0]): string {
     } catch {
         // POURQUOI : Astro lève si l'adaptateur ne fournit pas l'adresse (tests, certains environnements).
         return context.request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'inconnu';
+    }
+}
+
+/** POURQUOI sans échec : si le stock est illisible, l'e-mail parle du retour en stock, cas le plus courant. */
+async function readAlertKind(mode: ShopMode): Promise<RestockAlertKind> {
+    try {
+        const { stock, preorder } = await getShopAvailability(mode);
+        return isPreorderOpeningSoon(stock, preorder) ? 'opening-soon' : 'restock';
+    } catch (error) {
+        console.error('[api] restock-alert: lecture du stock impossible', error);
+        return 'restock';
     }
 }
 
@@ -68,10 +80,12 @@ export const POST: APIRoute = async (context) => {
             database,
         );
         if (limited) return jsonResponse({ ok: true }, { status: 201 });
-        const token = createRestockConfirmToken(email, getShopMode(), config.secret);
+        const mode = getShopMode();
+        const token = createRestockConfirmToken(email, mode, config.secret);
         const sent = await sendRestockConfirmationEmail(
             email,
             buildRestockConfirmUrl(config.confirmationSiteUrl, token),
+            await readAlertKind(mode),
         );
         if (!sent) return errorResponse(503, 'L’e-mail de confirmation n’a pas pu partir. Réessayez plus tard.');
         return jsonResponse({ ok: true }, { status: 201 });
