@@ -1,0 +1,83 @@
+---
+/**
+ * Bandeau d'abonnement de la page d'accueil (« Carnet de bord »).
+ *
+ * Responsabilité : accroche, promesse de fréquence, formulaire `NewsletterForm` et aperçu de la dernière
+ * publication annoncée (`loadPublications()`), pour montrer ce que reçoit un abonné. Rendu statique, sans JS.
+ */
+import AppImage from "@/components/UI/AppImage.astro";
+import NewsletterForm from "@/components/Newsletter/NewsletterForm.astro";
+import { loadPublications, PUBLICATION_KIND_LABELS } from "@/lib/newsletter/publications";
+import { resolveImage } from "@/utils/imageService";
+
+interface Props {
+    /** Ancre de la section, cible du bouton « S'abonner » du Hero. */
+    id?: string;
+}
+
+const { id = "abonnement" } = Astro.props;
+
+const [latestPublication] = await loadPublications();
+const latestImage = latestPublication?.imagePath
+    ? resolveImage(latestPublication.imagePath, latestPublication.kind === "astrophoto")
+    : null;
+const latestDateLabel = latestPublication
+    ? new Date(`${latestPublication.date}T12:00:00Z`).toLocaleDateString("fr-FR", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+      })
+    : null;
+---
+
+<section id={id} class="scroll-mt-[56px] py-12 md:py-16 bg-mp-bg-secondary text-mp-text-heading">
+    <div class="container-mp py-0">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-10 md:gap-12 items-center">
+            <div class="md:col-span-3 flex flex-col gap-4">
+                <p class="text-xs uppercase tracking-uppercase text-mp-accent">Carnet de bord</p>
+                <h2 class="text-balance">Les prochaines nuits polaires, directement dans votre boîte</h2>
+                <p class="text-mp-text-body text-pretty">
+                    Un e-mail à chaque nouvelle publication : astrophotographie, récit de voyage, article ou vidéo. Rien
+                    d'autre, pas de publicité.
+                </p>
+                <div class="mt-2">
+                    <NewsletterForm inputId="newsletter-email-home" />
+                </div>
+                <p class="text-xs text-mp-text-muted">
+                    Vous préférez un lecteur de flux ?{" "}
+                    <a href="/rss.xml" class="underline hover:text-mp-text-primary">
+                        Flux RSS
+                    </a>
+                </p>
+            </div>
+
+            {latestPublication && (
+                <a
+                    href={latestPublication.path}
+                    class="md:col-span-2 group block rounded-xl overflow-hidden border border-mp-border bg-mp-bg no-underline hover:no-underline hover:border-mp-border-accent transition-colors duration-300"
+                >
+                    <p class="px-5 pt-4 pb-3 text-xs uppercase tracking-uppercase text-mp-text-muted">Dernier envoi</p>
+                    {latestImage && (
+                        <div class="aspect-3/2 overflow-hidden">
+                            <AppImage
+                                src={latestImage}
+                                alt={latestPublication.title}
+                                width={600}
+                                aspectRatio="3/2"
+                                zoomable={false}
+                                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                sizes="(max-width: 767px) calc(100vw - 2rem), 400px"
+                            />
+                        </div>
+                    )}
+                    <div class="px-5 py-4 flex flex-col gap-1">
+                        <p class="text-xs uppercase tracking-uppercase text-mp-accent">
+                            {PUBLICATION_KIND_LABELS[latestPublication.kind]} · {latestDateLabel}
+                        </p>
+                        <p class="font-serif text-xl leading-tight text-mp-text-heading">{latestPublication.title}</p>
+                    </div>
+                </a>
+            )}
+        </div>
+    </div>
+</section>
