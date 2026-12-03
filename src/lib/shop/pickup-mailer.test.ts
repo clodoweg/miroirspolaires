@@ -23,6 +23,7 @@ const REQUEST: PickupRequest = {
     expiresAt: '2026-12-28T11:00:00.000Z',
     stripeSessionId: null,
     usedAt: null,
+    siteUrl: null,
 };
 
 const fetchMock = vi.fn();

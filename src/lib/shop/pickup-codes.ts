@@ -39,6 +39,11 @@ export interface PickupRequest {
     expiresAt: string | null;
     stripeSessionId: string | null;
     usedAt: string | null;
+    /**
+     * Origine du site où la demande a été faite, enregistrée seulement hors production (Preview, `npm run dev`).
+     * `null` pour une demande du site public : le code renvoie alors vers la production.
+     */
+    siteUrl: string | null;
 }
 
 export interface NewPickupRequest {
@@ -49,6 +54,8 @@ export interface NewPickupRequest {
     message: string;
     /** Empreinte de l'adresse IP (jamais l'adresse elle-même), pour limiter le débit. */
     clientHash: string;
+    /** Origine du site de test d'où vient la demande (voir `PickupRequest.siteUrl`). */
+    siteUrl?: string | null;
 }
 
 /** Durée de validité d'un code après acceptation. */
@@ -63,6 +70,30 @@ const CODE_GROUP_LENGTH = 4;
 const CODE_PREFIX = 'MP';
 
 const preparedDatabases = new WeakSet<PickupDatabase>();
+
+/**
+ * Origine à retenir pour une demande faite hors production, afin que le code renvoie vers le site où l'on teste.
+ *
+ * POURQUOI : la Preview de `dev` et la production partagent Turso. Sans cela, un test sur la Preview recevait un
+ * lien vers www, où le paiement est réel.
+ *
+ * WARNING: sécurité. En production, toujours `null` : un vrai acheteur est toujours renvoyé vers l'URL publique,
+ * quel que soit l'en-tête `Host` de sa requête.
+ *
+ * @param requestUrl - URL de la requête reçue par `/api/shop/pickup-request`.
+ * @param isDev - `true` sous `npm run dev`.
+ * @param vercelEnv - Valeur de `VERCEL_ENV` (`production`, `preview`…).
+ * @returns L'origine (`https://….vercel.app`, `http://localhost:4321`) ou `null`.
+ */
+export function resolveTestSiteUrl(requestUrl: string, isDev: boolean, vercelEnv: string | undefined): string | null {
+    if (!isDev && vercelEnv !== 'preview') return null;
+    try {
+        const { origin, protocol } = new URL(requestUrl);
+        return protocol === 'http:' || protocol === 'https:' ? origin : null;
+    } catch {
+        return null;
+    }
+}
 
 /**
  * Base Turso par défaut, ou `null` si elle n'est pas configurée.
@@ -91,10 +122,16 @@ async function ensureTable(database: PickupDatabase): Promise<void> {
             expires_at TEXT,
             stripe_session_id TEXT,
             used_at TEXT,
-            mode TEXT NOT NULL DEFAULT 'live'
+            mode TEXT NOT NULL DEFAULT 'live',
+            site_url TEXT
         )`,
     );
     await addModeColumn(database);
+    // POURQUOI : la colonne `site_url` est arrivée après la création de la table en production.
+    const columns = await database.execute(`PRAGMA table_info(${TABLE})`);
+    if (!Array.from(columns.rows).some((column) => column.name === 'site_url')) {
+        await database.execute(`ALTER TABLE ${TABLE} ADD COLUMN site_url TEXT`);
+    }
     await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_email_created ON ${TABLE} (email, created_at)`);
     await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_client_created ON ${TABLE} (client_hash, created_at)`);
     await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_mode_created ON ${TABLE} (mode, created_at)`);
@@ -141,6 +178,7 @@ function rowToRequest(row: Record<string, unknown>): PickupRequest {
         expiresAt: toNullableString(row.expires_at),
         stripeSessionId: toNullableString(row.stripe_session_id),
         usedAt: toNullableString(row.used_at),
+        siteUrl: toNullableString(row.site_url),
     };
 }
 
@@ -228,12 +266,13 @@ export async function createPickupRequest(
     const target = await requireDatabase(database);
     const id = crypto.randomUUID();
     const createdAt = now.toISOString();
+    const siteUrl = request.siteUrl ?? null;
     await target.execute({
         // POURQUOI `place` vide : colonne du premier formulaire (lieu souhaité), retirée depuis ; une table déjà
         // créée l'exige encore (NOT NULL sans valeur par défaut).
-        sql: `INSERT INTO ${TABLE} (id, created_at, name, email, place, message, client_hash, status, mode)
-              VALUES (?, ?, ?, ?, '', ?, ?, 'pending', ?)`,
-        args: [id, createdAt, request.name, request.email, request.message, request.clientHash, request.mode],
+        sql: `INSERT INTO ${TABLE} (id, created_at, name, email, place, message, client_hash, status, mode, site_url)
+              VALUES (?, ?, ?, ?, '', ?, ?, 'pending', ?, ?)`,
+        args: [id, createdAt, request.name, request.email, request.message, request.clientHash, request.mode, siteUrl],
     });
     return {
         id,
@@ -248,6 +287,7 @@ export async function createPickupRequest(
         expiresAt: null,
         stripeSessionId: null,
         usedAt: null,
+        siteUrl,
     };
 }
 

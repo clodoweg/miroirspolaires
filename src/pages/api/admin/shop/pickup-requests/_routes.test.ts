@@ -88,6 +88,14 @@ describe('API admin des remises en main propre', () => {
         expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.stringMatching(/^https:\/\//));
     });
 
+    it('renvoie vers le site de test d’où vient la demande', async () => {
+        const fromPreview = { ...APPROVED, siteUrl: 'https://dev-preview.vercel.app' };
+        store.getPickupRequest.mockResolvedValue(PENDING);
+        store.approvePickupRequest.mockResolvedValue(fromPreview);
+        await post('approve');
+        expect(sendCode).toHaveBeenCalledWith(fromPreview, 'https://dev-preview.vercel.app');
+    });
+
     it('répond 409 si la demande n’est plus en attente', async () => {
         store.getPickupRequest.mockResolvedValue(APPROVED);
         store.approvePickupRequest.mockResolvedValue(null);
