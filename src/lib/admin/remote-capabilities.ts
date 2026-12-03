@@ -36,6 +36,8 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'POST', pattern: /^\/api\/admin\/uploads\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/uploads\/finalize\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/lighthouse\/report\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/page-seo\/?$/ },
+    { method: 'PUT', pattern: /^\/api\/admin\/page-seo\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/upstream\/?$/ },
     { method: 'PUT', pattern: /^\/api\/admin\/upstream\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/cache\/status\/?$/ },

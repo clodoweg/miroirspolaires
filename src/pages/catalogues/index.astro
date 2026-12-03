@@ -3,7 +3,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { CATALOGUES } from "@/lib/catalogues/registry";
-import seoData from "@/data/seo.json";
+import { getPageSeo } from "@/config/page-seo";
 
 const totalObjects = CATALOGUES.reduce((sum, c) => sum + c.count, 0);
 
@@ -12,12 +12,10 @@ const headerStats = [
     { icon: "star", value: totalObjects.toLocaleString("fr-FR"), label: "Objets indexés" },
 ];
 
-const description =
-    (seoData as Record<string, string>)["catalogues/index"] ||
-    "Les grands catalogues d'objets du ciel profond — Messier, Caldwell, NGC, IC, Sharpless, Lynds, Barnard, ...";
+const pageSeo = getPageSeo("/catalogues");
 ---
 
-<BaseLayout title="Catalogues du ciel" description={description} breadcrumbLabel="Catalogues">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Catalogues">
     <main class="container-mp pb-16">
         <PageHeader title="Catalogues du ciel profond">
             <Fragment slot="metadata">

@@ -10,6 +10,8 @@ import Papa from 'papaparse';
 import { createUniqueHeaderTransform } from './shared';
 import type { ContentReader } from './stores/content-reader';
 import { slugify } from '@/utils/normalize';
+import { PAGE_SEO_DEFINITIONS, resolvePageSeo, type PageSeoOverrides } from '@/config/page-seo';
+import { PAGE_SEO_FILE_PATH } from './page-seo';
 
 export interface AuditedItem {
     id: string;
@@ -94,35 +96,20 @@ export async function runSeoAudit(reader: ContentReader) {
 
     const auditedItems: AuditedItem[] = [];
 
-    // 2. Audit des Pages Statiques Principales
-    const staticPages = [
-        { id: 'index', name: 'Accueil', path: '/', key: 'index' },
-        {
-            id: 'astrophographies/index',
-            name: 'Galerie Astrophotographies',
-            path: '/astrophotographies',
-            key: 'astrophotographies/index',
-        },
-        { id: 'voyages/index', name: 'Index Voyages', path: '/voyages', key: 'voyages/index' },
-        { id: 'blog/index', name: 'Index Blog', path: '/blog', key: 'blog/index' },
-        { id: 'videos/index', name: 'Index Vidéos', path: '/videos', key: 'videos/index' },
-        { id: 'a-propos', name: 'À Propos', path: '/a-propos', key: 'a-propos' },
-        { id: 'observatoires', name: 'Observatoires', path: '/observatoires', key: 'observatoires' },
-        { id: 'statistiques', name: 'Statistiques Globales', path: '/statistiques', key: 'statistiques' },
-    ];
-
-    staticPages.forEach((p) => {
-        const desc = seoData[p.key] || '';
+    // 2. Audit des pages génériques : valeurs effectives de `src/config/page-seo.ts` (admin, seo.json, défaut).
+    const pageSeoOverrides = await readJson(reader, PAGE_SEO_FILE_PATH);
+    for (const definition of PAGE_SEO_DEFINITIONS) {
+        const { description } = resolvePageSeo(definition, pageSeoOverrides as PageSeoOverrides, seoData);
         auditedItems.push({
-            id: p.id,
+            id: definition.path,
             type: 'page',
-            name: p.name,
-            path: p.path,
-            hasDescription: !!desc,
-            description: desc,
-            descriptionLength: desc.length,
+            name: definition.label,
+            path: definition.path,
+            hasDescription: !!description,
+            description,
+            descriptionLength: description.length,
         });
-    });
+    }
 
     // 3. Audit des Récits de Voyages
     for (const file of await listContentFiles(reader, 'src/content/voyages')) {

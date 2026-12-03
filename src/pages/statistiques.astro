@@ -16,6 +16,7 @@ import {
 
 import StatsChartsContainer from "@/components/UI/StatsChartsContainer";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
+import { getPageSeo } from "@/config/page-seo";
 
 // ============================================================================
 // DATA GATHERING
@@ -60,13 +61,11 @@ const filterConfig = [
     { key: "camera", label: "Caméra", options: cameras },
     { key: "year", label: "Année", options: years },
 ];
+
+const pageSeo = getPageSeo("/statistiques");
 ---
 
-<BaseLayout
-    title="Statistiques"
-    description="Statistiques détaillées sur mes astrophotographies : temps d'exposition, matériel utilisé, et production par année."
-    breadcrumbLabel="Statistiques"
->
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Statistiques">
     <PageHeader title="Statistiques" align="center">
         <StatsMetadata
             slot="metadata"

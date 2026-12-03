@@ -14,6 +14,7 @@ import {
 import { CATALOGUES } from "@/lib/catalogues/registry";
 import { getWebImageSet } from "@/utils/imageService";
 import { fetchAllCataloguesAsPhotos } from "@/lib/sky-map/all-catalogues";
+import { getPageSeo } from "@/config/page-seo";
 
 // Personal photos with valid coordinates.
 // POURQUOI : les marqueurs demandent sinon la mini/ au worker, qui la sert entière (~380 Ko) même en
@@ -69,11 +70,13 @@ const catalogueFilterConfig = [
         type: "numericMax" as const,
     },
 ];
+
+const pageSeo = getPageSeo("/carte-du-ciel");
 ---
 
 <BaseLayout
-    title="Carte du Ciel"
-    description="Exploration interactive du ciel avec mes astrophotographies et les grands catalogues d'objets du ciel profond."
+    title={pageSeo.title}
+    description={pageSeo.description}
     breadcrumbLabel="Carte du Ciel"
     contentPaddingBottom={false}
 >

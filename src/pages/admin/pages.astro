@@ -1,19 +1,51 @@
 ---
 /**
- * Pages du site : descriptions SEO des pages fixes (accueil, index des sections, à propos…), vue limitée de l'audit.
+ * SEO des pages génériques : titre et description `<meta>` de l'accueil, des pages de section, des outils, de la
+ * boutique et des pages légales. Les valeurs modifiées sont écrites dans `src/data/page-seo.json` (commit sur `dev` à
+ * distance). Fonctionne en local et sur l'admin distant.
  */
-import { isAdminGranted, isLocalAdmin } from "@/lib/admin/auth/access";
+import { isAdminGranted } from "@/lib/admin/auth/access";
 import AdminLayout from "@/layouts/AdminLayout.astro";
-import SEOPanel from "@/components/Admin/SEOPanel";
+import AdminHelp from "@/components/Admin/AdminHelp.astro";
+import PageSeoPanel from "@/components/Admin/PageSeoPanel";
 
 export const prerender = false;
 
 if (!isAdminGranted(Astro.locals)) {
     return new Response("Not Found", { status: 404 });
 }
-const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Pages du site" description="Descriptions SEO des pages fixes du site." active="pages">
-    <SEOPanel client:only="react" scope="page" remote={!isLocal} />
+<AdminLayout
+    title="Admin · Pages du site"
+    description="Titre et description des pages génériques du site."
+    active="pages"
+>
+    <PageSeoPanel client:only="react">
+        <AdminHelp summary="ce que Google affiche pour chaque page">
+            <ul>
+                <li>
+                    <strong>Titre</strong> : celui de l'onglet et du lien bleu dans Google. « | Miroirs Polaires » est
+                    ajouté s'il ne contient pas déjà le nom du site. Au-delà d'environ 60 caractères, Google le coupe.
+                </li>
+                <li>
+                    <strong>Description</strong> : le texte gris sous le lien. Visez 70 à 160 caractères.
+                </li>
+                <li>
+                    Entre parenthèses, la provenance : « modifié » (enregistré ici), « seo.json » (rédigé avec
+                    <code>/generate-seo</code>) ou « par défaut » (écrit dans le code). « Revenir aux valeurs par défaut
+                    » efface votre modification.
+                </li>
+                <li>
+                    Enregistrer écrit <code>src/data/page-seo.json</code> (un commit sur <code>dev</code> depuis l'admin
+                    distant). Le changement est visible sur la Preview de <code>dev</code> après son redéploiement, puis
+                    en production après la mise en ligne.
+                </li>
+                <li>
+                    Les articles, voyages, astrophotographies et vidéos gardent leur propre SEO (frontmatter, Audit
+                    SEO).
+                </li>
+            </ul>
+        </AdminHelp>
+    </PageSeoPanel>
 </AdminLayout>

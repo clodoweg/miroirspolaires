@@ -156,7 +156,8 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 id: 'pages',
                 label: 'Pages du site',
                 href: '/admin/pages',
-                description: 'Descriptions SEO des pages fixes (accueil, index des sections, à propos…).',
+                description:
+                    'Titre et description SEO des pages fixes (accueil, sections, outils, boutique…), modifiables.',
                 availability: 'both',
             },
         ],

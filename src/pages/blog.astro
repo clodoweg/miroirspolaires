@@ -8,10 +8,10 @@ import UniversalFilterBar from "@/components/Filters/UniversalFilterBar";
 import { resolveImage, toThumbUrl } from "@/utils/imageService";
 import { getCategoryIcon } from "@/utils/constants";
 import { getCollection } from "astro:content";
-import seoData from "@/data/seo.json";
 
 import fs from "node:fs";
 import path from "node:path";
+import { getPageSeo } from "@/config/page-seo";
 
 const allPosts = (await getCollection("blog")).filter((post) => !post.data.draft);
 
@@ -113,9 +113,6 @@ const filterConfig = [
 ];
 
 const title = "Blog et publications";
-const seoDescription =
-    seoData["blog/index"] ||
-    "Mes récits de voyages, comptes rendus de mes observations astronomiques, dernières astrophotographies ou simplement l’envie de vous parler de mes aventures.";
 
 const firstPostImage = sortedPosts.length > 0 ? resolveImage(sortedPosts[0].data.image) : undefined;
 
@@ -123,9 +120,11 @@ const firstPostImage = sortedPosts.length > 0 ? resolveImage(sortedPosts[0].data
 // pas `w_1000` de l'original, que le worker renvoie entier au-delà de 500 Ko.
 const firstCardImage = firstPostImage ? toThumbUrl(firstPostImage) : undefined;
 const lcpPreloadUrl = (typeof firstCardImage === "string" ? firstCardImage : firstCardImage?.src) ?? null;
+
+const pageSeo = getPageSeo("/blog");
 ---
 
-<BaseLayout title={title} description={seoDescription} image={firstPostImage} breadcrumbLabel="Blog">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} image={firstPostImage} breadcrumbLabel="Blog">
     {lcpPreloadUrl && (
         <Fragment slot="head">
             <link rel="preload" as="image" href={lcpPreloadUrl} fetchpriority="high" />

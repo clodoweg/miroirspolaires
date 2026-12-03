@@ -7,6 +7,7 @@ import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import { resolveImage } from "@/utils/imageService";
 import { getCollection } from "astro:content";
+import { getPageSeo } from "@/config/page-seo";
 
 const allVideos = await getCollection("videos");
 const videos = allVideos.sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime());
@@ -31,13 +32,13 @@ const totalDuration = `${totalHours}h${totalMinutes.toString().padStart(2, "0")}
 const title = "Ma chaîne YouTube";
 const description =
     "Cette série de vidéos explore l'histoire et l'astronomie, en mettant en lumière les grands savants et leurs théories visionnaires qui, depuis plus de 2 000 ans, tentent de décrypter et de modéliser l'univers qui nous entoure.";
-const seoDescription =
-    "Cette série de vidéos est un projet né de ma passion pour l'astronomie et l'histoire et suit un fil conducteur : expliquer comment notre vision du monde et de notre place dans l'univers a évolué au fil des observations et découvertes scientifiques.";
 
 const firstVideoImage = videos.length > 0 ? resolveImage(videos[0].data.image) : undefined;
+
+const pageSeo = getPageSeo("/videos");
 ---
 
-<BaseLayout title={title} description={seoDescription} image={firstVideoImage} breadcrumbLabel="Vidéos">
+<BaseLayout title={pageSeo.title} description={pageSeo.description} image={firstVideoImage} breadcrumbLabel="Vidéos">
     <PageHeader title={title} description={description}>
         <Fragment slot="metadata">
             <StatsMetadata

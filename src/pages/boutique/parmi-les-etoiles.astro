@@ -18,6 +18,7 @@ import {
     isPreorderOpeningSoon,
 } from "@/lib/shop/inventory";
 import { ShieldCheck } from "lucide-react";
+import { getPageSeo } from "@/config/page-seo";
 
 export const prerender = false;
 
@@ -55,14 +56,11 @@ const headerStats = [
     { icon: "ruler", value: "A4", label: "format" },
     { icon: "tag", value: book.price.toFixed(2), suffix: "€", label: "prix" },
 ];
+
+const pageSeo = getPageSeo("/boutique/parmi-les-etoiles");
 ---
 
-<BaseLayout
-    title={`${book.title} · Livre d'art Miroirs Polaires`}
-    description={`Commandez ${book.title}, le livre d'art de Miroirs Polaires. ${pageCount} pages de photographies astronomiques d'exception, reliure rigide et dorure or à chaud.`}
-    image={coverImage.src}
-    breadcrumbLabel={book.title}
->
+<BaseLayout title={pageSeo.title} description={pageSeo.description} image={coverImage.src} breadcrumbLabel={book.title}>
     <PageHeader title={book.title} align="center">
         <Fragment slot="metadata">
             <StatsMetadata stats={headerStats} />
