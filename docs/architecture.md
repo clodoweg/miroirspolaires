@@ -202,8 +202,6 @@ Scripts inline (retrait de `'unsafe-inline'`, en cours) :
 
 ## Problèmes connus (non corrigés)
 
-Suites documentées dans `docs/audits/2026-10-audit.md` (sections 5 à 7).
-
 - **HTML du listing `/astrophotographies`** : 4,6 Mo (150 Ko gzip), 186 îlots `StaticSkyMap` dans des tiroirs cachés rendus d'avance. Les rendre à la demande suppose de remanier `GalleryGrid` et ses scripts de bascule.
 - **Magnitude limite** : deux formules coexistent, `getLimitMagnitude()` (`src/lib/astro/instrument.ts`, 9 + 5·log10(D/10), soit 4 + 5·log10 D) pour comètes, astéroïdes et étoiles variables, et 2,7 + 5·log10 D dans `CatalogueViewer` et `RecommendationsViewer`. Les unifier changerait les verdicts affichés : décision laissée à l'auteur.
 - **CSP `'unsafe-inline'`** : retiré de `script-src` (politique stricte appliquée), sauf sur `/boutique/parmi-les-etoiles`. Seule violation attendue, sans lien avec les scripts : la feuille de style Google Fonts du widget Mondial Relay (`style-src`), laissée bloquée exprès (elle ajouterait Google à la CSP de tout le site et lui transmettrait l'IP des visiteurs, pour une simple police ; le widget garde la police du site). Le journal de démarrage d'Aladin est coupé (`log: false` dans `AladinViewer.tsx`).
