@@ -18,20 +18,19 @@ const boutiqueActive = isBoutiqueEnabled();
 
         <article class="prose prose-lg prose-slate prose-headings:text-mp-text-heading prose-strong:text-mp-text-heading max-w-screen-md mx-auto prose-headings:font-serif prose-headings:font-normal prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4 prose-p:text-mp-text-body">
             <h2>Éditeur du site</h2>
-            <p>
-                Le site <strong>Miroirs Polaires</strong> est édité par <strong>Julien Bourdette</strong>, astronome
-                amateur et photographe. Les articles, astrophotographies, récits et photographies de voyage et vidéos
-                sont publiés à titre personnel et non commercial.
-            </p>
             <p id="vendeur">
-                La boutique (vente du livre) est exploitée par <strong>Julien Bourdette EI</strong>, entrepreneur
-                individuel sous le nom commercial Miroirs Polaires, immatriculé au RCS de Versailles sous le numéro 131
-                071 136, établi 52 rue de Versailles, 78470 Saint-Rémy-lès-Chevreuse. TVA non applicable, article 293 B
-                du Code général des impôts.
+                Le site <strong>Miroirs Polaires</strong> est édité par <strong>Julien Bourdette EI</strong>
+                (Miroirs Polaires), entrepreneur individuel, immatriculé au RCS de Versailles sous le numéro 131 071 136
+                (SIRET 131 071 136 00017), établi 52 rue de Versailles, 78470 Saint-Rémy-lès-Chevreuse. TVA non
+                applicable, article 293 B du Code général des impôts.
             </p>
             <p>
-                Contact : <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>, téléphone{" "}
-                <a href="tel:+33986759575">09 86 75 95 75</a> ou <a href="/a-propos#contact">formulaire de contact</a>.
+                Le site présente les astrophotographies, récits et photographies de voyage, articles et vidéos de son
+                auteur{boutiqueActive && <>, et propose son livre à la vente dans la boutique</>}.
+            </p>
+            <p>
+                Contact : e-mail <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>, téléphone{" "}
+                <a href="tel:+33986759575">09 86 75 95 75</a>, ou <a href="/a-propos#contact">formulaire de contact</a>.
             </p>
             <p>Directeur de la publication : Julien Bourdette.</p>
 
@@ -41,13 +40,14 @@ const boutiqueActive = isBoutiqueEnabled();
             <h2>Hébergement</h2>
             <p>
                 Le site est hébergé par <strong>Vercel Inc.</strong>, 440 N Barranca Ave #4133, Covina, CA 91723, USA —{" "}
+                téléphone <a href="tel:+15592887060">+1 559 288 7060</a>,{" "}
                 <a href="mailto:privacy@vercel.com">privacy@vercel.com</a>,{" "}
                 <a href="https://vercel.com/contact" rel="external noopener">
                     vercel.com/contact
                 </a>
                 .
             </p>
-            {/* TODO: [Ajouter le téléphone de Vercel (exigé par la LCEN) si Vercel en publie un officiellement : aucun n'était publié en décembre 2026] */}
+            {/* POURQUOI : téléphone exigé par la LCEN ; numéro publié par Vercel sur vercel.com/legal/dmca-policy (décembre 2026). */}
             <p>
                 Les images sont distribuées via <strong>Cloudflare R2</strong>
                 (Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA).
