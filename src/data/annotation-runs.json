@@ -3586,6 +3586,12 @@
   ],
   "1317964": [
     {
+      "at": "2026-12-06T11:42:09Z",
+      "status": "ok",
+      "objects": 1,
+      "wcsSource": "astrobin"
+    },
+    {
       "at": "2026-12-03T11:03:20Z",
       "status": "ok",
       "objects": 1,
