@@ -84,6 +84,8 @@ export interface ShopOrder {
     status: OrderStatus;
     trackingNumber: string;
     statusChangedAt: string | null;
+    /** Première demande de rétractation rattachée à la commande (`src/lib/shop/withdrawals.ts`), ou `null`. */
+    withdrawalRequestedAt: string | null;
 }
 
 /** Commande payée, telle qu'extraite d'une session Stripe Checkout. */
@@ -168,6 +170,11 @@ async function ensureTables(database: ShopDatabase): Promise<void> {
         )`,
     );
     await database.execute(`CREATE INDEX IF NOT EXISTS ${ORDERS}_mode ON ${ORDERS} (mode, created_at)`);
+    // POURQUOI : la colonne est arrivée après la création de la table en production.
+    const orderColumns = await database.execute(`PRAGMA table_info(${ORDERS})`);
+    if (!Array.from(orderColumns.rows).some((column) => column.name === 'withdrawal_requested_at')) {
+        await database.execute(`ALTER TABLE ${ORDERS} ADD COLUMN withdrawal_requested_at TEXT`);
+    }
     preparedDatabases.add(database);
 }
 
@@ -532,6 +539,7 @@ function rowToOrder(row: Record<string, unknown>): ShopOrder {
         status: String(row.status) as OrderStatus,
         trackingNumber: String(row.tracking_number ?? ''),
         statusChangedAt: row.status_changed_at == null ? null : String(row.status_changed_at),
+        withdrawalRequestedAt: row.withdrawal_requested_at == null ? null : String(row.withdrawal_requested_at),
     };
 }
 
@@ -593,6 +601,31 @@ export async function listOrders(mode: ShopMode, limit = 300, database?: ShopDat
         args: [mode, Math.min(Math.max(Math.trunc(limit), 1), 1000)],
     });
     return Array.from(result.rows, rowToOrder);
+}
+
+/**
+ * Signale sur une commande qu'une rétractation a été demandée (badge de `/admin/boutique/commandes`).
+ *
+ * POURQUOI la première date seulement : le délai de remboursement court à partir de la première demande.
+ *
+ * @param mode - Jeu de données.
+ * @param id - Identifiant de la commande (session Stripe).
+ * @param requestedAt - Instant de la demande (ISO).
+ * @param database - Base (par défaut, Turso).
+ * @returns `true` si la commande existait et n'avait pas encore de demande.
+ */
+export async function markOrderWithdrawalRequested(
+    mode: ShopMode,
+    id: string,
+    requestedAt: string,
+    database?: ShopDatabase,
+): Promise<boolean> {
+    const target = await requireDatabase(database);
+    const result = await target.execute({
+        sql: `UPDATE ${ORDERS} SET withdrawal_requested_at = ? WHERE mode = ? AND id = ? AND withdrawal_requested_at IS NULL`,
+        args: [requestedAt, mode, id],
+    });
+    return (result.rowsAffected ?? 0) > 0;
 }
 
 /**

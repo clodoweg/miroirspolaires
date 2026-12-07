@@ -3,7 +3,8 @@
  *
  * Responsabilité : lister les commandes payées (`GET /api/admin/shop/orders`), enregistrées automatiquement au
  * paiement, les filtrer (à traiter, précommandes, terminées) et les faire avancer : point relais envoyé avec son
- * numéro de suivi, remise en main propre faite, annulation (`POST /api/admin/shop/orders/:id`).
+ * numéro de suivi, remise en main propre faite, annulation (`POST /api/admin/shop/orders/:id`). Une commande visée par
+ * une demande de rétractation (`/boutique/retractation`) porte un badge daté.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
@@ -193,6 +194,15 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                                         <span className="rounded-full border border-mp-accent/40 bg-mp-accent/15 px-2 py-0.5 text-[11px] text-mp-accent">
                                             Précommande
                                             {order.preorderMonth ? ` · ${formatMonth(order.preorderMonth)}` : ''}
+                                        </span>
+                                    )}
+                                    {order.withdrawalRequestedAt && (
+                                        <span
+                                            className="rounded-full border border-mp-astro-red/40 bg-mp-astro-red/10 px-2 py-0.5 text-[11px] text-mp-astro-red"
+                                            title="Demande reçue par /boutique/retractation : remboursement au plus tard 14 jours après."
+                                        >
+                                            Rétractation demandée le{' '}
+                                            {dateFormat.format(new Date(order.withdrawalRequestedAt))}
                                         </span>
                                     )}
                                     <span className="text-xs text-mp-text-muted">
