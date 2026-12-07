@@ -22,6 +22,7 @@ import { rehypeFigure } from '@/plugins/rehype-figure.mjs';
 import { rehypeImageLoading } from '@/plugins/rehype-image-loading.mjs';
 import { rehypeMasonry } from '@/plugins/rehype-masonry.mjs';
 import { rehypeProbeDimensions } from '@/plugins/rehype-probe-dimensions.mjs';
+import { rehypeYoutubeFacade } from '@/plugins/rehype-youtube-facade.mjs';
 
 export type PreviewSection = 'blog' | 'voyages';
 
@@ -186,6 +187,7 @@ export async function renderArticlePreview(draft: ArticlePreviewDraft): Promise<
         rehypeMasonry,
         rehypeImageLoading,
         rehypeFigure,
+        rehypeYoutubeFacade,
         rehypeLocalPreviewImages,
     ] as unknown as MarkdownProcessorOptions['rehypePlugins'];
     const processor = await createMarkdownProcessor({ rehypePlugins });

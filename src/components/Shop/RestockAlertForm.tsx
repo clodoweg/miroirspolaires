@@ -102,7 +102,7 @@ export const RestockAlertForm: React.FC<RestockAlertFormProps> = ({ variant = 'r
             </button>
             <p className="text-[11px] text-mp-text-muted">
                 Votre adresse ne sert qu’à cette alerte et est effacée après l’envoi.{' '}
-                <a href="/mentions-legales#alertes-stock" className="underline hover:text-mp-accent">
+                <a href="/confidentialite#alertes-stock" className="underline hover:text-mp-accent">
                     En savoir plus
                 </a>
             </p>

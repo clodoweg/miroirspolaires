@@ -1,0 +1,52 @@
+---
+/**
+ * @file src/pages/boutique/retractation.astro
+ * @description Fonction de rétractation en ligne (directive (UE) 2023/2673, article 11 bis de la directive
+ * 2011/83/UE) : rappel du droit de rétractation et formulaire `WithdrawalForm`, qui envoie la déclaration à
+ * `POST /api/shop/withdrawal`. Liée seulement depuis l'article 5 des CGV, avec le libellé
+ * « Se rétracter du contrat ici » (choix de l'auteur : ni pied de page ni page de confirmation).
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import { WithdrawalForm } from "@/components/Shop/WithdrawalForm";
+import { isBoutiqueEnabled } from "@/config/shop";
+import { getPageSeo } from "@/config/page-seo";
+
+export const prerender = false;
+
+// POURQUOI : même règle que les CGV, la fonction de rétractation n'existe que si la boutique est active.
+if (!isBoutiqueEnabled()) {
+    return Astro.redirect("/404");
+}
+
+const pageSeo = getPageSeo("/boutique/retractation");
+const today = new Date().toISOString().slice(0, 10);
+---
+
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Rétractation">
+    <main class="container-mp pb-16">
+        <PageHeader title="Se rétracter d’un achat" align="center" />
+        <div class="mx-auto flex max-w-screen-md flex-col gap-8">
+            <div class="prose prose-lg prose-slate prose-headings:text-mp-text-heading prose-strong:text-mp-text-heading prose-p:text-mp-text-body max-w-none">
+                <p>
+                    Vous disposez de <strong>14 jours à compter de la réception du livre</strong> pour vous rétracter,
+                    sans avoir à vous justifier. Remplissez le formulaire ci-dessous : après confirmation, vous recevez
+                    par e-mail un accusé de réception daté.
+                </p>
+                <p>
+                    Renvoyez ensuite le livre dans les 14 jours suivant votre demande. Le remboursement, frais de
+                    livraison initiaux compris, intervient au plus tard 14 jours après votre demande, par le même moyen
+                    de paiement (<a href="/cgv#retractation">article 5 des CGV</a>). Un livre dédicacé à votre demande
+                    est exclu du droit de rétractation (<a href="/cgv#dedicace">détails</a>) ; vous pouvez tout de même
+                    envoyer le formulaire, nous reviendrons vers vous.
+                </p>
+                <p>
+                    Vous pouvez aussi vous rétracter par e-mail à{" "}
+                    <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a> ou avec le{" "}
+                    <a href="/cgv#formulaire-retractation">formulaire type des CGV</a>.
+                </p>
+            </div>
+            <WithdrawalForm client:idle today={today} />
+        </div>
+    </main>
+</BaseLayout>

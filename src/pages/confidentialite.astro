@@ -1,0 +1,204 @@
+---
+/**
+ * Politique de confidentialité : traitements de données personnelles du site (RGPD, articles 13 et 14),
+ * services tiers, stockage local, durées de conservation et droits. Les formulaires et la façade YouTube
+ * renvoient à ses ancres (`#contact`, `#lettre-information`, `#alertes-stock`, `#commandes`, `#retractation`,
+ * `#videos-youtube`, `#mesure-audience`).
+ *
+ * WARNING: à tenir à jour à chaque nouveau service tiers (voir aussi `CSP_DIRECTIVES` dans
+ * `src/integrations/security-headers.mjs`) ou nouveau formulaire.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import AnalyticsOptOut from "@/components/Privacy/AnalyticsOptOut.astro";
+import { isBoutiqueEnabled } from "@/config/shop";
+import { getPageSeo } from "@/config/page-seo";
+
+const boutiqueActive = isBoutiqueEnabled();
+const pageSeo = getPageSeo("/confidentialite");
+---
+
+<BaseLayout title={pageSeo.title} description={pageSeo.description} breadcrumbLabel="Confidentialité">
+    <main class="container-mp pb-16">
+        <PageHeader title="Politique de confidentialité" align="center" />
+        <article class="prose prose-lg prose-slate prose-headings:text-mp-text-heading prose-strong:text-mp-text-heading max-w-screen-md mx-auto prose-headings:font-serif prose-headings:font-normal prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4 prose-p:text-mp-text-body">
+            <p class="text-xs text-mp-text-muted italic">Dernière mise à jour : décembre 2026</p>
+
+            <h2 id="responsable">Responsable du traitement</h2>
+            <p>
+                Les données personnelles collectées sur ce site sont traitées par <strong>Julien Bourdette EI</strong>{" "}
+                (Miroirs Polaires), dont les coordonnées figurent dans les{" "}
+                <a href="/mentions-legales#vendeur">mentions légales</a>. Pour toute question ou demande sur vos
+                données, utilisez le <a href="/a-propos#contact">formulaire de contact</a> ou écrivez à{" "}
+                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a>.
+            </p>
+            <p>
+                En bref : le site ne dépose aucun cookie publicitaire ou de pistage, ne revend ni ne cède aucune donnée,
+                et ne collecte que ce qui est nécessaire au service que vous demandez.
+            </p>
+
+            <h2 id="mesure-audience">Mesure d'audience</h2>
+            <p>
+                Le site mesure sa fréquentation avec{" "}
+                <a href="https://umami.is" rel="external noopener">
+                    Umami
+                </a>
+                , installé sur un serveur dédié au site (umami.miroirspolaires.fr, hébergé par Vercel). Umami ne dépose
+                aucun cookie, ne conserve pas votre adresse IP, ne vous suit pas d'un site à l'autre et ne produit que
+                des statistiques agrégées : pages vues, pages d'origine, type d'appareil et de navigateur, pays et ville
+                approximative (déduits de l'adresse IP au moment de la visite). Ces statistiques servent uniquement à
+                améliorer le site et ne sont partagées avec personne. La base légale est l'intérêt légitime de l'éditeur
+                à connaître l'audience de son site.
+            </p>
+            <p>
+                Vous pouvez vous y opposer à tout moment : le choix est mémorisé dans votre navigateur. Umami ne mesure
+                pas non plus les visites des navigateurs qui envoient le signal « Do Not Track ».
+            </p>
+            <AnalyticsOptOut />
+
+            <h2 id="contact">Formulaire de contact</h2>
+            <p>
+                Le formulaire de contact recueille votre nom, votre adresse e-mail et votre message, pour vous répondre.
+                Ces informations sont transmises par le service <strong>Web3Forms</strong>, qui les relaie par e-mail.
+                Le formulaire est protégé contre les robots par <strong>Cloudflare Turnstile</strong>, qui analyse des
+                informations techniques de votre navigateur (dont l'adresse IP) sans déposer de cookie publicitaire. La
+                base légale est l'intérêt légitime à répondre aux messages reçus.
+            </p>
+            <p>
+                Les messages sont conservés le temps de l'échange, puis au plus trois ans après le dernier contact, sauf
+                s'ils sont liés à une commande (voir ci-dessous).
+            </p>
+
+            <h2 id="lettre-information">Lettre d'information</h2>
+            <p>
+                Si vous vous abonnez sur la page <a href="/newsletter">S'abonner</a>, votre adresse e-mail sert
+                uniquement à vous prévenir des nouvelles publications du site (articles, galeries de photos de voyage,
+                astrophotographies, vidéos). L'inscription n'est effective qu'après confirmation par le lien reçu par
+                e-mail. La base légale est votre consentement, que vous pouvez retirer à tout moment.
+            </p>
+            <p>
+                Les adresses sont conservées et les e-mails envoyés par{" "}
+                <a href="https://resend.com" rel="external noopener">
+                    Resend
+                </a>{" "}
+                tant que vous restez abonné. Chaque e-mail contient un lien de désinscription en un clic. Après une
+                désinscription, l'adresse reste marquée « désinscrite » chez Resend pour qu'aucun envoi ne vous
+                parvienne plus ; vous pouvez demander son effacement complet. Pour limiter les abus, une empreinte
+                irréversible de l'adresse et de la connexion est gardée au plus 24 heures après une demande
+                d'inscription.
+            </p>
+
+            <h2 id="alertes-stock">Alertes de retour en stock</h2>
+            <p>
+                Quand le livre est épuisé, vous pouvez laisser votre adresse e-mail pour être prévenu de son retour. Un
+                e-mail vous demande d'abord de confirmer : sans confirmation, l'adresse n'est pas enregistrée. Une fois
+                confirmée, elle est conservée dans la base de données du site (hébergée par Turso), utilisée une seule
+                fois pour l'e-mail de retour en stock, envoyé par Resend, puis effacée. Elle n'est ni cédée ni utilisée
+                pour une lettre d'information. La base légale est votre consentement ; pour faire supprimer l'adresse
+                avant l'envoi, utilisez le <a href="/a-propos#contact">formulaire de contact</a>.
+            </p>
+
+            {boutiqueActive && (
+                <>
+                    <h2 id="commandes">Commandes de la boutique</h2>
+                    <p>
+                        Les données collectées lors d'une commande (nom, adresse de livraison ou point relais, e-mail,
+                        téléphone), leurs destinataires (Stripe, Mondial Relay, Resend, Turso, Vercel), leur durée de
+                        conservation et la base légale sont décrits à l'article 7 des{" "}
+                        <a href="/cgv#donnees-personnelles">conditions générales de vente</a>. Le paiement s'effectue
+                        sur la page de <strong>Stripe</strong> : le site n'a jamais accès aux numéros de carte. Le choix
+                        du point relais charge le widget de <strong>Mondial Relay</strong>, qui utilise des
+                        bibliothèques servies par Google (ajax.googleapis.com) et unpkg, et une carte{" "}
+                        <strong>OpenStreetMap</strong>.
+                    </p>
+                    <h2 id="retractation">Demandes de rétractation</h2>
+                    <p>
+                        Le formulaire de rétractation en ligne (<a href="/cgv#retractation">article 5 des CGV</a>)
+                        recueille votre nom, votre e-mail, la date approximative de la commande et, si vous le
+                        souhaitez, un motif. Ces informations servent uniquement à traiter votre rétractation :
+                        retrouver la commande, vous envoyer l'accusé de réception (par Resend) et procéder au
+                        remboursement. Elles sont enregistrées dans la base du site (Turso) et conservées comme les
+                        données de commande. La base légale est l'obligation légale d'offrir une fonction de
+                        rétractation en ligne et l'exécution du contrat. Pour limiter les abus, seule une empreinte
+                        irréversible de votre connexion est gardée, jamais votre adresse IP.
+                    </p>
+                </>
+            )}
+
+            <h2 id="videos-youtube">Vidéos YouTube</h2>
+            <p>
+                Les vidéos du site sont hébergées par <strong>YouTube</strong> (Google). Elles s'affichent d'abord sous
+                forme d'aperçu, sans aucune requête vers Google. Le lecteur YouTube n'est chargé que si vous cliquez sur
+                « Lire », depuis le domaine youtube-nocookie.com. Google reçoit alors votre adresse IP et peut déposer
+                des cookies ou des identifiants, selon sa{" "}
+                <a href="https://policies.google.com/privacy?hl=fr" rel="external noopener">
+                    propre politique de confidentialité
+                </a>
+                . Ce clic vaut consentement pour la vidéo concernée.
+            </p>
+
+            <h2 id="services-tiers">Autres services tiers</h2>
+            <p>
+                Certaines pages chargent des ressources depuis des services extérieurs, qui reçoivent alors votre
+                adresse IP, comme pour toute page web :
+            </p>
+            <ul>
+                <li>
+                    les images du site, servies par <strong>Cloudflare</strong> (R2 et Workers) ;
+                </li>
+                <li>
+                    les pages d'objets du ciel, de catalogues et la carte du ciel : fonds de ciel et données du Centre
+                    de Données astronomiques de Strasbourg (CDS) et, en cas d'indisponibilité, de ses miroirs (ESA,
+                    NASA, observatoires partenaires) ;
+                </li>
+                <li>les drapeaux des pays, servis par flagcdn.com.</li>
+            </ul>
+            <p>Aucun de ces services ne reçoit de donnée que vous auriez saisie.</p>
+
+            <h2 id="stockage-local">Cookies et stockage local</h2>
+            <p>
+                Le site ne dépose aucun cookie de pistage. Il enregistre dans votre navigateur (stockage local), sans
+                les transmettre, vos seules préférences : thème clair ou sombre, réglages de la carte du ciel et des
+                recommandations (lieu d'observation, matériel), panneaux ouverts ou fermés, et le refus de la mesure
+                d'audience. Ces informations, strictement nécessaires aux fonctions que vous utilisez, ne demandent pas
+                de consentement ; vous pouvez les effacer depuis les réglages de votre navigateur.
+            </p>
+            <p>
+                Votre position n'est lue que si vous cliquez sur le bouton de géolocalisation, avec l'autorisation de
+                votre navigateur. Pour calculer les objets visibles, la page de recommandations envoie au serveur des
+                coordonnées arrondies, qui ne sont pas enregistrées.
+            </p>
+
+            <h2 id="hebergement">Hébergement et journaux techniques</h2>
+            <p>
+                Le site est hébergé par <strong>Vercel</strong>. Comme tout hébergeur, Vercel enregistre des journaux
+                techniques (adresse IP, page demandée, date, navigateur) pour la sécurité du service et la protection
+                contre les abus, pour une durée limitée. La base légale est l'intérêt légitime à sécuriser le site.
+            </p>
+
+            <h2 id="transferts">Transferts hors de l'Union européenne</h2>
+            <p>
+                Plusieurs prestataires (Vercel, Cloudflare, Resend, Stripe, Google) sont établis aux États-Unis. Les
+                transferts de données sont encadrés par le cadre de protection des données UE–États-Unis ou par les
+                clauses contractuelles types de la Commission européenne.
+            </p>
+
+            <h2 id="droits">Vos droits</h2>
+            <p>
+                Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation, d'opposition et de
+                portabilité de vos données, ainsi que du droit de retirer à tout moment un consentement donné et de
+                définir des directives sur leur sort après votre décès. Pour les exercer, utilisez le{" "}
+                <a href="/a-propos#contact">formulaire de contact</a> ou écrivez à{" "}
+                <a href="mailto:boutique@miroirspolaires.fr">boutique@miroirspolaires.fr</a> ; une réponse vous est
+                apportée dans un délai d'un mois.
+            </p>
+            <p>
+                Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser une réclamation à la CNIL (
+                <a href="https://www.cnil.fr/fr/plaintes" rel="external noopener">
+                    www.cnil.fr
+                </a>
+                ).
+            </p>
+        </article>
+    </main>
+</BaseLayout>

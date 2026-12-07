@@ -1,11 +1,21 @@
 ---
 /**
  * Umami Analytics Script
+ *
+ * POURQUOI `data-do-not-track` : la politique de confidentialité (`/confidentialite#mesure-audience`) annonce
+ * que les navigateurs envoyant « Do Not Track » ne sont pas mesurés ; le refus explicite passe par
+ * `AnalyticsOptOut.astro` (clé `umami.disabled`, lue par le script).
  */
 const scriptUrl = import.meta.env.PUBLIC_UMAMI_SCRIPT_URL;
 const websiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
 ---
 
 {scriptUrl && websiteId && (
-    <script defer src={scriptUrl} data-website-id={websiteId} data-domains="www.miroirspolaires.fr" />
+    <script
+        defer
+        src={scriptUrl}
+        data-website-id={websiteId}
+        data-domains="www.miroirspolaires.fr"
+        data-do-not-track="true"
+    />
 )}

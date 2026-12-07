@@ -93,6 +93,16 @@ const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
             </button>
         </div>
 
+        {/* POURQUOI : information au moment de la collecte (RGPD, article 13). */}
+        <p class="text-xs text-mp-text-muted">
+            Votre nom, votre e-mail et votre message servent uniquement à vous répondre. Ils sont transmis par le
+            service Web3Forms et le formulaire est protégé contre les robots par Cloudflare Turnstile. Ils sont
+            conservés au plus trois ans après notre dernier échange.{" "}
+            <a href="/confidentialite#contact" class="underline hover:text-mp-text-primary">
+                En savoir plus sur vos données et vos droits
+            </a>
+        </p>
+
         <!-- Feedback Messages - Now using data-state attribute -->
         <div
             id="result"
