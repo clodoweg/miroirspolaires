@@ -1,0 +1,31 @@
+---
+/**
+ * Bouton de refus de la mesure d'audience Umami (politique de confidentialité).
+ *
+ * POURQUOI : l'exemption de consentement de la CNIL pour la mesure d'audience suppose que le visiteur
+ * puisse s'y opposer. Le script Umami ne mesure rien quand `localStorage['umami.disabled']` est défini ;
+ * ce choix reste dans le navigateur, sans cookie ni requête.
+ */
+import { UMAMI_OPT_OUT_KEY } from "@/lib/analytics-opt-out";
+---
+
+<div class="not-prose my-6 space-y-3" data-analytics-opt-out data-storage-key={UMAMI_OPT_OUT_KEY}>
+    <p class="text-sm text-mp-text-body" data-analytics-opt-out-status aria-live="polite">
+        Le refus de la mesure d'audience nécessite JavaScript.
+    </p>
+    <button
+        type="button"
+        hidden
+        data-analytics-opt-out-toggle
+        class="min-h-touch rounded-full border border-mp-border-light px-6 text-xs font-medium uppercase tracking-widest text-mp-text-heading transition-colors duration-300 mouse:hover:border-mp-accent"
+    ></button>
+</div>
+
+<script>
+    import { initAnalyticsOptOut } from "@/lib/analytics-opt-out";
+
+    const initAll = () =>
+        document.querySelectorAll<HTMLElement>("[data-analytics-opt-out]").forEach(initAnalyticsOptOut);
+    initAll();
+    document.addEventListener("astro:page-load", initAll);
+</script>

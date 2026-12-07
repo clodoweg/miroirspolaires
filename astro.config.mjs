@@ -7,6 +7,7 @@ import { rehypeFigure } from './src/plugins/rehype-figure.mjs';
 import { rehypeImageLoading } from './src/plugins/rehype-image-loading.mjs';
 import { rehypeMasonry } from './src/plugins/rehype-masonry.mjs';
 import { rehypeProbeDimensions } from './src/plugins/rehype-probe-dimensions.mjs';
+import { rehypeYoutubeFacade } from './src/plugins/rehype-youtube-facade.mjs';
 
 import sitemap from '@astrojs/sitemap';
 
@@ -87,6 +88,13 @@ export default defineConfig({
             ],
             [rehypeImageLoading, { sourceDigest: fileDigest('./src/plugins/rehype-image-loading.mjs') }],
             [rehypeFigure, { sourceDigest: fileDigest('./src/plugins/rehype-figure.mjs') }],
+            [
+                rehypeYoutubeFacade,
+                {
+                    sourceDigest: fileDigest('./src/plugins/rehype-youtube-facade.mjs'),
+                    sharedDigest: fileDigest('./src/lib/youtube.mjs'),
+                },
+            ],
         ],
     },
     output: 'static',

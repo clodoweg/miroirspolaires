@@ -346,6 +346,46 @@ html.dark {
     .container-mp {
         @apply mx-auto w-full max-w-container px-4;
     }
+
+    /* === Façade YouTube (YouTubeFacade.astro, rehype-youtube-facade.mjs, scripts/youtube-facade.ts) === */
+    /* POURQUOI : classes brutes et non utilitaires, car le plugin rehype et le script client produisent ce
+       balisage hors des fichiers scannés par Tailwind. */
+    .youtube-facade {
+        @apply my-8 w-full;
+    }
+
+    .youtube-facade-screen {
+        @apply relative aspect-video w-full overflow-hidden rounded-lg border border-mp-border bg-mp-bg-secondary;
+    }
+
+    .youtube-facade-poster {
+        @apply absolute inset-0 h-full w-full object-cover;
+    }
+
+    .youtube-facade-play {
+        @apply absolute inset-0 flex w-full cursor-pointer flex-col items-center justify-center gap-3 p-4 text-center text-mp-text-heading;
+        @apply transition-colors duration-300 mouse:hover:bg-mp-bg/20;
+    }
+
+    .youtube-facade-play svg {
+        @apply h-touch-comfort w-touch-comfort rounded-full border border-mp-border-accent bg-mp-bg/80 p-3 text-mp-accent shadow-lg backdrop-blur-md;
+    }
+
+    .youtube-facade-play span {
+        @apply rounded-sm bg-mp-bg/80 px-3 py-1 text-sm backdrop-blur-md;
+    }
+
+    .youtube-facade-notice {
+        @apply mt-2 text-xs text-mp-text-muted;
+    }
+
+    .youtube-facade-notice a {
+        @apply underline mouse:hover:text-mp-text-primary;
+    }
+
+    .youtube-facade-frame {
+        @apply absolute inset-0 h-full w-full border-0;
+    }
 }
 
 /* === Prose (contenu éditorial) === */
