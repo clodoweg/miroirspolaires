@@ -193,11 +193,18 @@ export const PAGE_SEO_DEFINITIONS: readonly PageSeoDefinition[] = [
             "Conditions Générales de Vente (CGV) du site Miroirs Polaires applicables à l'achat du livre d'art et aux livraisons.",
     },
     {
+        path: '/confidentialite',
+        label: 'Confidentialité',
+        title: 'Politique de confidentialité',
+        description:
+            'Données personnelles sur Miroirs Polaires : mesure d’audience sans cookie, formulaire de contact, lettre d’information, commandes, vidéos YouTube, stockage local et vos droits.',
+    },
+    {
         path: '/mentions-legales',
         label: 'Mentions légales',
         title: 'Mentions légales',
         description:
-            'Mentions légales du site Miroirs Polaires : éditeur, hébergement, propriété intellectuelle des astrophotographies et photos de voyage, données personnelles et contact.',
+            'Mentions légales du site Miroirs Polaires : éditeur, hébergement, propriété intellectuelle des astrophotographies et photos de voyage, médiation et contact.',
     },
 ];
 

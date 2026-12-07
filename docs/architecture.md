@@ -102,6 +102,7 @@ Aucun plugin remark. `rehypePlugins`, dans cet ordre :
 2. `rehypeMasonry` — groupes d'images → grille `<picture>` ; recopie width/height (d'où l'ordre), légendes en `data-caption-safe-markup`, script de repli vers R2 si le worker échoue. Exclut les images 360°.
 3. `rehypeImageLoading` — seule la 1re image du corps est `eager`, les suivantes `lazy` + `fetchpriority=low` ; réécrit `/assets/`. Images 360° (alt commençant par `360:` ou src contenant `#360`) → URL R2 directe pour Pannellum.
 4. `rehypeFigure` — `<figure>` / `<figcaption>`.
+5. `rehypeYoutubeFacade` — remplace toute `<iframe>` YouTube (et son enveloppe 16:9) par la façade de `src/lib/youtube.mjs` : bouton et mention, sans requête vers Google ; `src/scripts/youtube-facade.ts` (importé par `BaseLayout.astro`) charge `youtube-nocookie.com` au clic. Les pages vidéo utilisent le composant `YouTubeFacade.astro`, avec la vignette locale.
 
 ## Carte du ciel
 

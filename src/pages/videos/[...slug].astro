@@ -5,6 +5,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import ContentNavigation from "@/components/ContentNavigation.astro";
 import { resolveImage } from "@/utils/imageService";
+import YouTubeFacade from "@/components/UI/YouTubeFacade.astro";
 import { generateVideoSchema } from "@/utils/seo";
 
 export async function getStaticPaths() {
@@ -25,20 +26,6 @@ export async function getStaticPaths() {
 
 const { entry, prevVideo, nextVideo } = Astro.props;
 const { Content } = await render(entry);
-
-// Helper to get embed URL from watch URL or already embed
-function getEmbedUrl(url: string) {
-    if (url.includes("embed/")) return url;
-    let videoId = "";
-    if (url.includes("v=")) {
-        videoId = url.split("v=")[1].split("&")[0];
-    } else if (url.includes("youtu.be/")) {
-        videoId = url.split("youtu.be/")[1].split("?")[0];
-    }
-    return `https://www.youtube.com/embed/${videoId}`;
-}
-
-const embedUrl = getEmbedUrl(entry.data.videoUrl);
 
 // Resolve video thumbnail for Open Graph
 const resolvedImage = resolveImage(entry.data.image);
@@ -84,19 +71,13 @@ import MobileFloatingMenu from "@/components/MobileFloatingMenu.astro";
                 <Content />
             </div>
 
-            {/* Video Embed */}
-            <div class="rounded-lg overflow-hidden shadow-lg aspect-video bg-mp-ui-black mb-16">
-                <iframe
-                    width="100%"
-                    height="100%"
-                    src={embedUrl}
-                    title={entry.data.title}
-                    loading="lazy"
-                    referrerpolicy="strict-origin-when-cross-origin"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowfullscreen
-                ></iframe>
-            </div>
+            {/* POURQUOI : façade plutôt qu'iframe, YouTube ne se charge qu'au clic (traceurs soumis à consentement). */}
+            <YouTubeFacade
+                video={entry.data.videoUrl}
+                title={entry.data.title}
+                poster={resolvedImage}
+                class="mt-0 mb-16"
+            />
         </div>
 
         <ContentNavigation

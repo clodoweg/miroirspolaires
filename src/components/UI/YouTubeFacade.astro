@@ -1,0 +1,57 @@
+---
+/**
+ * Façade d'une vidéo YouTube : vignette locale, bouton de lecture et mention de confidentialité.
+ * Le lecteur (`youtube-nocookie.com`) n'est chargé qu'au clic par `src/scripts/youtube-facade.ts`,
+ * importé par `BaseLayout.astro`. Même structure que le plugin `rehype-youtube-facade.mjs`.
+ */
+import type { ImageMetadata } from "astro";
+import AppImage from "@/components/UI/AppImage.astro";
+import {
+    YOUTUBE_FACADE_CLASSES,
+    YOUTUBE_FACADE_NOTICE,
+    YOUTUBE_PLAY_ICON_PATH,
+    YOUTUBE_PRIVACY_HREF,
+    buildYoutubePlayLabel,
+    extractYoutubeVideoId,
+    isYoutubeVideoId,
+} from "@/lib/youtube.mjs";
+
+interface Props {
+    /** URL de la vidéo (watch, youtu.be, embed…) ou identifiant seul. */
+    video: string;
+    title: string;
+    /** Vignette servie par le site (jamais `i.ytimg.com`, qui transmettrait l'IP à Google). */
+    poster?: ImageMetadata | string;
+    class?: string;
+}
+
+const { video, title, poster, class: className } = Astro.props;
+const videoId = isYoutubeVideoId(video) ? video : extractYoutubeVideoId(video);
+if (!videoId) throw new Error(`YouTubeFacade : URL YouTube non reconnue pour « ${title} » (${video})`);
+---
+
+<figure class:list={[YOUTUBE_FACADE_CLASSES.root, className]} data-youtube-id={videoId} data-youtube-title={title}>
+    <div class={YOUTUBE_FACADE_CLASSES.screen}>
+        {poster && (
+            <AppImage
+                src={poster}
+                alt=""
+                width={1200}
+                aspectRatio="16/9"
+                class={YOUTUBE_FACADE_CLASSES.poster}
+                zoomable={false}
+                disableAnimation={true}
+                sizes="(max-width: 1023px) 100vw, 1024px"
+            />
+        )}
+        <button type="button" class={YOUTUBE_FACADE_CLASSES.play} aria-label={buildYoutubePlayLabel(title)}>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                <path d={YOUTUBE_PLAY_ICON_PATH}></path>
+            </svg>
+            <span>{title}</span>
+        </button>
+    </div>
+    <figcaption class={YOUTUBE_FACADE_CLASSES.notice}>
+        {YOUTUBE_FACADE_NOTICE} <a href={YOUTUBE_PRIVACY_HREF}>En savoir plus</a>
+    </figcaption>
+</figure>

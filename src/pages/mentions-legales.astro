@@ -18,10 +18,10 @@ const pageSeo = getPageSeo("/mentions-legales");
         <article class="prose prose-lg prose-slate prose-headings:text-mp-text-heading prose-strong:text-mp-text-heading max-w-screen-md mx-auto prose-headings:font-serif prose-headings:font-normal prose-h2:text-2xl prose-h2:mt-10 prose-h2:mb-4 prose-p:text-mp-text-body">
             <h2>Éditeur du site</h2>
             <p id="vendeur">
-                Le site <strong>Miroirs Polaires</strong> est édité par <strong>Julien Bourdette EI</strong>
-                (Miroirs Polaires), entrepreneur individuel, immatriculé au RCS de Versailles sous le numéro 131 071 136
-                (SIRET 131 071 136 00017), établi 52 rue de Versailles, 78470 Saint-Rémy-lès-Chevreuse. TVA non
-                applicable, article 293 B du Code général des impôts.
+                Le site <strong>Miroirs Polaires</strong> est édité par <strong>Julien Bourdette EI</strong> (Miroirs
+                Polaires), entrepreneur individuel, immatriculé au RCS de Versailles sous le numéro 131 071 136 (SIRET
+                131 071 136 00017), établi 52 rue de Versailles, 78470 Saint-Rémy-lès-Chevreuse. TVA non applicable,
+                article 293 B du Code général des impôts.
             </p>
             <p>
                 Le site présente les astrophotographies, récits et photographies de voyage, articles et vidéos de son
@@ -48,8 +48,8 @@ const pageSeo = getPageSeo("/mentions-legales");
             </p>
             {/* POURQUOI : téléphone exigé par la LCEN ; numéro publié par Vercel sur vercel.com/legal/dmca-policy (décembre 2026). */}
             <p>
-                Les images sont distribuées via <strong>Cloudflare R2</strong>
-                (Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA).
+                Les images sont distribuées via <strong>Cloudflare R2</strong> (Cloudflare, Inc., 101 Townsend St, San
+                Francisco, CA 94107, USA).
             </p>
 
             <h2>Propriété intellectuelle</h2>
@@ -96,74 +96,13 @@ const pageSeo = getPageSeo("/mentions-legales");
                 et distribué sous licence GPLv3.
             </p>
 
-            <h2>Mesure d'audience</h2>
+            <h2 id="donnees-personnelles">Données personnelles et cookies</h2>
             <p>
-                Le site utilise{" "}
-                <a href="https://umami.is" rel="external noopener">
-                    Umami
-                </a>
-                , une solution de mesure d'audience sans cookie, qui ne conserve pas l'adresse IP des visiteurs et ne
-                produit que des statistiques agrégées. Elle est hébergée par Vercel (États-Unis, transferts encadrés par
-                les clauses contractuelles types de la Commission européenne). Ces statistiques ne sont partagées avec
-                personne.
+                Le site ne dépose aucun cookie de pistage. Les données personnelles traitées (mesure d'audience,
+                formulaire de contact, lettre d'information, alertes de retour en stock
+                {boutiqueActive && <>, commandes</>}, vidéos YouTube), leurs destinataires, leurs durées de conservation
+                et vos droits sont décrits dans la <a href="/confidentialite">politique de confidentialité</a>.
             </p>
-
-            {boutiqueActive && (
-                <>
-                    <h2 id="commandes">Commandes de la boutique</h2>
-                    <p>
-                        Les données collectées lors d'une commande (nom, adresse de livraison, e-mail, téléphone), leurs
-                        destinataires, leur durée de conservation et vos droits sont décrits à l'article 7 des{" "}
-                        <a href="/cgv#donnees-personnelles">conditions générales de vente</a>.
-                    </p>
-                </>
-            )}
-
-            <h2 id="alertes-stock">Alertes de retour en stock</h2>
-            <p>
-                Quand le livre est épuisé, vous pouvez laisser votre adresse e-mail pour être prévenu de son retour. Un
-                e-mail vous demande d'abord de confirmer : sans confirmation, l'adresse n'est pas enregistrée. Une fois
-                confirmée, elle sert uniquement à cet envoi : elle est conservée dans la base de données du site
-                (hébergée par Turso), utilisée une seule fois pour l'e-mail de retour en stock, envoyé par le service
-                Resend, puis effacée. Elle n'est ni cédée ni utilisée pour une lettre d'information. Pour la faire
-                supprimer avant l'envoi, écrivez via le <a href="/a-propos#contact">formulaire de contact</a>.
-            </p>
-
-            <h2 id="lettre-information">Lettre d'information</h2>
-            <p>
-                Si vous vous abonnez sur la page <a href="/newsletter">S'abonner</a>, votre adresse e-mail est utilisée
-                uniquement pour vous prévenir des nouvelles publications du site (articles, galeries de photos de
-                voyage, astrophotographies, vidéos). L'inscription n'est effective qu'après confirmation par le lien
-                reçu par e-mail. La base légale est votre consentement.
-            </p>
-            <p>
-                Les adresses sont conservées et les e-mails envoyés par{" "}
-                <a href="https://resend.com" rel="external noopener">
-                    Resend
-                </a>{" "}
-                (États-Unis, encadré par les clauses contractuelles types de la Commission européenne), tant que vous
-                restez abonné. Chaque e-mail contient un lien de désinscription en un clic. Vous pouvez aussi demander
-                l'accès, la rectification ou la suppression de vos données via la page{" "}
-                <a href="/a-propos#contact">contact</a>, et adresser une réclamation à la CNIL (
-                <a href="https://www.cnil.fr" rel="external noopener">
-                    www.cnil.fr
-                </a>
-                ).
-            </p>
-
-            <h2>Cookies</h2>
-            <p>
-                Aucun cookie de tracking n'est déposé. Seuls des cookies techniques strictement nécessaires (préférences
-                d'affichage) peuvent être stockés localement dans votre navigateur.
-            </p>
-            {boutiqueActive && (
-                <p>
-                    Sur la page du livre, le choix du point relais charge le widget de <strong>Mondial Relay</strong> et
-                    une carte <strong>OpenStreetMap</strong> ; le paiement s'effectue sur la page de{" "}
-                    <strong>Stripe</strong>. Ces services reçoivent votre adresse IP et appliquent leur propre politique
-                    de confidentialité.
-                </p>
-            )}
         </article>
     </main>
 </BaseLayout>
