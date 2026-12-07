@@ -2,12 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     escapeHtml,
+    formatWithdrawalDate,
     notifyAuthorOfNewOrder,
+    notifyAuthorOfWithdrawal,
     notifyAuthorOfPickupRequest,
     sendPickupCodeToBuyer,
     sendRestockConfirmationEmail,
     sendRestockEmails,
+    sendWithdrawalAcknowledgement,
 } from './pickup-mailer';
+import type { Withdrawal } from './withdrawals';
 import type { PickupRequest } from './pickup-codes';
 
 const REQUEST: PickupRequest = {
@@ -191,5 +195,80 @@ describe('pickup-mailer', () => {
             expect(await notifyAuthorOfNewOrder(ORDER)).toBe(false);
             expect(fetchMock).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe('e-mails de rétractation', () => {
+    const WITHDRAWAL: Withdrawal = {
+        id: '1a2b3c4d-0000-4000-8000-000000000000',
+        reference: 'RT-1A2B3C4D',
+        mode: 'live',
+        createdAt: '2026-12-07T10:24:00.000Z',
+        name: 'Camille <b>',
+        email: 'camille@example.org',
+        orderDate: '2026-12-01',
+        reason: '',
+        orderId: 'cs_live_abc',
+    };
+
+    beforeEach(() => {
+        vi.stubGlobal('fetch', fetchMock);
+        fetchMock.mockReset();
+        fetchMock.mockResolvedValue(new Response('{"id":"x"}', { status: 200 }));
+        vi.stubEnv('RESEND_API_KEY', 're_test');
+        vi.stubEnv('SHOP_NOTIFY_EMAIL', 'auteur@example.org');
+        vi.stubEnv('SHOP_EMAIL_FROM', '');
+        vi.stubEnv('SHOP_ADMIN_URL', 'https://admin.example.vercel.app/');
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('date la demande à l’heure de Paris', () => {
+        expect(formatWithdrawalDate('2026-12-07T10:24:00.000Z')).toBe('7 décembre 2026 à 11:24');
+    });
+
+    it('envoie à l’acheteur un accusé daté, échappé, sans dire si une commande a été retrouvée', async () => {
+        expect(await sendWithdrawalAcknowledgement(WITHDRAWAL, 'https://www.miroirspolaires.fr/')).toBe(true);
+        const body = sentBody();
+        expect(body.to).toEqual(['camille@example.org']);
+        expect(body.reply_to).toBe('auteur@example.org');
+        expect(body.subject).toContain('RT-1A2B3C4D');
+        const text = String(body.text);
+        expect(text).toContain('le 7 décembre 2026 à 11:24');
+        expect(text).toContain('Date de la commande : 1 décembre 2026');
+        expect(text).toContain('Motif : non indiqué');
+        expect(text).toContain('https://www.miroirspolaires.fr/mentions-legales#vendeur');
+        expect(text).not.toContain('cs_live_abc');
+        const html = String(body.html);
+        expect(html).toContain('Camille &lt;b&gt;');
+        expect(html).toContain('<a href="https://www.miroirspolaires.fr/cgv#dedicace">');
+    });
+
+    it('prévient l’auteur avec la commande rattachée, ou signale l’absence de correspondance', async () => {
+        expect(await notifyAuthorOfWithdrawal(WITHDRAWAL)).toBe(true);
+        let body = sentBody();
+        expect(body.to).toEqual(['auteur@example.org']);
+        expect(body.reply_to).toBe('camille@example.org');
+        expect(String(body.text)).toContain('Commande rattachée : cs_live_abc');
+        expect(String(body.html)).toContain('https://admin.example.vercel.app/admin/boutique/commandes');
+
+        fetchMock.mockClear();
+        await notifyAuthorOfWithdrawal({ ...WITHDRAWAL, orderId: null, mode: 'test', orderDate: null });
+        body = sentBody();
+        expect(body.subject).toMatch(/^\[Test\] Demande de rétractation/);
+        expect(String(body.text)).toContain('Aucune commande de cette adresse retrouvée');
+        expect(String(body.text)).toContain('Date de la commande : non indiquée');
+    });
+
+    it('n’envoie rien à l’auteur sans destinataire configuré', async () => {
+        vi.stubEnv('SHOP_NOTIFY_EMAIL', '');
+        vi.stubEnv('SHOP_ADMIN_URL', '');
+        expect(await notifyAuthorOfWithdrawal(WITHDRAWAL)).toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

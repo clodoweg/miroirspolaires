@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validatePickupRequestInput } from './checkout-validation';
+import { validatePickupRequestInput, validateWithdrawalInput } from './checkout-validation';
 
 const VALID = { name: 'Camille', email: 'Camille@Example.org', message: 'Possible à Lyon ?' };
 
@@ -27,5 +27,48 @@ describe('validatePickupRequestInput', () => {
         ['message non textuel', { ...VALID, message: 42 }],
     ])('refuse : %s', (_label, raw) => {
         expect(validatePickupRequestInput(raw)).toBeNull();
+    });
+});
+
+describe('validateWithdrawalInput', () => {
+    const NOW = new Date('2026-12-07T10:00:00Z');
+    const WITHDRAWAL = { name: ' Camille ', email: 'Camille@Example.org', orderDate: '2026-12-01', reason: '' };
+
+    it('nettoie une demande valide, date et motif facultatifs', () => {
+        expect(validateWithdrawalInput(WITHDRAWAL, NOW)).toEqual({
+            name: 'Camille',
+            email: 'camille@example.org',
+            orderDate: '2026-12-01',
+            reason: '',
+        });
+        expect(validateWithdrawalInput({ name: 'Camille', email: 'c@example.org' }, NOW)).toEqual({
+            name: 'Camille',
+            email: 'c@example.org',
+            orderDate: null,
+            reason: '',
+        });
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, reason: ' Cadeau en double\n' }, NOW)?.reason).toBe(
+            'Cadeau en double',
+        );
+    });
+
+    it('refuse un nom ou un e-mail manquant', () => {
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, name: '  ' }, NOW)).toBeNull();
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, email: 'pas-une-adresse' }, NOW)).toBeNull();
+        expect(validateWithdrawalInput(null, NOW)).toBeNull();
+        expect(validateWithdrawalInput('texte', NOW)).toBeNull();
+    });
+
+    it('refuse une date invalide, impossible ou future', () => {
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, orderDate: '01/12/2026' }, NOW)).toBeNull();
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, orderDate: '2026-02-31' }, NOW)).toBeNull();
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, orderDate: '2026-12-10' }, NOW)).toBeNull();
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, orderDate: 20261201 }, NOW)).toBeNull();
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, orderDate: '2026-12-08' }, NOW)?.orderDate).toBe('2026-12-08');
+    });
+
+    it('refuse un motif trop long plutôt que de le couper', () => {
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, reason: 'x'.repeat(1001) }, NOW)).toBeNull();
+        expect(validateWithdrawalInput({ ...WITHDRAWAL, reason: 'x'.repeat(1000) }, NOW)?.reason).toHaveLength(1000);
     });
 });

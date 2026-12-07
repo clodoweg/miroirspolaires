@@ -3,8 +3,9 @@
  *
  * Responsabilité : prévenir l'auteur d'une nouvelle demande de remise en main propre (avec le lien vers
  * `/admin/boutique`), envoyer à l'acheteur le code accepté, demander de confirmer une alerte de retour en stock
- * (`sendRestockConfirmationEmail`) et annoncer le retour en stock aux personnes inscrites (`sendRestockEmails`). Aucun SDK : un seul `fetch` vers `api.resend.com`, côté serveur,
- * donc hors CSP.
+ * (`sendRestockConfirmationEmail`), annoncer le retour en stock aux personnes inscrites (`sendRestockEmails`), et
+ * accuser réception d'une demande de rétractation (`sendWithdrawalAcknowledgement`, `notifyAuthorOfWithdrawal`).
+ * Aucun SDK : un seul `fetch` vers `api.resend.com`, côté serveur, donc hors CSP.
  *
  * Variables (serveur uniquement) :
  * - `RESEND_API_KEY` : clé d'API Resend. Absente, aucun e-mail ne part (la demande reste visible dans l'admin).
@@ -20,6 +21,7 @@ import { UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
 import { BOOK_PAGE_PATH, SHOP_CONFIG } from '@/config/shop';
 import type { PaidOrderInput } from './inventory';
 import type { PickupRequest } from './pickup-codes';
+import type { Withdrawal } from './withdrawals';
 import { escapeHtml } from '@/utils/html';
 
 // POURQUOI : réexporté pour les appelants et tests existants ; la définition vit dans `@/utils/html`.
@@ -295,6 +297,119 @@ export async function notifyAuthorOfNewOrder(order: PaidOrderInput): Promise<boo
         text: [`${testPrefix}Nouvelle ${kind.toLowerCase()} sur la boutique.`, '', ...details, '', action].join('\n'),
         html: paragraphs([
             escapeHtml(`${testPrefix}Nouvelle ${kind.toLowerCase()} sur la boutique.`),
+            details.map(escapeHtml).join('<br>'),
+            ordersUrl ? `<a href="${escapeHtml(ordersUrl)}">Voir les commandes</a>` : escapeHtml(action),
+        ]),
+    });
+}
+
+const WITHDRAWAL_DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'Europe/Paris',
+});
+
+/**
+ * Date et heure d'une demande de rétractation, à l'heure de Paris (« 7 décembre 2026 à 11:24 »).
+ *
+ * @param isoDate - Instant ISO.
+ * @returns La date lisible.
+ */
+export function formatWithdrawalDate(isoDate: string): string {
+    return WITHDRAWAL_DATE_FORMAT.format(new Date(isoDate));
+}
+
+function withdrawalDetails(withdrawal: Withdrawal): string[] {
+    const orderDate = withdrawal.orderDate
+        ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(
+              new Date(`${withdrawal.orderDate}T12:00:00Z`),
+          )
+        : 'non indiquée';
+    return [
+        `Référence : ${withdrawal.reference}`,
+        `Reçue le : ${formatWithdrawalDate(withdrawal.createdAt)}`,
+        `Nom : ${withdrawal.name}`,
+        `E-mail : ${withdrawal.email}`,
+        `Date de la commande : ${orderDate}`,
+        `Motif : ${withdrawal.reason || 'non indiqué'}`,
+    ];
+}
+
+/**
+ * Accusé de réception d'une demande de rétractation, envoyé à l'acheteur (support durable exigé par l'article 11 bis
+ * de la directive 2011/83/UE).
+ *
+ * POURQUOI le même texte qu'une commande soit retrouvée ou non : la réponse ne doit pas révéler si une adresse a
+ * déjà commandé sur le site.
+ *
+ * @param withdrawal - Demande enregistrée.
+ * @param siteUrl - URL de base du site public (liens vers les mentions légales et les CGV).
+ * @returns `true` si Resend a accepté l'e-mail.
+ */
+export async function sendWithdrawalAcknowledgement(withdrawal: Withdrawal, siteUrl: string): Promise<boolean> {
+    const base = siteUrl.replace(/\/+$/, '');
+    const legalUrl = `${base}/mentions-legales#vendeur`;
+    const termsUrl = `${base}/cgv#dedicace`;
+    const intro = `Nous avons bien reçu, le ${formatWithdrawalDate(withdrawal.createdAt)}, votre demande de rétractation du contrat de vente conclu sur la boutique Miroirs Polaires.`;
+    const steps = [
+        `Renvoyez le livre, soigneusement emballé, dans les 14 jours suivant cette demande, à l’adresse postale indiquée dans les mentions légales : ${legalUrl}. Les frais de renvoi restent à votre charge.`,
+        'Le remboursement, frais de livraison initiaux compris, sera fait par le même moyen de paiement au plus tard 14 jours après cette demande ; il peut être différé jusqu’à la réception du livre ou la preuve de son expédition.',
+        `Un livre dédicacé à votre demande est exclu du droit de rétractation (${termsUrl}) : nous reviendrons alors vers vous.`,
+        'Conservez cet e-mail : il atteste la date de votre demande. Pour toute question, répondez simplement à ce message.',
+    ];
+    const details = withdrawalDetails(withdrawal);
+    return sendEmail({
+        to: withdrawal.email,
+        replyTo: readEnv('SHOP_NOTIFY_EMAIL'),
+        subject: `Accusé de réception de votre rétractation ${withdrawal.reference} · Miroirs Polaires`,
+        text: [`Bonjour ${withdrawal.name},`, intro, details.join('\n'), ...steps].join('\n\n'),
+        html: paragraphs([
+            escapeHtml(`Bonjour ${withdrawal.name},`),
+            escapeHtml(intro),
+            details.map(escapeHtml).join('<br>'),
+            escapeHtml(steps[0]).replace(
+                escapeHtml(legalUrl),
+                `<a href="${escapeHtml(legalUrl)}">${escapeHtml(legalUrl)}</a>`,
+            ),
+            escapeHtml(steps[1]),
+            escapeHtml(steps[2]).replace(
+                escapeHtml(termsUrl),
+                `<a href="${escapeHtml(termsUrl)}">${escapeHtml(termsUrl)}</a>`,
+            ),
+            escapeHtml(steps[3]),
+        ]),
+    });
+}
+
+/**
+ * Prévient l'auteur d'une demande de rétractation, avec la commande rattachée ou l'absence de correspondance.
+ *
+ * @param withdrawal - Demande enregistrée.
+ * @returns `true` si Resend a accepté l'e-mail.
+ */
+export async function notifyAuthorOfWithdrawal(withdrawal: Withdrawal): Promise<boolean> {
+    const to = readEnv('SHOP_NOTIFY_EMAIL');
+    if (!to) {
+        console.warn('[shop-mail] destinataire des rétractations absent : e-mail non envoyé');
+        return false;
+    }
+    const adminBase = readEnv('SHOP_ADMIN_URL');
+    const ordersUrl = adminBase ? `${adminBase.replace(/\/+$/, '')}/admin/boutique/commandes` : null;
+    const testPrefix = withdrawal.mode === 'test' ? '[Test] ' : '';
+    const match = withdrawal.orderId
+        ? `Commande rattachée : ${withdrawal.orderId}`
+        : 'Aucune commande de cette adresse retrouvée : à vérifier à la main.';
+    const details = [...withdrawalDetails(withdrawal), match];
+    const action = ordersUrl
+        ? `Voir les commandes : ${ordersUrl}`
+        : 'Voir les commandes dans /admin/boutique/commandes.';
+    return sendEmail({
+        to,
+        replyTo: withdrawal.email,
+        subject: `${testPrefix}Demande de rétractation ${withdrawal.reference} : ${withdrawal.name}`,
+        text: [`${testPrefix}Nouvelle demande de rétractation.`, '', ...details, '', action].join('\n'),
+        html: paragraphs([
+            escapeHtml(`${testPrefix}Nouvelle demande de rétractation.`),
             details.map(escapeHtml).join('<br>'),
             ordersUrl ? `<a href="${escapeHtml(ordersUrl)}">Voir les commandes</a>` : escapeHtml(action),
         ]),

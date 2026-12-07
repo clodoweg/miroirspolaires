@@ -108,3 +108,51 @@ export function validatePickupRequestInput(raw: unknown): ValidatedPickupRequest
     if (!name || !email || !message || !EMAIL_PATTERN.test(email)) return null;
     return { name, email, message };
 }
+
+export interface ValidatedWithdrawalInput {
+    name: string;
+    /** E-mail en minuscules : sert à retrouver la commande et à envoyer l'accusé de réception. */
+    email: string;
+    /** Date approximative de la commande (`AAAA-MM-JJ`), ou `null` si l'acheteur ne l'a pas indiquée. */
+    orderDate: string | null;
+    /** Motif facultatif (la rétractation n'a pas à être motivée). */
+    reason: string;
+}
+
+const WITHDRAWAL_FIELD_LIMITS = { name: 100, email: 254, reason: 1000 } as const;
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseOrderDate(raw: unknown, now: Date): string | null | undefined {
+    if (raw === undefined || raw === null || raw === '') return null;
+    if (typeof raw !== 'string') return undefined;
+    const match = ISO_DATE_PATTERN.exec(raw.trim());
+    if (!match) return undefined;
+    const date = new Date(`${match[0]}T12:00:00Z`);
+    // POURQUOI la vérification aller-retour : `new Date('2026-02-31')` passe sans erreur au 3 mars.
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== match[0]) return undefined;
+    // POURQUOI une marge d'un jour : l'acheteur saisit sa date locale, le serveur compte en UTC.
+    const latestAllowed = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (match[0] > latestAllowed) return undefined;
+    return match[0];
+}
+
+/**
+ * Valide le formulaire de rétractation (`/boutique/retractation`).
+ *
+ * @param raw - Corps JSON brut.
+ * @param now - Instant de la demande (une date de commande future est refusée).
+ * @returns Les champs nettoyés, ou `null` si le nom ou l'e-mail manque, si la date est invalide ou le motif trop long.
+ */
+export function validateWithdrawalInput(raw: unknown, now: Date = new Date()): ValidatedWithdrawalInput | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const candidate = raw as Record<string, unknown>;
+    const name = cleanString(candidate.name, WITHDRAWAL_FIELD_LIMITS.name);
+    const email = cleanString(candidate.email, WITHDRAWAL_FIELD_LIMITS.email)?.toLowerCase() ?? null;
+    const orderDate = parseOrderDate(candidate.orderDate, now);
+    if (!name || !email || !EMAIL_PATTERN.test(email) || orderDate === undefined) return null;
+    const hasReason = typeof candidate.reason === 'string' && candidate.reason.trim() !== '';
+    const reason = hasReason ? cleanString(candidate.reason, WITHDRAWAL_FIELD_LIMITS.reason) : '';
+    // POURQUOI un refus plutôt qu'une coupe : l'acheteur doit savoir que son motif n'a pas été transmis en entier.
+    if (reason === null) return null;
+    return { name, email, orderDate, reason };
+}

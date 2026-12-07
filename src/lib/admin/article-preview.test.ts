@@ -82,16 +82,25 @@ describe('renderArticlePreview', () => {
         const config = fs.readFileSync('astro.config.mjs', 'utf8');
         const block = config.slice(config.indexOf('rehypePlugins'));
         // POURQUOI : la virgule exclut les mentions des commentaires (« before rehypeMasonry: »).
-        const order = ['rehypeProbeDimensions,', 'rehypeMasonry,', 'rehypeImageLoading,', 'rehypeFigure,'].map((name) =>
-            block.indexOf(name),
-        );
+        const order = [
+            'rehypeProbeDimensions,',
+            'rehypeMasonry,',
+            'rehypeImageLoading,',
+            'rehypeFigure,',
+            'rehypeYoutubeFacade,',
+        ].map((name) => block.indexOf(name));
         expect(order.every((pos) => pos >= 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
         const source = fs.readFileSync('src/lib/admin/article-preview.ts', 'utf8');
         const preview = source.slice(source.indexOf('const rehypePlugins = ['));
-        const previewOrder = ['rehypeProbeDimensions,', 'rehypeMasonry,', 'rehypeImageLoading,', 'rehypeFigure,'].map(
-            (name) => preview.indexOf(name),
-        );
+        const previewOrder = [
+            'rehypeProbeDimensions,',
+            'rehypeMasonry,',
+            'rehypeImageLoading,',
+            'rehypeFigure,',
+            'rehypeYoutubeFacade,',
+        ].map((name) => preview.indexOf(name));
+        expect(previewOrder.every((pos) => pos >= 0)).toBe(true);
         expect([...previewOrder].sort((a, b) => a - b)).toEqual(previewOrder);
     });
 });

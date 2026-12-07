@@ -193,6 +193,13 @@ export const PAGE_SEO_DEFINITIONS: readonly PageSeoDefinition[] = [
             "Conditions Générales de Vente (CGV) du site Miroirs Polaires applicables à l'achat du livre d'art et aux livraisons.",
     },
     {
+        path: '/boutique/retractation',
+        label: 'Rétractation',
+        title: 'Se rétracter d’un achat',
+        description:
+            'Exercez en ligne votre droit de rétractation de 14 jours sur un achat de la boutique Miroirs Polaires et recevez aussitôt un accusé de réception daté.',
+    },
+    {
         path: '/confidentialite',
         label: 'Confidentialité',
         title: 'Politique de confidentialité',

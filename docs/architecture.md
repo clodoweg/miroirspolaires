@@ -183,9 +183,9 @@ Les fiches d'objets (`src/lib/objects/simbad.ts`, `vizier.ts`, `sesame.ts`) sont
 Réglé dans le tableau de bord Vercel (projet `miroirspolaires` → Firewall), **pas dans le dépôt** : rien ne le met à jour automatiquement. Le plan gratuit n'autorise qu'**une seule règle** de limitation, « Rate Limit » : 60 requêtes par minute et par IP (fenêtre fixe), réponse 429. Elle couvre, par préfixe de chemin (état au 2 décembre 2026) :
 
 - lecture coûteuse (CDS, Turso) : `/api/object/`, `/api/catalogue/`, `/api/variable-stars`, `/api/recommendations`, `/objets`, `/recommandations` ;
-- formulaires : `/api/shop/create-checkout-session`, `/api/shop/pickup-request`, `/api/shop/restock-alert`, `/api/newsletter/`, `/api/auth/`.
+- formulaires : `/api/shop/create-checkout-session`, `/api/shop/pickup-request`, `/api/shop/restock-alert`, `/api/shop/withdrawal`, `/boutique/retractation`, `/api/newsletter/`, `/api/auth/`.
 
-WARNING: ne jamais y mettre `/api/shop/stripe-webhook` (ni le préfixe `/api/shop/`, qui l'inclurait) : un 429 ferait croire à Stripe que la livraison a échoué. Les routes d'écriture gardent aussi leurs plafonds dans le code (`registerSignupAttempt`, `isPickupRequestRateLimited`) ; `create-checkout-session` n'en a pas et ne dépend que de cette règle.
+WARNING: ne jamais y mettre `/api/shop/stripe-webhook` (ni le préfixe `/api/shop/`, qui l'inclurait) : un 429 ferait croire à Stripe que la livraison a échoué. Les routes d'écriture gardent aussi leurs plafonds dans le code (`registerSignupAttempt`, `isPickupRequestRateLimited`, `isWithdrawalRateLimited`) ; `create-checkout-session` n'en a pas et ne dépend que de cette règle.
 
 TODO: [Vérifier la règle] à chaque nouvelle route SSR publique (`prerender = false` hors `admin/`) qui interroge Turso, un service amont, Stripe ou envoie un e-mail : l'ajouter à la règle (Starts with), puis mettre à jour cette liste.
 
