@@ -1,9 +1,21 @@
+/**
+ * Page Performance (`/admin/qualite/performance`) : moyennes et scores Lighthouse par page, lus dans
+ * `src/data/lighthouse-results.json` (`/api/admin/lighthouse/report`) ; en local, lancement d'un audit dans la console.
+ */
 import { useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Play, Search } from 'lucide-react';
+import { formatBytes } from '@/lib/admin/format-bytes';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import FilterTabs from './ui/FilterTabs';
+import StatTile from './ui/StatTile';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 
 interface Scores {
     performance: number;
@@ -45,23 +57,29 @@ interface LighthouseReport {
 }
 
 const GROUP_LABELS: Record<string, string> = {
-    pages_principales: 'Pages Principales',
-    astrophotographies: 'Détails Astrophotographies',
-    voyages: 'Détails Voyages',
-    blog: 'Détails Blog',
+    pages_principales: 'Pages principales',
+    astrophotographies: 'Astrophotos',
+    voyages: 'Voyages',
+    blog: 'Blog',
     videos: 'Vidéos',
-    outils: 'Outils & Catalogues',
+    outils: 'Outils et catalogues',
 };
 
-export default function LighthousePanel() {
+/**
+ * Page Performance.
+ *
+ * @param props.remote - Admin distant : pas de lancement d'audit (Lighthouse tourne sur la machine locale).
+ * @returns La page.
+ */
+export default function LighthousePanel({ remote = false }: { remote?: boolean }) {
     return (
         <AdminProviders>
-            <LighthousePanelInner />
+            <LighthousePanelInner remote={remote} />
         </AdminProviders>
     );
 }
 
-function LighthousePanelInner() {
+function LighthousePanelInner({ remote }: { remote: boolean }) {
     const toast = useToast();
     const confirm = useConfirm();
 
@@ -119,15 +137,14 @@ function LighthousePanelInner() {
                         L'audit va lancer Lighthouse en mode mobile sans tête (headless) sur{' '}
                         <strong>16 pages stratégiques</strong> du site.
                     </p>
-                    <div className="space-y-1 rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 text-xs text-mp-accent">
-                        <span className="font-bold">Cible de l'audit :</span>
+                    <div className="space-y-1 rounded-md border border-mp-border p-3 text-sm text-mp-text-body">
                         <p>
                             L'audit cible le site de production en ligne{' '}
                             <strong>(https://www.miroirspolaires.fr)</strong> pour mesurer les performances réelles avec
                             la mise en cache CDN Cloudflare et les optimisations de serveurs réels.
                         </p>
                     </div>
-                    <p className="text-[11px] text-mp-text-muted">Durée estimée : environ 2 à 3 minutes.</p>
+                    <p className="text-xs text-mp-text-muted">Durée estimée : environ 2 à 3 minutes.</p>
                 </div>
             ),
             confirmLabel: "Lancer l'audit",
@@ -202,382 +219,246 @@ function LighthousePanelInner() {
           })
         : '';
 
+    const scoreCounts = report
+        ? {
+              all: report.results.length,
+              green: report.results.filter((r) => !r.error && (r.scores?.performance ?? 0) >= 90).length,
+              orange: report.results.filter(
+                  (r) => !r.error && (r.scores?.performance ?? 0) >= 50 && (r.scores?.performance ?? 0) < 90,
+              ).length,
+              red: report.results.filter((r) => !r.error && (r.scores?.performance ?? 0) < 50).length,
+          }
+        : { all: 0, green: 0, orange: 0, red: 0 };
+
+    const siteOrigin = report?.mode === 'local' ? 'http://localhost:4321' : 'https://www.miroirspolaires.fr';
+    const scoreColumn = (id: keyof Scores, header: string): DataTableColumn<AuditResult> => ({
+        id,
+        header,
+        align: 'right',
+        sortValue: (r) => r.scores?.[id] ?? -1,
+        cell: (r) => (r.error ? null : <ScoreBadge score={r.scores?.[id] ?? 0} />),
+    });
+    const columns: DataTableColumn<AuditResult>[] = [
+        {
+            id: 'page',
+            header: 'Page',
+            sortValue: (r) => r.name,
+            cell: (r) => (
+                <div className="flex min-w-48 flex-col gap-0.5">
+                    <span className="text-mp-text-heading">{r.name}</span>
+                    <a
+                        href={`${siteOrigin}${r.path}`}
+                        className="inline-flex w-max items-center gap-1 font-mono text-xs text-mp-text-muted mouse:hover:text-mp-accent"
+                    >
+                        {r.path} <ExternalLink className="h-3 w-3" aria-hidden />
+                    </a>
+                    {r.error && <span className="text-xs text-mp-astro-red">Erreur : {r.error}</span>}
+                </div>
+            ),
+        },
+        scoreColumn('performance', 'Perf.'),
+        scoreColumn('accessibility', 'A11y'),
+        scoreColumn('bestPractices', 'Pratiques'),
+        scoreColumn('seo', 'SEO'),
+        {
+            id: 'lcp',
+            header: 'LCP',
+            align: 'right',
+            sortValue: (r) => r.metrics?.lcp ?? -1,
+            cell: (r) => (r.metrics ? <LcpMetric val={r.metrics.lcp} /> : null),
+        },
+        {
+            id: 'cls',
+            header: 'CLS',
+            align: 'right',
+            sortValue: (r) => r.metrics?.cls ?? -1,
+            cell: (r) => (r.metrics ? <ClsMetric val={r.metrics.cls} /> : null),
+        },
+        {
+            id: 'tbt',
+            header: 'TBT',
+            align: 'right',
+            sortValue: (r) => r.metrics?.tbt ?? -1,
+            cell: (r) => (r.metrics ? <TbtMetric val={r.metrics.tbt} /> : null),
+        },
+        {
+            id: 'weight',
+            header: 'Poids',
+            align: 'right',
+            sortValue: (r) => r.metrics?.totalBytes ?? -1,
+            cell: (r) =>
+                r.metrics ? (
+                    <span className="font-mono text-xs whitespace-nowrap text-mp-text-muted">
+                        {formatBytes(r.metrics.totalBytes)}
+                    </span>
+                ) : null,
+        },
+    ];
+
     return (
         <div className="flex flex-col gap-6 pb-12">
             <PageHeader
-                breadcrumb={[{ label: 'Admin', href: '/admin' }, { label: 'Lighthouse' }]}
-                title="Audit de Performance & Core Web Vitals"
-                description="Suivi en temps réel des performances Lighthouse et du respect des indicateurs de vitesse de Google (LCP, CLS, TBT)."
+                page="lighthouse"
+                meta={report && <StatusBadge tone="neutral">{report.target}</StatusBadge>}
                 actions={
-                    <div className="flex items-center gap-2">
-                        {report && (
-                            <span className="hidden items-center gap-1.5 rounded-sm border border-mp-glass-border bg-mp-ui-black/30 px-3 py-1.5 text-xs text-mp-text-secondary sm:inline-flex">
-                                <span
-                                    className={`h-1.5 w-1.5 rounded-full ${report.mode === 'local' ? 'bg-mp-accent' : 'bg-emerald-500'}`}
-                                />
-                                Cible : <span className="font-mono text-mp-text-primary">{report.target}</span>
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            disabled={isRunning}
-                            onClick={handleRunAudit}
-                            className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-sm font-semibold text-mp-ui-black transition-opacity hover:opacity-90 disabled:opacity-50"
-                        >
-                            {isRunning ? 'Audit en cours…' : '▶ Lancer un audit complet'}
-                        </button>
-                    </div>
+                    // POURQUOI : l'audit lance Lighthouse sur cette machine ; à distance, le rapport committé suffit.
+                    !remote && (
+                        <AdminButton variant="primary" disabled={isRunning} onClick={() => void handleRunAudit()}>
+                            <Play className="h-4 w-4" aria-hidden />
+                            {isRunning ? 'Audit en cours…' : 'Lancer un audit'}
+                        </AdminButton>
+                    )
                 }
             />
 
             {runId && (
-                <div className="flex flex-col gap-3">
-                    {isRunning && (
-                        <div className="rounded-lg border border-mp-accent/20 bg-mp-accent/5 p-4 text-xs leading-relaxed text-mp-accent">
-                            <strong>Audit en cours de traitement :</strong> Lighthouse analyse séquentiellement les 16
-                            pages sélectionnées. Ne fermez pas cette page. Les résultats seront actualisés et
-                            enregistrés dès la fin du processus.
-                        </div>
-                    )}
-                    <ScriptConsole
-                        runId={runId}
-                        runNonce={runNonce}
-                        panelId="lighthouse"
-                        onExit={handleAuditExit}
-                        onClose={() => {
-                            setRunId(null);
-                            sessionStorage.removeItem('script-console-lighthouse');
-                        }}
-                    />
-                </div>
+                <ScriptConsole
+                    runId={runId}
+                    runNonce={runNonce}
+                    panelId="lighthouse"
+                    onExit={handleAuditExit}
+                    onClose={() => {
+                        setRunId(null);
+                        sessionStorage.removeItem('script-console-lighthouse');
+                    }}
+                />
             )}
 
             {loading ? (
-                <div className="flex h-64 items-center justify-center">
-                    <span className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-mp-accent border-t-transparent" />
-                </div>
+                <p className="text-sm text-mp-text-muted">Lecture du rapport…</p>
             ) : !report && !isRunning ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-mp-glass-border bg-mp-glass-solid/40 p-12 text-center">
-                    <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-mp-glass-border bg-mp-glass-solid text-mp-text-muted">
-                        <svg
-                            width="28"
-                            height="28"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-                        </svg>
-                    </div>
-                    <h3 className="mb-2 font-serif text-lg text-mp-text-primary">Aucun rapport Lighthouse</h3>
-                    <p className="mb-6 max-w-md text-xs leading-relaxed text-mp-text-secondary">
-                        Aucun audit n'a encore été enregistré. Lancez un premier audit complet pour mesurer et optimiser
-                        les scores du site.
-                    </p>
-                    <button
-                        type="button"
-                        onClick={handleRunAudit}
-                        className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-sm font-semibold text-mp-ui-black hover:opacity-90"
-                    >
-                        Lancer l'audit initial
-                    </button>
-                </div>
+                <Callout title="Aucun rapport Lighthouse">
+                    {remote
+                        ? 'Lance un audit depuis l’admin local, puis committe src/data/lighthouse-results.json.'
+                        : 'Lance un premier audit pour mesurer les scores du site (2 à 3 minutes).'}
+                </Callout>
             ) : report ? (
-                <div className="flex flex-col gap-8">
-                    {/* Bilan Synthèse */}
-                    <section aria-labelledby="lh-summary-title">
-                        <div className="mb-4 flex flex-wrap items-end justify-between gap-2 border-b border-mp-glass-border pb-2">
-                            <div>
-                                <h2
-                                    id="lh-summary-title"
-                                    className="font-mono text-[11px] tracking-wider text-mp-text-muted uppercase"
-                                >
-                                    Scores Moyens globaux
-                                </h2>
-                                <p className="mt-0.5 text-[11px] text-mp-text-secondary">
-                                    Dernier audit réalisé le {formattedDate} (durée : {report.durationSeconds}s)
-                                </p>
-                            </div>
+                <>
+                    <div className="flex flex-col gap-2">
+                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                            <SummaryTile label="Performance" score={report.summary.averagePerformance} />
+                            <SummaryTile label="Accessibilité" score={report.summary.averageAccessibility} />
+                            <SummaryTile label="Bonnes pratiques" score={report.summary.averageBestPractices} />
+                            <SummaryTile label="SEO" score={report.summary.averageSeo} />
                         </div>
+                        <p className="text-xs text-mp-text-muted">
+                            Moyennes du dernier audit, le {formattedDate} ({report.durationSeconds} s).
+                        </p>
+                    </div>
 
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <ScoreGauge score={report.summary.averagePerformance} label="Performance" />
-                            <ScoreGauge score={report.summary.averageAccessibility} label="Accessibilité" />
-                            <ScoreGauge score={report.summary.averageBestPractices} label="Bonnes Pratiques" />
-                            <ScoreGauge score={report.summary.averageSeo} label="SEO" />
-                        </div>
-                    </section>
-
-                    {/* Navigation, Search and Filtering */}
-                    <section className="flex flex-col gap-4">
-                        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                            {/* Group Selection */}
-                            <div className="flex flex-wrap gap-1">
-                                <button
-                                    onClick={() => setActiveGroup('all')}
-                                    className={`rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                        activeGroup === 'all'
-                                            ? 'bg-mp-accent text-mp-ui-black'
-                                            : 'border border-mp-glass-border bg-mp-glass-solid text-mp-text-secondary hover:text-mp-text-primary'
-                                    }`}
+                    <section className="flex flex-col gap-3" aria-label="Pages auditées">
+                        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+                            <FilterTabs
+                                label="Filtrer par score de performance"
+                                value={scoreFilter}
+                                onChange={setScoreFilter}
+                                tabs={[
+                                    { value: 'all', label: 'Toutes', count: scoreCounts.all },
+                                    { value: 'green', label: 'Bon (90+)', count: scoreCounts.green },
+                                    { value: 'orange', label: 'Moyen (50-89)', count: scoreCounts.orange },
+                                    { value: 'red', label: 'Critique (<50)', count: scoreCounts.red },
+                                ]}
+                            />
+                            <div className="flex flex-wrap gap-2">
+                                <select
+                                    aria-label="Section"
+                                    value={activeGroup}
+                                    onChange={(e) => setActiveGroup(e.target.value)}
+                                    className="admin-input w-auto!"
                                 >
-                                    Tous ({report.results.length})
-                                </button>
-                                {groups.map((g) => {
-                                    const count = report.results.filter((r) => r.group === g).length;
-                                    return (
-                                        <button
-                                            key={g}
-                                            onClick={() => setActiveGroup(g)}
-                                            className={`rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                                activeGroup === g
-                                                    ? 'bg-mp-accent text-mp-ui-black'
-                                                    : 'border border-mp-glass-border bg-mp-glass-solid text-mp-text-secondary hover:text-mp-text-primary'
-                                            }`}
-                                        >
-                                            {GROUP_LABELS[g] || g} ({count})
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            {/* Search bar */}
-                            <div className="relative md:w-64">
-                                <input
-                                    type="text"
-                                    placeholder="Rechercher une page…"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="admin-input pl-8"
-                                />
-                                <span className="absolute top-1/2 left-2.5 -translate-y-1/2 text-mp-text-muted">
-                                    <svg
-                                        width="14"
-                                        height="14"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                    >
-                                        <circle cx="11" cy="11" r="8" />
-                                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                                    </svg>
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Secondary filter by Score badge */}
-                        <div className="flex items-center gap-4 text-xs">
-                            <span className="font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
-                                Filtrer par Score :
-                            </span>
-                            <div className="flex gap-2">
-                                <button
-                                    onClick={() => setScoreFilter('all')}
-                                    className={`rounded-sm border px-2 py-0.5 transition-colors ${scoreFilter === 'all' ? 'border-mp-accent bg-mp-accent/5 text-mp-accent' : 'border-mp-glass-border text-mp-text-secondary hover:text-mp-text-primary'}`}
-                                >
-                                    Tous
-                                </button>
-                                <button
-                                    onClick={() => setScoreFilter('green')}
-                                    className={`rounded-sm border px-2 py-0.5 transition-colors ${scoreFilter === 'green' ? 'border-emerald-500 bg-emerald-500/5 text-emerald-400' : 'border-mp-glass-border text-mp-text-secondary hover:text-mp-text-primary'}`}
-                                >
-                                    🟢 Conforme (90+)
-                                </button>
-                                <button
-                                    onClick={() => setScoreFilter('orange')}
-                                    className={`rounded-sm border px-2 py-0.5 transition-colors ${scoreFilter === 'orange' ? 'border-amber-500 bg-amber-500/5 text-amber-400' : 'border-mp-glass-border text-mp-text-secondary hover:text-mp-text-primary'}`}
-                                >
-                                    🟠 Moyen (50-89)
-                                </button>
-                                <button
-                                    onClick={() => setScoreFilter('red')}
-                                    className={`rounded-sm border px-2 py-0.5 transition-colors ${scoreFilter === 'red' ? 'border-red-500 bg-red-500/5 text-red-400' : 'border-mp-glass-border text-mp-text-secondary hover:text-mp-text-primary'}`}
-                                >
-                                    🔴 Critique (&lt;50)
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Result list table */}
-                        <div className="scrollbar-thin overflow-x-auto rounded-lg border border-mp-glass-border bg-mp-glass-solid">
-                            <table className="w-full border-collapse text-left text-xs">
-                                <thead>
-                                    <tr className="border-b border-mp-glass-border bg-mp-bg-secondary/30 font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
-                                        <th className="px-4 py-3">Page / Slug</th>
-                                        <th className="px-3 py-3 text-center">Perf</th>
-                                        <th className="px-3 py-3 text-center">A11y</th>
-                                        <th className="px-3 py-3 text-center">Best</th>
-                                        <th className="px-3 py-3 text-center">SEO</th>
-                                        <th className="px-3 py-3 text-right">LCP</th>
-                                        <th className="px-3 py-3 text-right">CLS</th>
-                                        <th className="px-3 py-3 text-right">TBT</th>
-                                        <th className="px-4 py-3 text-right">Poids</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-mp-glass-border">
-                                    {filteredResults.map((r) => (
-                                        <tr key={r.path} className="group transition-colors hover:bg-mp-ui-black/20">
-                                            <td className="min-w-[200px] px-4 py-3">
-                                                <div className="font-semibold text-mp-text-primary transition-colors group-hover:text-mp-accent">
-                                                    {r.name}
-                                                </div>
-                                                <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-mp-text-muted">
-                                                    {r.path}
-                                                    <a
-                                                        href={
-                                                            report.mode === 'local'
-                                                                ? `http://localhost:4321${r.path}`
-                                                                : `https://www.miroirspolaires.fr${r.path}`
-                                                        }
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-mp-text-muted hover:text-mp-accent"
-                                                        title="Tester sur le site"
-                                                    >
-                                                        ↗
-                                                    </a>
-                                                </div>
-                                            </td>
-
-                                            {r.error ? (
-                                                <td
-                                                    colSpan={8}
-                                                    className="bg-mp-astro-red/5 px-4 py-3 text-center text-mp-astro-red italic"
-                                                >
-                                                    Erreur : {r.error}
-                                                </td>
-                                            ) : (
-                                                <>
-                                                    {/* Scores Badges */}
-                                                    <td className="px-3 py-3 text-center">
-                                                        <ScoreBadge score={r.scores?.performance ?? 0} />
-                                                    </td>
-                                                    <td className="px-3 py-3 text-center">
-                                                        <ScoreBadge score={r.scores?.accessibility ?? 0} />
-                                                    </td>
-                                                    <td className="px-3 py-3 text-center">
-                                                        <ScoreBadge score={r.scores?.bestPractices ?? 0} />
-                                                    </td>
-                                                    <td className="px-3 py-3 text-center">
-                                                        <ScoreBadge score={r.scores?.seo ?? 0} />
-                                                    </td>
-
-                                                    {/* Vitals Metrics */}
-                                                    <td className="px-3 py-3 text-right font-mono font-medium">
-                                                        <LcpMetric val={r.metrics?.lcp ?? 0} />
-                                                    </td>
-                                                    <td className="px-3 py-3 text-right font-mono font-medium">
-                                                        <ClsMetric val={r.metrics?.cls ?? 0} />
-                                                    </td>
-                                                    <td className="px-3 py-3 text-right font-mono font-medium">
-                                                        <TbtMetric val={r.metrics?.tbt ?? 0} />
-                                                    </td>
-                                                    <td className="px-4 py-3 text-right font-mono text-mp-text-secondary">
-                                                        {((r.metrics?.totalBytes ?? 0) / 1024).toFixed(0)} KB
-                                                    </td>
-                                                </>
-                                            )}
-                                        </tr>
+                                    <option value="all">Toutes les sections</option>
+                                    {groups.map((group) => (
+                                        <option key={group} value={group}>
+                                            {GROUP_LABELS[group] || group}
+                                        </option>
                                     ))}
-                                    {filteredResults.length === 0 && (
-                                        <tr>
-                                            <td colSpan={9} className="px-4 py-8 text-center text-mp-text-muted italic">
-                                                Aucun résultat ne correspond aux filtres de recherche.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
+                                </select>
+                                <div className="relative md:w-56">
+                                    <Search
+                                        className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted"
+                                        aria-hidden
+                                    />
+                                    {/* POURQUOI pl-8! : .admin-input (style global hors couche) l'emporte sur un utilitaire simple. */}
+                                    <input
+                                        type="search"
+                                        aria-label="Rechercher une page"
+                                        placeholder="Rechercher une page…"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="admin-input pl-8!"
+                                    />
+                                </div>
+                            </div>
                         </div>
+                        <DataTable
+                            caption="Scores Lighthouse par page"
+                            columns={columns}
+                            rows={filteredResults}
+                            getRowId={(r) => r.path}
+                            empty={
+                                <p className="rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
+                                    Aucune page ne correspond.
+                                </p>
+                            }
+                        />
                     </section>
-                </div>
+                </>
             ) : null}
         </div>
     );
 }
 
-function ScoreGauge({ score, label }: { score: number; label: string }) {
-    let colorClass = 'text-mp-astro-red border-mp-astro-red/20 bg-mp-astro-red/5';
-    let trackColor = 'stroke-red-500/10';
-    let progressColor = 'stroke-red-500';
-    if (score >= 90) {
-        colorClass = 'text-emerald-400 border-emerald-500/20 bg-emerald-500/5';
-        trackColor = 'stroke-emerald-500/10';
-        progressColor = 'stroke-emerald-500';
-    } else if (score >= 50) {
-        colorClass = 'text-amber-400 border-amber-500/20 bg-amber-500/5';
-        trackColor = 'stroke-amber-500/10';
-        progressColor = 'stroke-amber-500';
-    }
+/** Ton d'un score Lighthouse : vert à 90, orange à 50, rouge en dessous. */
+function scoreTone(score: number): StatusTone {
+    if (score >= 90) return 'success';
+    if (score >= 50) return 'warning';
+    return 'danger';
+}
 
-    const radius = 30;
-    const circumference = 2 * Math.PI * radius;
-    const strokeDashoffset = circumference - (score / 100) * circumference;
-
+/** Moyenne d'une catégorie, en tête de page. */
+function SummaryTile({ label, score }: { label: string; score: number }) {
     return (
-        <div className={`flex flex-col items-center gap-2.5 rounded-xl border p-4 ${colorClass}`}>
-            <div className="relative h-20 w-20">
-                <svg className="h-full w-full -rotate-90">
-                    <circle cx="40" cy="40" r={radius} className={trackColor} strokeWidth="5" fill="transparent" />
-                    <circle
-                        cx="40"
-                        cy="40"
-                        r={radius}
-                        className={progressColor}
-                        strokeWidth="5"
-                        fill="transparent"
-                        strokeDasharray={circumference}
-                        strokeDashoffset={strokeDashoffset}
-                        strokeLinecap="round"
-                    />
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center font-serif text-xl font-bold">
-                    {score}
-                </div>
-            </div>
-            <span className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase">{label}</span>
-        </div>
+        <StatTile
+            label={label}
+            value={score}
+            hint={
+                <StatusBadge tone={scoreTone(score)}>
+                    {score >= 90 ? 'bon' : score >= 50 ? 'moyen' : 'critique'}
+                </StatusBadge>
+            }
+            highlight={score < 90}
+        />
     );
 }
 
 function ScoreBadge({ score }: { score: number }) {
-    let colors = 'bg-red-500/10 text-red-400 border-red-500/20';
-    if (score >= 90) {
-        colors = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
-    } else if (score >= 50) {
-        colors = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-    }
+    return <StatusBadge tone={scoreTone(score)}>{score}</StatusBadge>;
+}
+
+/** Couleur d'une métrique selon ses seuils Core Web Vitals (bon, à améliorer, mauvais). */
+function metricClass(value: number, good: number, poor: number): string {
+    if (value <= good) return 'text-emerald-700 dark:text-emerald-300';
+    if (value <= poor) return 'text-amber-700 dark:text-amber-300';
+    return 'text-mp-astro-red';
+}
+
+function LcpMetric({ val }: { val: number }) {
+    const seconds = val / 1000;
     return (
-        <span
-            className={`inline-block min-w-[28px] rounded-sm border px-1.5 py-0.5 text-center font-mono text-[11px] font-bold ${colors}`}
-        >
-            {score}
+        <span className={`font-mono text-xs ${metricClass(seconds, 2.5, 4)}`}>
+            {seconds.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s
         </span>
     );
 }
 
-function LcpMetric({ val }: { val: number }) {
-    const sec = val / 1000;
-    let color = 'text-red-400';
-    if (sec <= 2.5) color = 'text-emerald-400';
-    else if (sec <= 4.0) color = 'text-amber-400';
-    return <span className={color}>{sec.toFixed(2)}s</span>;
-}
-
 function ClsMetric({ val }: { val: number }) {
-    let color = 'text-red-400';
-    if (val <= 0.1) color = 'text-emerald-400';
-    else if (val <= 0.25) color = 'text-amber-400';
-    return <span className={color}>{val.toFixed(3)}</span>;
+    return (
+        <span className={`font-mono text-xs ${metricClass(val, 0.1, 0.25)}`}>
+            {val.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
+        </span>
+    );
 }
 
 function TbtMetric({ val }: { val: number }) {
-    let color = 'text-red-400';
-    if (val <= 200) color = 'text-emerald-400';
-    else if (val <= 600) color = 'text-amber-400';
-    return <span className={color}>{val.toFixed(0)}ms</span>;
+    return <span className={`font-mono text-xs ${metricClass(val, 200, 600)}`}>{Math.round(val)} ms</span>;
 }
