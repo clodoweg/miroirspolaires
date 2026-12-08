@@ -14,6 +14,7 @@ import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
 import { useToast } from './Toast';
 import type { ChecksState, ReleaseStatus } from '@/lib/admin/github/release';
+import { publishProductionStatus } from '@/lib/admin/production-status';
 
 /** POURQUOI : la CI dure environ 4 minutes ; relire l'état toutes les 15 s suffit à suivre son avancée. */
 const PENDING_REFRESH_MS = 15_000;
@@ -33,7 +34,9 @@ async function readError(response: Response): Promise<string> {
 async function fetchReleaseStatus(): Promise<{ status?: ReleaseStatus; error?: string }> {
     const response = await fetch('/api/admin/release');
     if (!response.ok) return { error: await readError(response) };
-    return { status: (await response.json()) as ReleaseStatus };
+    const status = (await response.json()) as ReleaseStatus;
+    publishProductionStatus(status);
+    return { status };
 }
 
 export default function ReleasePanel() {

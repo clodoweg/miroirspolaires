@@ -20,6 +20,9 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import AdminSidebar from "@/components/Admin/AdminSidebar.astro";
 import AdminThemeButton from "@/components/Admin/shell/AdminThemeButton.astro";
+import AdminActivityCenter from "@/components/Admin/shell/AdminActivityCenter";
+import AdminProductionStatus from "@/components/Admin/shell/AdminProductionStatus";
+import { SCRIPTS } from "@/lib/admin/scripts";
 import AdminCommandPalette from "@/components/Admin/shell/AdminCommandPalette";
 import { getRemoteAdminConfig } from "@/lib/admin/auth/config";
 import { buildPalettePageItems } from "@/lib/admin/command-palette";
@@ -66,6 +69,9 @@ const environmentHint =
         : "npm run dev : enregistrements sur le disque, scripts lancés sur cette machine.";
 // POURQUOI dans la coque : le mode Stripe vaut pour tout le déploiement ; il était répété sur chaque page Boutique.
 const stripeMode = isStripeConfigured() ? getShopMode() : null;
+const scriptLabels = Object.fromEntries(SCRIPTS.map((script) => [script.id, script.label]));
+const releaseHref = getAdminPage("publication").href;
+const jobsHref = getAdminPage("scripts").href;
 const searchButtonClass =
     "flex min-h-touch w-full items-center gap-2 rounded-md border border-mp-border bg-mp-bg px-2.5 text-sm text-mp-text-muted transition-colors duration-200 lg:min-h-8 mouse:hover:border-mp-border-hover mouse:hover:text-mp-text-body";
 ---
@@ -165,6 +171,7 @@ const searchButtonClass =
                     Stripe : {stripeMode === "live" ? "réel" : "test"}
                 </span>
             )}
+            {mode === "remote" && <AdminProductionStatus client:only="react" href={releaseHref} />}
             <a
                 href="/"
                 target="_blank"
@@ -173,6 +180,7 @@ const searchButtonClass =
             >
                 Voir le site<span aria-hidden="true">&nbsp;↗</span>
             </a>
+            <AdminActivityCenter client:only="react" mode={mode} scriptLabels={scriptLabels} jobsHref={jobsHref} />
             <AdminThemeButton />
             {remoteSession && (
                 <form method="post" action="/api/auth/github/logout" class="flex items-center gap-2 text-sm">

@@ -17,6 +17,7 @@ import { useToast } from './Toast';
 import type { ShopTestDataCounts } from '@/lib/shop/test-data';
 import AdminButton from './ui/AdminButton';
 import EffectHint from './ui/EffectHint';
+import { notifyJobsChanged } from '@/lib/admin/activity-log';
 
 const NOTION_SCRIPT_ID = 'notion-archive-shop-orphans';
 const NOTION_LOCAL_COMMAND = 'npm run sync-notion -- --only=orders,pickups,stock --archive-orphans';
@@ -104,7 +105,8 @@ function ShopTestDataContent({ remote }: Props) {
             });
             const payload = (await response.json().catch(() => ({}))) as { error?: string };
             if (!response.ok) throw new Error(payload.error ?? `HTTP ${response.status}`);
-            toast.success('Archivage des fiches Notion lancé : son suivi est sur la page Scripts.');
+            notifyJobsChanged();
+            toast.success('Archivage des fiches Notion lancé : suis-le dans le centre d’activité.');
         } catch (error) {
             toast.error(String((error as Error).message ?? error), {
                 title: 'Données supprimées, mais archivage Notion non lancé',
