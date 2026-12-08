@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     formatDate,
     formatDateTime,
+    formatDecimal,
     formatEuros,
     formatInteger,
     formatMonth,
@@ -17,6 +18,14 @@ describe('formats de l’admin', () => {
     it('sépare les milliers et écrit les montants en euros à partir des centimes', () => {
         expect(plain(formatInteger(12345))).toBe('12 345');
         expect(plain(formatEuros(2490))).toBe('24,90 €');
+    });
+
+    it('écrit les décimales à précision fixe, à la française', () => {
+        expect(plain(formatDecimal(1234.5678, 2))).toBe('1 234,57');
+        expect(formatDecimal(0.5, 0)).toBe('1');
+        expect(formatDecimal(0.00012, 4)).toBe('0,0001');
+        expect(formatDecimal(3, 9)).toBe('3,000000');
+        expect(formatDecimal(Number.NaN, 2)).toBe('–');
     });
 
     it('affiche les dates à l’heure de Paris et ignore les dates invalides', () => {
