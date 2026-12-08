@@ -7,7 +7,12 @@
 import { useEffect, useState } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
+import { RotateCw } from 'lucide-react';
 import { useToast } from './Toast';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import EffectHint from './ui/EffectHint';
 
 /**
  * Bouton de redéploiement, avec ses propres fournisseurs (îlot autonome).
@@ -69,30 +74,26 @@ function ProductionRedeployInner({ compact }: { compact: boolean }) {
     };
 
     return (
-        <section className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4">
-            <h2 className="font-sans text-base font-semibold text-mp-text-heading">Redéployer la production</h2>
-            <p className="text-sm text-mp-text-secondary">
+        <Card title="Redéployer la production">
+            <p className="text-sm text-mp-text-muted">
                 {compact
                     ? 'Ces pages du site sont générées au build : après une mise à jour de la base, redéploie la production pour qu’elles en tiennent compte.'
                     : 'Sans changement de code : utile après une mise à jour des données Turso, que les pages Exoplanètes, Comètes et Astéroïdes ne reprennent qu’au prochain build.'}
             </p>
             {configured === false ? (
-                <p className="text-sm text-mp-text-muted">
-                    Non configuré : ajouter un deploy hook Vercel de la branche de production dans la variable
-                    VERCEL_PRODUCTION_DEPLOY_HOOK (environnement Preview).
-                </p>
+                <Callout tone="warning" title="Non configuré">
+                    Ajouter un deploy hook Vercel de la branche de production dans la variable{' '}
+                    <span className="font-mono text-xs">VERCEL_PRODUCTION_DEPLOY_HOOK</span> (environnement Preview).
+                </Callout>
             ) : (
-                <div>
-                    <button
-                        type="button"
-                        onClick={() => void redeploy()}
-                        disabled={busy || configured !== true}
-                        className="min-h-touch rounded-md border border-mp-border-accent px-4 text-sm font-semibold text-mp-accent disabled:opacity-50"
-                    >
+                <div className="flex flex-col items-start gap-1.5">
+                    <AdminButton onClick={() => void redeploy()} disabled={busy || configured !== true}>
+                        <RotateCw className={`h-4 w-4 ${busy ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
                         {busy ? 'Lancement…' : 'Redéployer la production'}
-                    </button>
+                    </AdminButton>
+                    <EffectHint effects={['site public', 'quelques minutes', 'aucun changement de code']} />
                 </div>
             )}
-        </section>
+        </Card>
     );
 }

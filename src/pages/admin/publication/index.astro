@@ -15,7 +15,12 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Mise en production" description="Publier dev sur le site public." active="publication">
+<AdminLayout
+    title="Admin · Mise en production"
+    description="Publier dev sur le site public."
+    active="publication"
+    heading={isLocal}
+>
     {isLocal ? (
         <p class="text-mp-text-body">
             En local, la mise en production reste une fusion de <code>dev</code> dans <code>main</code> sur GitHub. Ce

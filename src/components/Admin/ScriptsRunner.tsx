@@ -1,9 +1,15 @@
+/**
+ * Scripts de la machine locale (`/admin/infra/scripts` en `npm run dev`) : liste filtrée par catégorie, lancement
+ * confirmé pour ceux qui écrivent, sortie en SSE dans `ScriptConsole`. À distance, `RemoteJobsPanel` prend le relais.
+ */
 import { useEffect, useMemo, useState } from 'react';
+import { Play, RotateCw } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
-import SegmentedTabs from './SegmentedTabs';
-import EmptyState from './EmptyState';
 import ScriptConsole from './ScriptConsole';
+import AdminButton from './ui/AdminButton';
+import FilterTabs from './ui/FilterTabs';
+import StatusBadge from './ui/StatusBadge';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
 
@@ -24,7 +30,7 @@ const CATEGORY_LABEL: Record<Category | 'all', string> = {
     all: 'Tous',
     pipeline: 'Pipeline',
     seo: 'SEO',
-    check: 'Checks',
+    check: 'Contrôles',
 };
 
 export default function ScriptsRunner() {
@@ -72,8 +78,8 @@ function ScriptsRunnerInner() {
                 message: (
                     <div className="space-y-2">
                         <p>Ce script écrit sur le disque et peut faire des appels réseau.</p>
-                        <pre className="rounded-sm border border-mp-glass-border bg-mp-ui-black/60 p-2 font-mono text-[11px] text-mp-text-secondary">
-                            $ {s.commandPreview}
+                        <pre className="rounded-sm border border-mp-border p-2 font-mono text-xs whitespace-pre-wrap text-mp-text-body">
+                            {s.commandPreview}
                         </pre>
                     </div>
                 ),
@@ -98,106 +104,89 @@ function ScriptsRunnerInner() {
     const activeScript = scripts.find((s) => s.id === activeId);
 
     return (
-        <div className="flex flex-col gap-5 pb-12">
-            <PageHeader
-                breadcrumb={[{ label: 'Admin', href: '/admin' }, { label: 'Scripts' }]}
-                title="Exécution de scripts"
-                description="Lancement de pipelines SEO, checks et utilitaires. La sortie est streamée en temps réel via Server-Sent Events."
-            />
+        <div className="flex flex-col gap-6 pb-12">
+            <PageHeader page="scripts" meta={<StatusBadge tone="muted">sur cette machine</StatusBadge>} />
 
-            <SegmentedTabs
+            <FilterTabs
+                label="Catégorie de script"
                 value={filter}
                 onChange={setFilter}
-                options={[
-                    { value: 'all', label: CATEGORY_LABEL.all, count: counts.all },
-                    { value: 'pipeline', label: CATEGORY_LABEL.pipeline, count: counts.pipeline },
-                    { value: 'seo', label: CATEGORY_LABEL.seo, count: counts.seo },
-                    { value: 'check', label: CATEGORY_LABEL.check, count: counts.check },
-                ]}
+                tabs={(['all', 'pipeline', 'seo', 'check'] as const).map((value) => ({
+                    value,
+                    label: CATEGORY_LABEL[value],
+                    count: counts[value],
+                }))}
             />
 
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-                <ul className="space-y-2">
-                    {filtered.map((s) => {
-                        const isActive = s.id === activeId;
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+                <ul className="flex flex-col gap-2">
+                    {filtered.map((script) => {
+                        const isActive = script.id === activeId;
                         return (
-                            <li key={s.id}>
+                            <li key={script.id} className="block">
                                 <article
-                                    className={`group rounded-lg border transition-colors ${
+                                    aria-current={isActive ? 'true' : undefined}
+                                    className={`flex items-start justify-between gap-3 rounded-lg border p-3 transition-colors ${
                                         isActive
-                                            ? 'border-mp-accent/40 bg-mp-accent/5'
-                                            : 'border-mp-glass-border bg-mp-glass-solid hover:border-mp-accent/30'
+                                            ? 'border-mp-border-accent bg-mp-accent/5'
+                                            : 'border-mp-border bg-mp-bg-secondary'
                                     }`}
                                 >
-                                    <div className="flex items-start justify-between gap-3 p-3">
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="text-sm font-semibold text-mp-text-primary">
-                                                    {s.label}
-                                                </span>
-                                                <span
-                                                    className={`rounded border px-1.5 py-0.5 font-mono text-[9px] tracking-wider uppercase ${
-                                                        s.category === 'pipeline'
-                                                            ? 'border-mp-accent/40 text-mp-accent'
-                                                            : s.category === 'seo'
-                                                              ? 'border-mp-text-secondary/40 text-mp-text-secondary'
-                                                              : 'border-mp-glass-border text-mp-text-muted'
-                                                    }`}
-                                                >
-                                                    {s.category}
-                                                </span>
-                                                {!s.writes && (
-                                                    <span className="rounded-sm border border-mp-accent/40 px-1.5 py-0.5 font-mono text-[9px] tracking-wider text-mp-accent uppercase">
-                                                        read-only
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="mt-1.5 text-xs text-mp-text-secondary">{s.description}</p>
-                                            <p
-                                                className="mt-2 truncate rounded-sm bg-mp-ui-black/40 px-2 py-1 font-mono text-[10px] text-mp-text-muted"
-                                                title={s.commandPreview}
-                                            >
-                                                $ {s.commandPreview}
-                                            </p>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <h2 className="font-sans text-sm font-medium text-mp-text-heading">
+                                                {script.label}
+                                            </h2>
+                                            <span className="text-xs text-mp-text-muted">
+                                                {CATEGORY_LABEL[script.category]}
+                                            </span>
+                                            <StatusBadge tone={script.writes ? 'neutral' : 'muted'}>
+                                                {script.writes ? 'écrit' : 'lecture seule'}
+                                            </StatusBadge>
                                         </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => run(s)}
-                                            className="shrink-0 rounded-md border border-mp-accent bg-mp-accent px-3 py-1.5 text-xs font-semibold text-mp-ui-black hover:opacity-90"
+                                        <p className="mt-1 text-sm text-mp-text-muted">{script.description}</p>
+                                        <p
+                                            className="mt-2 truncate font-mono text-xs text-mp-text-muted"
+                                            title={script.commandPreview}
                                         >
-                                            ▶ Lancer
-                                        </button>
+                                            {script.commandPreview}
+                                        </p>
                                     </div>
+                                    <AdminButton
+                                        onClick={() => void run(script)}
+                                        aria-label={`Lancer ${script.label}`}
+                                        className="shrink-0"
+                                    >
+                                        <Play className="h-4 w-4" aria-hidden />
+                                        Lancer
+                                    </AdminButton>
                                 </article>
                             </li>
                         );
                     })}
                     {filtered.length === 0 && (
-                        <li className="rounded-md border border-dashed border-mp-glass-border bg-mp-glass-solid/40 p-6 text-center text-xs text-mp-text-muted">
+                        <li className="block rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
                             Aucun script dans cette catégorie.
                         </li>
                     )}
                 </ul>
 
-                <div className="flex flex-col gap-3 lg:sticky lg:top-16 lg:self-start">
+                <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-16 lg:self-start">
                     {activeId ? (
                         <>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="min-w-0">
-                                    <div className="font-mono text-[11px] tracking-wider text-mp-text-muted uppercase">
-                                        Sortie · {activeScript ? activeScript.label : activeId}
-                                    </div>
-                                    <div className="truncate font-mono text-[11px] text-mp-text-secondary">
+                                    <p className="text-sm font-medium text-mp-text-heading">
+                                        {activeScript ? activeScript.label : activeId}
+                                    </p>
+                                    <p className="truncate font-mono text-xs text-mp-text-muted">
                                         {activeScript ? activeScript.commandPreview : ''}
-                                    </div>
+                                    </p>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={retry}
-                                    className="rounded-md border border-mp-glass-border px-2.5 py-1 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent"
-                                >
-                                    ↻ Réessayer
-                                </button>
+                                <AdminButton variant="ghost" onClick={retry}>
+                                    <RotateCw className="h-4 w-4" aria-hidden />
+                                    Relancer
+                                </AdminButton>
                             </div>
                             <ScriptConsole
                                 runId={activeId}
@@ -210,24 +199,9 @@ function ScriptsRunnerInner() {
                             />
                         </>
                     ) : (
-                        <EmptyState
-                            icon={
-                                <svg
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <polygon points="5 3 19 12 5 21 5 3" />
-                                </svg>
-                            }
-                            title="Sélectionne un script"
-                            description="Sa sortie en temps réel apparaîtra ici, ligne par ligne."
-                        />
+                        <div className="rounded-lg border border-dashed border-mp-border p-8 text-center text-sm text-mp-text-muted">
+                            La sortie du script lancé s'affiche ici, ligne par ligne.
+                        </div>
                     )}
                 </div>
             </div>

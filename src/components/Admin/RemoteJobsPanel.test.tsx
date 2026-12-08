@@ -38,7 +38,7 @@ describe('RemoteJobsPanel', () => {
         expect(await screen.findByText('Lecture seule.')).toBeInTheDocument();
         expect(screen.getByText(/commit abcdef1/)).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Lancer' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Lancer .+/ }));
         const confirmButtons = await screen.findAllByRole('button', { name: 'Lancer' });
         fireEvent.click(confirmButtons[confirmButtons.length - 1]);
         await waitFor(() =>

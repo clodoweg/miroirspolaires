@@ -9,7 +9,7 @@
  * transite par Turso.
  */
 import { useState } from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
+import { Loader2, Play, RefreshCw } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
@@ -17,6 +17,9 @@ import RemoteJobHistory from './RemoteJobHistory';
 import ScriptOptionsForm, { previewScriptArgs } from './ScriptOptionsForm';
 import { useToast } from './Toast';
 import { useRemoteJobs, type RemoteScript } from './useRemoteJobs';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import StatusBadge from './ui/StatusBadge';
 import { hasDestructiveOption, type ScriptOptionValues } from '@/lib/admin/scripts';
 
 export default function RemoteJobsPanel() {
@@ -66,44 +69,60 @@ function RemoteJobsPanelInner() {
         if (error) toast.error(error, { title: 'Annulation impossible' });
     };
 
-    if (loadError) return <p className="text-sm text-red-700 dark:text-red-400">Chargement impossible : {loadError}</p>;
+    const header = (
+        <PageHeader
+            page="scripts"
+            meta={<StatusBadge tone="muted">GitHub Actions, sur dev</StatusBadge>}
+            actions={
+                <AdminButton onClick={() => void refresh()}>
+                    <RefreshCw className="h-4 w-4" aria-hidden />
+                    Actualiser
+                </AdminButton>
+            }
+        />
+    );
+
+    if (loadError) {
+        return (
+            <div className="flex flex-col gap-6">
+                {header}
+                <Callout tone="danger" title="Chargement impossible">
+                    {loadError}
+                </Callout>
+            </div>
+        );
+    }
     if (!data) {
         return (
-            <p className="flex items-center gap-2 text-sm text-mp-text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" /> Chargement des scripts…
-            </p>
+            <div className="flex flex-col gap-6">
+                {header}
+                <p className="flex items-center gap-2 text-sm text-mp-text-muted">
+                    <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Chargement des scripts…
+                </p>
+            </div>
         );
     }
 
     const scriptLabel = (id: string) => data.scripts.find((script) => script.id === id)?.label ?? id;
-    const buttonClass =
-        'min-h-touch rounded-md border px-4 py-2 text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-2';
 
     return (
-        <div className="flex flex-col gap-6">
-            <PageHeader
-                title="Scripts (GitHub Actions)"
-                description="Chaque lancement crée un run GitHub Actions sur dev ; les fichiers modifiés sont committés sur dev."
-                actions={
-                    <button
-                        type="button"
-                        onClick={() => void refresh()}
-                        className={`${buttonClass} border-mp-glass-border text-mp-text-primary hover:bg-mp-ui-black/20`}
-                    >
-                        <RefreshCw className="h-3.5 w-3.5" /> Actualiser
-                    </button>
-                }
-            />
-            {data.error && <p className="text-sm text-red-700 dark:text-red-400">{data.error}</p>}
+        <div className="flex flex-col gap-6 pb-12">
+            {header}
+            {data.error && <Callout tone="danger" title={data.error} />}
 
             <ul className="grid gap-3 md:grid-cols-2">
                 {data.scripts.map((script) => (
                     <li
                         key={script.id}
-                        className="flex flex-col gap-2 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-4"
+                        className="flex flex-col gap-2 rounded-lg border border-mp-border bg-mp-bg-secondary p-4"
                     >
-                        <p className="text-sm font-semibold text-mp-text-primary">{script.label}</p>
-                        <p className="text-xs text-mp-text-secondary">{script.description}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-sans text-sm font-medium text-mp-text-heading">{script.label}</h2>
+                            <StatusBadge tone={script.writes ? 'neutral' : 'muted'}>
+                                {script.writes ? 'écrit' : 'lecture seule'}
+                            </StatusBadge>
+                        </div>
+                        <p className="text-sm text-mp-text-muted">{script.description}</p>
                         <ScriptOptionsForm
                             options={script.options ?? []}
                             values={optionValues[script.id] ?? {}}
@@ -117,15 +136,15 @@ function RemoteJobsPanelInner() {
                                 )}
                             </code>
                         )}
-                        <div>
-                            <button
-                                type="button"
+                        <div className="mt-auto pt-1">
+                            <AdminButton
                                 disabled={busy || Boolean(data.error)}
                                 onClick={() => void launchScript(script)}
-                                className={`${buttonClass} border-mp-accent bg-mp-accent text-mp-ui-black hover:opacity-90`}
+                                aria-label={`Lancer ${script.label}`}
                             >
+                                <Play className="h-4 w-4" aria-hidden />
                                 Lancer
-                            </button>
+                            </AdminButton>
                         </div>
                     </li>
                 ))}
