@@ -7,13 +7,21 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, CheckCircle, AlertTriangle, XCircle, ExternalLink } from 'lucide-react';
+import { ExternalLink, Play, RefreshCw, Search } from 'lucide-react';
+import { formatInteger } from '@/lib/admin/formats';
 import AdminProviders from './AdminProviders';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
 import PageHeader from './PageHeader';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import FilterTabs, { type FilterTab } from './ui/FilterTabs';
+import StatTile from './ui/StatTile';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 
 interface TechnicalStatus {
     astroSeoImplemented: boolean;
@@ -64,10 +72,20 @@ interface SeoResponse {
 /** Domaine affiché : tout l'audit, ou les seules pages (« Pages du site »), ou les astrophotos (« Fiches & textes »). */
 export type SeoScope = 'all' | 'page' | 'astrophoto';
 
-const SCOPE_TITLES: Record<SeoScope, string> = {
-    all: 'Audit Référencement & Couverture SEO',
-    page: 'Descriptions des pages du site',
-    astrophoto: 'Descriptions SEO et alts des astrophotos',
+type SeoTab = 'all' | 'missing-desc' | 'missing-alt' | 'pages' | 'photos' | 'voyages' | 'blog';
+
+const TAB_TYPES = { pages: 'page', photos: 'astrophoto', voyages: 'voyage', blog: 'blog' } as const;
+const TAB_TYPE_LABELS = { pages: 'Pages', photos: 'Astrophotos', voyages: 'Voyages', blog: 'Blog' } as const;
+const ITEM_TYPE_LABELS: Record<AuditedItem['type'], string> = {
+    page: 'Page',
+    astrophoto: 'Astrophoto',
+    voyage: 'Voyage',
+    blog: 'Blog',
+};
+const CHECK_TONES: Record<TechnicalCheck['status'], { tone: StatusTone; label: string }> = {
+    ok: { tone: 'success', label: 'ok' },
+    warning: { tone: 'warning', label: 'à vérifier' },
+    error: { tone: 'danger', label: 'erreur' },
 };
 
 const SCOPE_COMMANDS: Record<SeoScope, string[]> = {
@@ -93,9 +111,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
-    const [activeTab, setActiveTab] = useState<
-        'all' | 'missing-desc' | 'missing-alt' | 'pages' | 'photos' | 'voyages' | 'blog'
-    >('all');
+    const [activeTab, setActiveTab] = useState<SeoTab>('all');
     const [isRunning, setIsRunning] = useState(false);
     const [runId, setRunId] = useState<string | null>(null);
     const [runNonce, setRunNonce] = useState(0);
@@ -143,9 +159,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
                         Le script va scanner en lecture seule la couverture SEO, les balises de données structurées et
                         la validité technique du sitemap et de robots.txt.
                     </p>
-                    <p className="font-mono text-[11px] text-mp-text-muted">
-                        Script cible : scripts/audit/seo-coverage.mjs
-                    </p>
+                    <p className="font-mono text-xs text-mp-text-muted">scripts/audit/seo-coverage.mjs</p>
                 </div>
             ),
             confirmLabel: "Lancer l'analyse",
@@ -191,37 +205,55 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
             // Tab selection filter
             if (activeTab === 'missing-desc') return !item.hasDescription;
             if (activeTab === 'missing-alt') return item.type === 'astrophoto' && !item.hasAltText;
-            if (activeTab === 'pages') return item.type === 'page';
-            if (activeTab === 'photos') return item.type === 'astrophoto';
-            if (activeTab === 'voyages') return item.type === 'voyage';
-            if (activeTab === 'blog') return item.type === 'blog';
+            if (activeTab !== 'all') return item.type === TAB_TYPES[activeTab];
 
             return true;
         });
     }, [scopedItems, searchQuery, activeTab]);
 
-    if (loading) {
+    const header = (
+        <PageHeader
+            page={scope === 'astrophoto' ? 'astro-textes' : 'seo'}
+            actions={
+                <>
+                    <AdminButton variant="ghost" onClick={() => void fetchSeoReport()} disabled={loading}>
+                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
+                        Actualiser
+                    </AdminButton>
+                    {
+                        // POURQUOI : l'audit affiché est recalculé à chaque chargement ; le script ne sert qu'en local.
+                        scope === 'all' && !remote && (
+                            <AdminButton disabled={isRunning} onClick={() => void handleRunAudit()}>
+                                <Play className="h-4 w-4" aria-hidden />
+                                {isRunning ? 'Analyse en cours…' : 'Lancer le script d’audit'}
+                            </AdminButton>
+                        )
+                    }
+                </>
+            }
+        />
+    );
+
+    if (loading && !report) {
         return (
-            <div className="flex h-64 items-center justify-center">
-                <span className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-mp-accent border-t-transparent" />
+            <div className="flex flex-col gap-6">
+                {header}
+                <p className="text-sm text-mp-text-muted">Calcul de l'audit…</p>
             </div>
         );
     }
 
     if (error || !report) {
         return (
-            <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-6 text-center text-red-400">
-                <XCircle className="mx-auto mb-3 h-8 w-8 text-red-500" />
-                <h3 className="mb-2 font-serif text-lg font-bold">Impossible de charger l'audit SEO</h3>
-                <p className="mb-4 text-xs">
-                    {error || "Une erreur inconnue s'est produite lors de la connexion à l'API."}
-                </p>
-                <button
-                    onClick={fetchSeoReport}
-                    className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90"
+            <div className="flex flex-col gap-6">
+                {header}
+                <Callout
+                    tone="danger"
+                    title="Audit SEO illisible"
+                    action={<AdminButton onClick={() => void fetchSeoReport()}>Réessayer</AdminButton>}
                 >
-                    Réessayer le chargement
-                </button>
+                    {error || 'Réponse vide.'}
+                </Callout>
             </div>
         );
     }
@@ -231,46 +263,93 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
     const missingDescriptionsCount = scopedItems.filter((item) => !item.hasDescription).length;
     const missingAltsCount = scopedItems.filter((item) => item.type === 'astrophoto' && !item.hasAltText).length;
 
-    // Jauge de score global
-    const scoreColorClass =
-        summary.score >= 90
-            ? 'text-emerald-400 border-emerald-500/20 bg-emerald-500/5'
-            : summary.score >= 50
-              ? 'text-amber-400 border-amber-500/20 bg-amber-500/5'
-              : 'text-mp-astro-red border-mp-astro-red/20 bg-mp-astro-red/5';
+    const tabs: FilterTab<SeoTab>[] = [
+        { value: 'all', label: 'Tous', count: scopedItems.length },
+        { value: 'missing-desc', label: 'Sans description', count: missingDescriptionsCount },
+        ...(scope !== 'page'
+            ? [{ value: 'missing-alt' as const, label: 'Alts manquants', count: missingAltsCount }]
+            : []),
+        ...(isGlobal
+            ? (['pages', 'photos', 'voyages', 'blog'] as const).map((value) => ({
+                  value,
+                  label: TAB_TYPE_LABELS[value],
+                  count: scopedItems.filter((item) => item.type === TAB_TYPES[value]).length,
+              }))
+            : []),
+    ];
 
-    const trackColor =
-        summary.score >= 90
-            ? 'stroke-emerald-500/10'
-            : summary.score >= 50
-              ? 'stroke-amber-500/10'
-              : 'stroke-red-500/10';
-    const progressColor =
-        summary.score >= 90 ? 'stroke-emerald-500' : summary.score >= 50 ? 'stroke-amber-500' : 'stroke-red-500';
-    const circumference = 2 * Math.PI * 30;
-    const strokeDashoffset = circumference - (summary.score / 100) * circumference;
+    const columns: DataTableColumn<AuditedItem>[] = [
+        {
+            id: 'name',
+            header: 'Page',
+            sortValue: (item) => item.name,
+            className: 'max-w-xs',
+            cell: (item) => (
+                <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-mp-text-heading">{item.name}</span>
+                    <a
+                        href={item.path}
+                        className="inline-flex w-max max-w-full items-center gap-1 truncate font-mono text-xs text-mp-text-muted mouse:hover:text-mp-accent"
+                    >
+                        {item.path} <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                    </a>
+                </div>
+            ),
+        },
+        ...(isGlobal
+            ? [
+                  {
+                      id: 'type',
+                      header: 'Type',
+                      sortValue: (item: AuditedItem) => item.type,
+                      cell: (item: AuditedItem) => (
+                          <span className="text-mp-text-muted">{ITEM_TYPE_LABELS[item.type]}</span>
+                      ),
+                  },
+              ]
+            : []),
+        {
+            id: 'description',
+            header: 'Description',
+            sortValue: (item) => item.descriptionLength,
+            cell: (item) =>
+                item.hasDescription ? (
+                    <p className="max-w-xl text-mp-text-body">
+                        {item.description}
+                        <span className="ml-2 font-mono text-xs text-mp-text-muted">{item.descriptionLength} car.</span>
+                    </p>
+                ) : (
+                    <StatusBadge tone="danger" title="Absente de src/data/seo.json">
+                        manquante
+                    </StatusBadge>
+                ),
+        },
+        ...(scope !== 'page'
+            ? [
+                  {
+                      id: 'alt',
+                      header: 'Alt',
+                      className: 'w-48',
+                      cell: (item: AuditedItem) =>
+                          item.type !== 'astrophoto' ? (
+                              <span className="text-mp-text-muted">—</span>
+                          ) : item.hasAltText ? (
+                              <span className="block max-w-48 truncate text-mp-text-body" title={item.altText}>
+                                  {item.altText}
+                              </span>
+                          ) : (
+                              <StatusBadge tone="warning" title="Absent de src/data/alt.json">
+                                  manquant
+                              </StatusBadge>
+                          ),
+                  },
+              ]
+            : []),
+    ];
 
     return (
         <div className="flex flex-col gap-6 pb-12">
-            <PageHeader
-                breadcrumb={[{ label: 'Admin', href: '/admin' }, { label: 'SEO' }]}
-                title={SCOPE_TITLES[scope]}
-                description="Analyse complète du positionnement sémantique, des balises descriptives, des textes alternatifs et du Sitemap."
-                actions={
-                    // POURQUOI : l'audit affiché est recalculé à chaque chargement ; le script ne sert qu'en local.
-                    isGlobal &&
-                    !remote && (
-                        <button
-                            type="button"
-                            disabled={isRunning}
-                            onClick={handleRunAudit}
-                            className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-sm font-semibold text-mp-ui-black transition-opacity hover:opacity-90 disabled:opacity-50"
-                        >
-                            {isRunning ? 'Analyse en cours…' : "▶ Lancer l'analyse SEO"}
-                        </button>
-                    )
-                }
-            />
+            {header}
 
             {SCOPE_COMMANDS[scope].length > 0 ? (
                 <ClaudeCodeNotice
@@ -278,283 +357,96 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
                     commands={SCOPE_COMMANDS[scope]}
                 />
             ) : (
-                <p className="text-sm text-mp-text-secondary">
+                <p className="text-sm text-mp-text-muted">
                     Les descriptions des pages se rédigent dans <code>src/data/seo.json</code> (clé de la page, par
                     exemple <code>voyages/index</code>).
                 </p>
             )}
 
             {runId && (
-                <div className="flex flex-col gap-3">
-                    {isRunning && (
-                        <div className="rounded-lg border border-mp-accent/20 bg-mp-accent/5 p-4 text-xs leading-relaxed text-mp-accent">
-                            <strong>Analyse en cours de traitement :</strong> Le script vérifie dynamiquement les
-                            méta-descriptions, les balises de texte alternatif des images et la validité technique
-                            globale de votre référencement.
-                        </div>
-                    )}
-                    <ScriptConsole
-                        runId={runId}
-                        runNonce={runNonce}
-                        panelId="seo"
-                        onExit={handleAuditExit}
-                        onClose={() => {
-                            setRunId(null);
-                            sessionStorage.removeItem('script-console-seo');
-                        }}
-                    />
-                </div>
+                <ScriptConsole
+                    runId={runId}
+                    runNonce={runNonce}
+                    panelId="seo"
+                    onExit={handleAuditExit}
+                    onClose={() => {
+                        setRunId(null);
+                        sessionStorage.removeItem('script-console-seo');
+                    }}
+                />
             )}
 
             {isGlobal && (
                 <>
-                    {/* Bilan & Synthèse */}
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                        {/* Score global */}
-                        <div className={`flex items-center gap-6 rounded-xl border p-5 ${scoreColorClass}`}>
-                            <div className="relative h-20 w-20 shrink-0">
-                                <svg className="h-full w-full -rotate-90">
-                                    <circle
-                                        cx="40"
-                                        cy="40"
-                                        r="30"
-                                        className={trackColor}
-                                        strokeWidth="5"
-                                        fill="transparent"
-                                    />
-                                    <circle
-                                        cx="40"
-                                        cy="40"
-                                        r="30"
-                                        className={progressColor}
-                                        strokeWidth="5"
-                                        fill="transparent"
-                                        strokeDasharray={circumference}
-                                        strokeDashoffset={strokeDashoffset}
-                                        strokeLinecap="round"
-                                    />
-                                </svg>
-                                <div className="absolute inset-0 flex items-center justify-center font-serif text-xl font-bold">
-                                    {summary.score}
-                                </div>
-                            </div>
-                            <div>
-                                <h3 className="font-serif text-base font-bold text-mp-text-primary">
-                                    Santé SEO Générale
-                                </h3>
-                                <p className="mt-1 text-xs text-mp-text-secondary">
-                                    Bilan basé sur l'intégrité technique et la couverture des méta-descriptions.
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* KPI Descriptions manquantes */}
-                        <div className="flex flex-col justify-center rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 p-5">
-                            <span className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase">
-                                Descriptions manquantes
-                            </span>
-                            <span className="mt-1.5 font-serif text-3xl font-bold text-mp-text-heading">
-                                {summary.missingDescriptionsCount}
-                            </span>
-                            <p className="mt-1 text-[11px] text-mp-text-secondary">
-                                Sur un total de {summary.totalAuditedItems} pages indexées sur le site.
-                            </p>
-                        </div>
-
-                        {/* KPI Textes alternatifs manquants */}
-                        <div className="flex flex-col justify-center rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 p-5">
-                            <span className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase">
-                                Alts d'images manquants
-                            </span>
-                            <span className="mt-1.5 font-serif text-3xl font-bold text-mp-text-heading">
-                                {summary.missingAltsCount}
-                            </span>
-                            <p className="mt-1 text-[11px] text-mp-text-secondary">
-                                Sur {summary.totalPhotos} astrophotographies publiées.
-                            </p>
-                        </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <StatTile
+                            label="Score SEO"
+                            value={`${summary.score} / 100`}
+                            hint="contrôles techniques et descriptions"
+                            highlight={summary.score < 90}
+                        />
+                        <StatTile
+                            label="Descriptions manquantes"
+                            value={formatInteger(summary.missingDescriptionsCount)}
+                            hint={`sur ${formatInteger(summary.totalAuditedItems)} pages`}
+                            highlight={summary.missingDescriptionsCount > 0}
+                        />
+                        <StatTile
+                            label="Alts manquants"
+                            value={formatInteger(summary.missingAltsCount)}
+                            hint={`sur ${formatInteger(summary.totalPhotos)} astrophotos`}
+                            highlight={summary.missingAltsCount > 0}
+                        />
                     </div>
 
-                    {/* Vérifications Techniques */}
-                    <section aria-labelledby="technical-checks-title" className="space-y-4">
-                        <h2
-                            id="technical-checks-title"
-                            className="font-mono text-xs tracking-wider text-mp-text-muted uppercase"
-                        >
-                            Intégrité Technique Référencement
-                        </h2>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            {technicalChecks.map((check, idx) => {
-                                const isOk = check.status === 'ok';
-                                const isError = check.status === 'error';
-                                return (
-                                    <div
-                                        key={idx}
-                                        className="flex gap-3 rounded-lg border border-mp-glass-border bg-mp-glass-solid/30 p-4"
-                                    >
-                                        <div className="mt-0.5 shrink-0">
-                                            {isOk ? (
-                                                <CheckCircle className="h-5 w-5 text-emerald-400" />
-                                            ) : isError ? (
-                                                <XCircle className="h-5 w-5 text-mp-astro-red" />
-                                            ) : (
-                                                <AlertTriangle className="h-5 w-5 text-amber-400" />
-                                            )}
-                                        </div>
-                                        <div>
-                                            <h4 className="text-xs font-semibold text-mp-text-heading">{check.name}</h4>
-                                            <p className="mt-1 text-[11px] leading-relaxed text-mp-text-secondary">
-                                                {check.message}
-                                            </p>
-                                        </div>
+                    <Card title="Contrôles techniques">
+                        <ul className="flex flex-col divide-y divide-mp-border">
+                            {technicalChecks.map((check) => (
+                                <li key={check.name} className="flex items-start justify-between gap-3 py-2">
+                                    <div className="min-w-0">
+                                        <p className="text-sm text-mp-text-heading">{check.name}</p>
+                                        <p className="text-sm text-mp-text-muted">{check.message}</p>
                                     </div>
-                                );
-                            })}
-                        </div>
-                    </section>
+                                    <StatusBadge tone={CHECK_TONES[check.status].tone}>
+                                        {CHECK_TONES[check.status].label}
+                                    </StatusBadge>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
                 </>
             )}
 
-            {/* Explorateur de Contenus SEO */}
-            <section className="flex flex-col gap-4">
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    {/* Filtres de catégorie */}
-                    <div className="flex flex-wrap gap-1">
-                        {[
-                            { id: 'all', label: `Tous (${scopedItems.length})` },
-                            { id: 'missing-desc', label: `Manque desc (${missingDescriptionsCount})` },
-                            ...(scope !== 'page'
-                                ? [{ id: 'missing-alt', label: `Manque Alt d'image (${missingAltsCount})` }]
-                                : []),
-                            ...(isGlobal
-                                ? [
-                                      { id: 'pages', label: 'Pages' },
-                                      { id: 'photos', label: 'Astrophotos' },
-                                      { id: 'voyages', label: 'Voyages' },
-                                      { id: 'blog', label: 'Blog' },
-                                  ]
-                                : []),
-                        ].map((tab) => (
-                            <button
-                                key={tab.id}
-                                onClick={() => setActiveTab(tab.id as any)}
-                                className={`rounded px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                    activeTab === tab.id
-                                        ? 'bg-mp-accent text-mp-ui-black'
-                                        : 'border border-mp-glass-border bg-mp-glass-solid text-mp-text-secondary hover:text-mp-text-primary'
-                                }`}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* Champ de recherche */}
-                    <div className="relative md:w-64">
+            <section className="flex flex-col gap-3" aria-label="Pages auditées">
+                <div className="flex flex-col-reverse gap-3">
+                    <FilterTabs label="Filtrer l'audit" value={activeTab} onChange={setActiveTab} tabs={tabs} />
+                    <div className="relative md:w-80">
+                        <Search
+                            className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted"
+                            aria-hidden
+                        />
+                        {/* POURQUOI pl-8! : .admin-input (style global hors couche) l'emporte sur un utilitaire simple. */}
                         <input
-                            type="text"
-                            placeholder="Rechercher une page…"
+                            type="search"
+                            aria-label="Rechercher une page"
+                            placeholder="Rechercher…"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="admin-input pl-8"
+                            className="admin-input pl-8!"
                         />
-                        <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted" />
                     </div>
                 </div>
-
-                {/* Table du Bilan SEO */}
-                <div className="overflow-hidden rounded-lg border border-mp-glass-border bg-mp-glass-solid/20">
-                    <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-xs">
-                            <thead>
-                                <tr className="border-b border-mp-glass-border bg-mp-glass-solid text-left tracking-wider text-mp-text-muted uppercase">
-                                    <th className="w-1/4 px-4 py-3 font-medium">Nom & URL</th>
-                                    <th className="w-24 px-4 py-3 font-medium">Type</th>
-                                    <th className="px-4 py-3 font-medium">Méta Description</th>
-                                    <th className="w-36 px-4 py-3 font-medium">Image Alt Text (Photos)</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-mp-glass-border/40">
-                                {filteredItems.length > 0 ? (
-                                    filteredItems.map((item, idx) => {
-                                        const typeColor =
-                                            item.type === 'page'
-                                                ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                                                : item.type === 'astrophoto'
-                                                  ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                                                  : item.type === 'voyage'
-                                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                                                    : 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-
-                                        return (
-                                            <tr key={idx} className="transition-colors hover:bg-mp-accent/5">
-                                                <td className="px-4 py-3 font-medium text-mp-text-primary">
-                                                    <div className="flex flex-col gap-0.5">
-                                                        <span>{item.name}</span>
-                                                        <a
-                                                            href={item.path}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="flex w-max items-center gap-1 font-mono text-[10px] text-mp-text-muted hover:text-mp-accent"
-                                                        >
-                                                            {item.path} <ExternalLink className="h-3 w-3" />
-                                                        </a>
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <span
-                                                        className={`inline-block rounded-sm border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${typeColor}`}
-                                                    >
-                                                        {item.type}
-                                                    </span>
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    {item.hasDescription ? (
-                                                        <div className="max-w-xl leading-relaxed text-mp-text-secondary">
-                                                            {item.description}
-                                                            <span className="ml-2 font-mono text-[10px] text-mp-text-muted">
-                                                                ({item.descriptionLength} char)
-                                                            </span>
-                                                        </div>
-                                                    ) : (
-                                                        <span className="inline-flex items-center gap-1 rounded-sm border border-red-500/20 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-red-400">
-                                                            <AlertTriangle className="h-3 w-3" /> Manquant dans seo.json
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    {item.type === 'astrophoto' ? (
-                                                        item.hasAltText ? (
-                                                            <span
-                                                                className="block max-w-[200px] truncate text-mp-text-secondary"
-                                                                title={item.altText}
-                                                            >
-                                                                {item.altText}
-                                                            </span>
-                                                        ) : (
-                                                            <span className="inline-flex items-center gap-1 rounded-sm border border-amber-500/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-400">
-                                                                <AlertTriangle className="h-3 w-3" /> Manquant dans
-                                                                alt.json
-                                                            </span>
-                                                        )
-                                                    ) : (
-                                                        <span className="text-mp-text-muted">—</span>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })
-                                ) : (
-                                    <tr>
-                                        <td colSpan={4} className="px-4 py-8 text-center text-mp-text-muted">
-                                            Aucun objet ne correspond aux filtres de recherche.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                <DataTable
+                    caption="Descriptions et alts par page"
+                    columns={columns}
+                    rows={filteredItems}
+                    getRowId={(item) => `${item.type}:${item.id}`}
+                    empty={
+                        <p className="rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
+                            Aucune page ne correspond.
+                        </p>
+                    }
+                />
             </section>
         </div>
     );
