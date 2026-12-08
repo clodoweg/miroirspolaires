@@ -1,20 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-    Search,
-    Filter,
-    Plus,
-    Calendar,
-    Globe,
-    Compass,
-    Image,
-    Edit,
-    AlertCircle,
-    LayoutGrid,
-    List,
-} from 'lucide-react';
+import { LayoutGrid, List } from 'lucide-react';
 import { getLocalImageDimensions } from '@/utils/imageService';
 import PageHeader from './PageHeader';
 import PostList, { type PostListItem } from './PostList';
+import ContentTableView from './editor/ContentTableView';
 import SegmentedTabs from './SegmentedTabs';
 import SaveBar, { type SyncState } from './SaveBar';
 import DropZone from './DropZone';
@@ -22,7 +11,6 @@ import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
 import EditorSidebar from './editor/EditorSidebar';
 import Field from './editor/Field';
-import StatCard from './editor/StatCard';
 import { rewritePreviewSrc, slugifyTitle as slugify } from './editor/preview';
 import RichMarkdownEditor from './editor/rich/RichMarkdownEditor';
 import type { UploadedImage } from './editor/rich/richEditorOptions';
@@ -44,6 +32,7 @@ interface VoyageListEntry {
     image: string;
     country?: string | string[];
     season?: Season;
+    yearMeta?: number;
     draft?: boolean;
 }
 
@@ -764,7 +753,21 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
 
             <div className="flex w-full min-w-0 flex-1 flex-col gap-5 pb-24">
                 {isIdle ? (
-                    <VoyagesTableView voyages={posts} onSelect={openExisting} onCreate={openNew} />
+                    <ContentTableView
+                        scope="voyages"
+                        rows={posts.map((voyage) => ({
+                            ...voyage,
+                            draft: voyage.draft === true,
+                            date: String(voyage.yearMeta ?? voyage.year),
+                            tags: (Array.isArray(voyage.country) ? voyage.country : [voyage.country ?? ''])
+                                .map((country) => country.trim())
+                                .filter(Boolean),
+                        }))}
+                        onSelect={openExisting}
+                        onCreate={openNew}
+                        createLabel="Nouveau voyage"
+                        tagLabel="Pays"
+                    />
                 ) : (
                     <>
                         <PageHeader
@@ -1336,327 +1339,6 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                     )
                 }
             />
-        </div>
-    );
-}
-
-interface VoyagesTableViewProps {
-    voyages: VoyageListEntry[];
-    onSelect: (year: string, slug: string) => void;
-    onCreate: () => void;
-}
-
-/**
- * Affiche la table de bord tabulaire complète pour gérer tous les récits de voyage / albums photos.
- *
- * POURQUOI : Remplace la vue inactive (idle) par défaut par une interface en pleine largeur,
- * permettant de rechercher, filtrer par saison et par pays, et de suivre d'un coup d'œil l'état
- * de chaque album (illustrations, pays associés, etc.).
- *
- * OPTIONS & EXEMPLES :
- * - Option A : Conserver une simple liste verticale. Peu adaptée à un grand nombre de pays/saisons.
- * - Option B (retenue) : Une table responsive complète avec statistiques de couverture de voyage,
- *   recherche instantanée et filtrage multicritères.
- *   Exemple : Sélectionner 'Hiver' dans les saisons pour lister tous les voyages polaires.
- *
- * @param props.voyages - Liste des récits de voyage chargés depuis l'API.
- * @param props.onSelect - Callback déclenché pour ouvrir un voyage existant en édition.
- * @param props.onCreate - Callback déclenché pour initialiser un nouvel album de voyage.
- * @returns Le composant React du tableau de bord d'administration des voyages.
- */
-function VoyagesTableView({ voyages, onSelect, onCreate }: VoyagesTableViewProps) {
-    const [search, setSearch] = useState('');
-    const [seasonFilter, setSeasonFilter] = useState('all');
-    const [countryFilter, setCountryFilter] = useState('all');
-
-    // POURQUOI : Extrait de manière dynamique la liste triée de tous les pays visités.
-    // Gère à la fois le format string simple et le format array de pays.
-    const uniqueCountries = useMemo(() => {
-        const set = new Set<string>();
-        voyages.forEach((v) => {
-            if (typeof v.country === 'string') {
-                const c = v.country.trim();
-                if (c) set.add(c);
-            } else if (Array.isArray(v.country)) {
-                v.country.forEach((c) => {
-                    const ct = c.trim();
-                    if (ct) set.add(ct);
-                });
-            }
-        });
-        return Array.from(set).sort();
-    }, [voyages]);
-
-    // Calculs de statistiques pour les cartes informatives
-    const totalCount = voyages.length;
-    const countriesCount = uniqueCountries.length;
-    const seasonsCount = new Set(voyages.map((v) => v.season).filter(Boolean)).size;
-    const voyagesWithCover = voyages.filter((v) => v.image && v.image.trim().length > 0).length;
-
-    // POURQUOI : Filtrage combiné en temps réel (recherche texte + pays + saison).
-    const filteredVoyages = voyages.filter((v) => {
-        const query = search.toLowerCase().trim();
-
-        // Match country details as string or array
-        const countriesList =
-            typeof v.country === 'string'
-                ? [v.country.toLowerCase()]
-                : Array.isArray(v.country)
-                  ? v.country.map((c) => c.toLowerCase())
-                  : [];
-
-        const matchesSearch =
-            !query ||
-            v.title.toLowerCase().includes(query) ||
-            v.slug.toLowerCase().includes(query) ||
-            v.description.toLowerCase().includes(query) ||
-            countriesList.some((c) => c.includes(query)) ||
-            (v.season && v.season.toLowerCase().includes(query));
-
-        if (!matchesSearch) return false;
-
-        // Season filter
-        if (seasonFilter !== 'all' && v.season !== seasonFilter) {
-            return false;
-        }
-
-        // Country filter
-        if (countryFilter !== 'all') {
-            const hasCountry =
-                typeof v.country === 'string'
-                    ? v.country === countryFilter
-                    : Array.isArray(v.country) && v.country.includes(countryFilter);
-            if (!hasCountry) return false;
-        }
-
-        return true;
-    });
-
-    return (
-        <div className="flex w-full flex-col gap-6 pb-12">
-            {/* En-tête du Tableau de Bord */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-mp-glass-border/40 pb-5">
-                <div>
-                    <h1 className="font-serif text-2xl font-bold text-mp-text-heading">Gestion des Albums Voyages</h1>
-                    <p className="mt-1 text-xs text-mp-text-muted">
-                        Gérez vos récits de voyages, organisez les galeries photos et suivez les saisons et les pays
-                        visités.
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    onClick={onCreate}
-                    className="flex items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/10 hover:opacity-90"
-                >
-                    <Plus className="h-4 w-4 text-mp-ui-black" />
-                    <span>Nouveau voyage</span>
-                </button>
-            </div>
-
-            {/* Grille de Statistiques */}
-            <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                <StatCard label="Total Voyages" value={totalCount} icon={Compass} />
-                <StatCard label="Pays visités" value={countriesCount} icon={Globe} accentColor="emerald" />
-                <StatCard label="Saisons représentées" value={seasonsCount} icon={Calendar} accentColor="emerald" />
-                <StatCard
-                    label="Albums illustrés"
-                    value={voyagesWithCover}
-                    total={totalCount}
-                    icon={Image}
-                    showProgress
-                />
-            </section>
-
-            {/* Barre de Filtres */}
-            <div className="flex flex-col items-stretch justify-between gap-3 rounded-xl border border-mp-glass-border bg-mp-glass-solid/20 p-3.5 sm:flex-row sm:items-center">
-                <div className="relative max-w-lg flex-1">
-                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-mp-text-muted" />
-                    <input
-                        type="text"
-                        placeholder="Rechercher par titre, description, pays, saison..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="admin-input w-full border-mp-glass-border bg-mp-ui-black/40 pl-9 text-xs focus:border-mp-accent"
-                    />
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2">
-                        <Filter className="h-3.5 w-3.5 shrink-0 text-mp-text-muted" />
-                        <select
-                            value={countryFilter}
-                            onChange={(e) => setCountryFilter(e.target.value)}
-                            className="admin-input min-w-[150px] border-mp-glass-border bg-mp-ui-black/40 text-xs"
-                        >
-                            <option value="all">Tous les pays ({countriesCount})</option>
-                            {uniqueCountries.map((c) => (
-                                <option key={c} value={c}>
-                                    {c}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <select
-                            value={seasonFilter}
-                            onChange={(e) => setSeasonFilter(e.target.value)}
-                            className="admin-input min-w-[120px] border-mp-glass-border bg-mp-ui-black/40 text-xs"
-                        >
-                            <option value="all">Toutes les saisons</option>
-                            <option value="Hiver">❄️ Hiver</option>
-                            <option value="Printemps">🌸 Printemps</option>
-                            <option value="Été">☀️ Été</option>
-                            <option value="Automne">🍂 Automne</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            {/* Tableau principal */}
-            <section className="overflow-hidden rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 shadow-lg">
-                <header className="flex items-center justify-between border-b border-mp-glass-border bg-mp-glass-solid/60 px-4 py-3">
-                    <h2 className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-mp-text-secondary uppercase">
-                        <span>Catalogue Voyages</span>
-                        <span className="h-1.5 w-1.5 rounded-full bg-mp-text-muted" />
-                        <span className="text-mp-accent">
-                            {filteredVoyages.length} / {voyages.length} voyages
-                        </span>
-                    </h2>
-                </header>
-                <div className="scrollbar-thin overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-xs">
-                        <thead className="bg-mp-glass-solid/20 text-[10px] tracking-wider text-mp-text-muted uppercase">
-                            <tr className="border-b border-mp-glass-border">
-                                <th className="w-[64px] px-4 py-3 text-center">Aperçu</th>
-                                <th className="px-4 py-3">Titre</th>
-                                <th className="w-[80px] px-4 py-3">Année</th>
-                                <th className="px-4 py-3">Pays</th>
-                                <th className="px-4 py-3">Saison</th>
-                                <th className="px-4 py-3">Description</th>
-                                <th className="w-[64px] px-3 py-3 text-center">Cover</th>
-                                <th className="w-[120px] px-4 py-3 pr-6 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-mp-glass-border/40">
-                            {filteredVoyages.map((v) => {
-                                const thumbSrc =
-                                    v.image && v.image.startsWith('../../../assets/voyages/')
-                                        ? v.image.replace('../../../assets/voyages/', '/api/admin/voyages-images/')
-                                        : undefined;
-                                const hasCover = v.image && v.image.trim().length > 0;
-
-                                return (
-                                    <tr key={`${v.year}/${v.slug}`} className="transition-colors hover:bg-mp-accent/5">
-                                        <td className="px-4 py-3 text-center">
-                                            {thumbSrc ? (
-                                                <div className="mx-auto h-10 w-10 overflow-hidden rounded-sm border border-mp-glass-border bg-mp-ui-black/60">
-                                                    <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-                                                </div>
-                                            ) : (
-                                                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-sm border border-mp-glass-border/40 bg-mp-ui-black/20 font-mono text-[10px] text-mp-text-muted">
-                                                    N/A
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div
-                                                role="button"
-                                                tabIndex={0}
-                                                className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-mp-text-primary transition-colors hover:text-mp-accent"
-                                                onClick={() => onSelect(v.year, v.slug)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter' || e.key === ' ') {
-                                                        e.preventDefault();
-                                                        onSelect(v.year, v.slug);
-                                                    }
-                                                }}
-                                            >
-                                                <span>{v.title}</span>
-                                                {v.draft && (
-                                                    <span className="inline-flex shrink-0 items-center rounded-full border border-yellow-500/30 bg-yellow-500/10 px-1.5 py-0.5 text-[9px] font-medium text-yellow-500">
-                                                        Brouillon
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="mt-0.5 font-mono text-[10px] text-mp-text-muted">
-                                                {v.slug}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3 font-mono whitespace-nowrap text-mp-text-muted">
-                                            {v.year}
-                                        </td>
-                                        <td className="px-4 py-3 whitespace-nowrap text-mp-text-secondary">
-                                            {Array.isArray(v.country)
-                                                ? v.country.join(', ')
-                                                : v.country || (
-                                                      <span className="text-mp-text-muted italic">Non défini</span>
-                                                  )}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {v.season ? (
-                                                <span className="inline-flex items-center rounded-full border border-mp-accent/25 bg-mp-accent/10 px-2 py-0.5 text-[10px] font-medium text-mp-accent">
-                                                    {v.season === 'Hiver' && '❄️ '}
-                                                    {v.season === 'Printemps' && '🌸 '}
-                                                    {v.season === 'Été' && '☀️ '}
-                                                    {v.season === 'Automne' && '🍂 '}
-                                                    {v.season}
-                                                </span>
-                                            ) : (
-                                                <span className="text-[10px] text-mp-text-muted italic">
-                                                    Non définie
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td
-                                            className="max-w-xs truncate px-4 py-3 text-mp-text-secondary"
-                                            title={v.description}
-                                        >
-                                            {v.description}
-                                        </td>
-                                        <td className="px-3 py-3 text-center">
-                                            <span
-                                                title={
-                                                    hasCover
-                                                        ? `Image de couverture définie`
-                                                        : `Pas d'image de couverture`
-                                                }
-                                                className={`inline-flex h-5 w-5 items-center justify-center rounded-full border transition-all ${
-                                                    hasCover
-                                                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                                                        : 'border-red-500/20 bg-red-500/10 text-red-400'
-                                                }`}
-                                            >
-                                                <span
-                                                    className={`h-1.5 w-1.5 rounded-full ${hasCover ? 'bg-emerald-400' : 'bg-red-400'}`}
-                                                />
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 pr-6 text-right">
-                                            <div className="flex items-center justify-end gap-3 font-semibold">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onSelect(v.year, v.slug)}
-                                                    className="inline-flex items-center gap-1 text-xs text-mp-accent transition-colors hover:text-mp-accent-hover"
-                                                >
-                                                    <Edit className="h-3.5 w-3.5" />
-                                                    <span>Éditer</span>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                            {filteredVoyages.length === 0 && (
-                                <tr>
-                                    <td colSpan={8} className="px-4 py-12 text-center text-xs text-mp-text-muted">
-                                        <AlertCircle className="mx-auto mb-2.5 h-8 w-8 text-mp-text-muted/60" />
-                                        Aucun voyage ne correspond aux critères de recherche ou de filtrage.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
         </div>
     );
 }
