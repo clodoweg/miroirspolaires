@@ -5,7 +5,7 @@
  * POURQUOI en SVG inline : la barre latérale est rendue côté serveur, sans React ni JavaScript.
  */
 interface Props {
-    /** Identifiant de section du registre (`contenu`, `donnees`…) ou `accueil` pour le tableau de bord. */
+    /** Identifiant de section du registre (`publications`, `donnees`…) ou `accueil` pour le tableau de bord. */
     name: string;
     class?: string;
 }
@@ -31,7 +31,7 @@ const { name, class: className = "h-4 w-4" } = Astro.props;
             <rect x="3" y="16" width="7" height="5" rx="1" />
         </>
     )}
-    {name === "contenu" && (
+    {name === "publications" && (
         <>
             <rect x="3" y="3" width="18" height="18" rx="2" />
             <circle cx="9" cy="9" r="2" />
@@ -46,7 +46,7 @@ const { name, class: className = "h-4 w-4" } = Astro.props;
         </>
     )}
     {name === "qualite" && <path d="M22 12h-4l-3 9L9 3l-3 9H2" />}
-    {name === "infra" && (
+    {name === "systeme" && (
         <>
             <rect x="2" y="2" width="20" height="8" rx="2" />
             <rect x="2" y="14" width="20" height="8" rx="2" />
@@ -58,12 +58,6 @@ const { name, class: className = "h-4 w-4" } = Astro.props;
             <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
             <path d="M3 6h18" />
             <path d="M16 10a4 4 0 0 1-8 0" />
-        </>
-    )}
-    {name === "publication" && (
-        <>
-            <path d="m22 2-7 20-4-9-9-4Z" />
-            <path d="M22 2 11 13" />
         </>
     )}
 </svg>

@@ -16,7 +16,7 @@ paths:
 - Routes API : appeler directement le handler (`GET({ url, request, params } as Parameters<typeof GET>[0])`), mocker `db`, `fetch` et les SDK (Stripe). Helpers de réponse et de validation : `src/lib/api/http.ts`.
 - Environnement : `happy-dom`, `globals: true`, setup `src/test/setup.tsx` (jest-dom + `cleanup()` après chaque test). `src/test/**` est exclu de la collecte.
 - `lucide-react` est mocké globalement avec une liste **explicite** d'icônes dans `src/test/setup.tsx`. Un composant testé qui utilise une icône absente de la liste échoue avec « No "X" export is defined on the "lucide-react" mock » : ajouter l'icône au mock.
-- `astro:content` est aliasé vers `src/test/mocks/astro-content.ts` (`getCollection` et `getEntry` en `vi.fn`), `astro:middleware` vers `src/test/mocks/astro-middleware.ts`. Surcharger le retour dans le test avec `vi.mocked(getCollection).mockResolvedValue(…)`.
+- `astro:content` est aliasé vers `src/test/mocks/astro-content.ts` (`getCollection` et `getEntry` en `vi.fn`), `astro:middleware` vers `src/test/mocks/astro-middleware.ts`, `astro:transitions/client` vers `src/test/mocks/astro-transitions-client.ts` (`navigate` à remplacer par `vi.mock`). Surcharger le retour dans le test avec `vi.mocked(getCollection).mockResolvedValue(…)`.
 - Réseau : mocker `global.fetch` avec `vi.fn()` comme dans `BlogEditor.test.tsx` ou `LighthousePanel.test.tsx`. Aucun test ne doit appeler Turso, R2 ou une API externe.
 - Les modules qui importent `src/lib/db.ts` lèvent une exception sans `TURSO_DATABASE_URL` : mocker `db` (`vi.mock('@/lib/db')`) plutôt que de définir la variable.
 - Alias `@` → `src/` disponible dans les tests.

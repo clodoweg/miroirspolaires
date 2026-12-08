@@ -43,6 +43,7 @@
     "@tiptap/starter-kit": "^3.33.0",
     "astro": "^7.3.1",
     "astro-seo": "^1.2.0",
+    "cmdk": "^1.1.1",
     "dotenv": "^18.0.9",
     "hast-util-from-html": "^2.0.3",
     "lucide-react": "^1.63.0",
