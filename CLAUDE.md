@@ -90,6 +90,7 @@ WARNING: le dépôt GitHub est public et son historique est permanent (une suppr
 
 - Avant de conclure : `npx astro check` (0 erreur) et `npx vitest run`. Si le pipeline d'images, les plugins ou la config Astro/Tailwind sont touchés, lancer aussi `npm run build`. Le skill `/verify` enchaîne ces contrôles et produit le rapport.
 - Commit : messages en anglais, à l'impératif, préfixés `feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `perf:`, `style:`, `test:`.
+- Intégration (consigne permanente de l'utilisateur, à appliquer sans redemander) : partir de `origin/dev`, ouvrir la PR vers `dev` (jamais vers `main`), puis, dès que sa CI est verte (`verify` et Vercel), la passer en « ready » et la fusionner dans `dev` sans attendre de validation, pour qu'il puisse tester sur la Preview. Une PR rouge se corrige d'abord. La mise en production `dev` → `main` reste à l'utilisateur (`/admin/publication`).
 
 ## Pour aller plus loin
 
