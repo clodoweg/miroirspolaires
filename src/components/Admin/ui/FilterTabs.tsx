@@ -37,7 +37,7 @@ export default function FilterTabs<T extends string>({ value, onChange, tabs, la
             ref={listRef}
             role="tablist"
             aria-label={label}
-            className="flex gap-1 overflow-x-auto border-b border-mp-border"
+            className="flex flex-wrap gap-x-1 border-b border-mp-border"
         >
             {tabs.map((tab, index) => {
                 const isActive = tab.value === value;
