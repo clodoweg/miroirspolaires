@@ -198,7 +198,7 @@ export const SCRIPTS: ScriptDef[] = [
     },
     {
         // WARNING: destructif. Vide les préfixes R2 avant de réenvoyer ; réservé à la case
-        // « Delete first » de R2Panel, qui demande confirmation.
+        // mode « Miroir » de R2Panel (/admin/infra/r2), qui demande confirmation.
         id: 'mirror-r2',
         label: 'Miroir R2 (vide puis réenvoie)',
         description: 'Vide les dossiers distants sur R2 puis réenvoie tout le contenu local. Destructif.',

@@ -29,7 +29,7 @@ node scripts/r2/upload_local_to_r2.js <dir> --delete-first --dry-run   # montre 
 
 `<dir>` est un dossier de premier niveau ou un sous-chemin (`blog/2026`).
 
-WARNING: `--delete-first` **vide le préfixe R2** puis réenvoie tout (sans `<dir>` : `astrophotographies/`, `blog/` et `voyages/`). N'utiliser ce mode que sur demande explicite, après un `--dry-run`. Il est refusé si le dossier local manque. Dans `/admin`, c'est l'entrée `mirror-r2` (case « Delete first » de R2Panel).
+WARNING: `--delete-first` **vide le préfixe R2** puis réenvoie tout (sans `<dir>` : `astrophotographies/`, `blog/` et `voyages/`). N'utiliser ce mode que sur demande explicite, après un `--dry-run`. Il est refusé si le dossier local manque. Dans `/admin`, c'est l'entrée `mirror-r2` (mode « Miroir » de R2Panel, `/admin/infra/r2`).
 
 ## 3. Télécharger
 

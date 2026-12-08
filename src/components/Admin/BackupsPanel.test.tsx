@@ -72,7 +72,7 @@ describe('BackupsPanel', () => {
         expect(screen.getByText('2 sauvegardes')).toBeInTheDocument();
         expect(screen.getByText('5 481 234')).toBeInTheDocument();
         expect(screen.getByText('Complète')).toBeInTheDocument();
-        expect(screen.getByText('180.0 Mo')).toBeInTheDocument();
+        expect(screen.getByText('180 Mo')).toBeInTheDocument();
     });
 
     it('signale le retard et l’export complet manquant', async () => {

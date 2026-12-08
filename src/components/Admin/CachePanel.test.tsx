@@ -73,4 +73,13 @@ describe('CachePanel (admin distant)', () => {
         });
         expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/admin/scripts/run'))).toBe(false);
     });
+
+    it("affiche la politique renvoyée par l'API, pas une valeur écrite en dur", async () => {
+        mockFetch();
+        render(<CachePanel remote />);
+
+        expect(await screen.findByText(/jusqu'à 500 Ko et 1,8 Mpx/)).toBeInTheDocument();
+        expect(screen.queryByText(/2[.,]5/)).toBeNull();
+        expect(screen.getByText(/worker en ligne · 40 ms/)).toBeInTheDocument();
+    });
 });
