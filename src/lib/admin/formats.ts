@@ -1,5 +1,5 @@
 /**
- * Formats français de l'admin : nombres, montants, dates absolues et relatives, mois.
+ * Formats français de l'admin : nombres entiers et décimaux, montants, dates absolues et relatives, mois.
  *
  * Responsabilité : une seule façon d'afficher un chiffre ou une date dans toutes les pages de l'admin (fuseau
  * Europe/Paris). Sans dépendance serveur : importable par les îlots React.
@@ -26,6 +26,29 @@ const relativeFormat = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' })
  */
 export function formatInteger(value: number): string {
     return integerFormat.format(value);
+}
+
+const decimalFormats = new Map<number, Intl.NumberFormat>();
+
+/**
+ * Nombre décimal à précision fixe (« 1 234,57 »), pour les mesures (distances, magnitudes, excentricités).
+ *
+ * @param value - Nombre à afficher.
+ * @param digits - Nombre de décimales (0 à 6).
+ * @returns Le nombre formaté, ou « – » s'il n'est pas fini.
+ */
+export function formatDecimal(value: number, digits: number): string {
+    if (!Number.isFinite(value)) return '–';
+    const precision = Math.min(6, Math.max(0, Math.round(digits)));
+    let format = decimalFormats.get(precision);
+    if (!format) {
+        format = new Intl.NumberFormat('fr-FR', {
+            minimumFractionDigits: precision,
+            maximumFractionDigits: precision,
+        });
+        decimalFormats.set(precision, format);
+    }
+    return format.format(value);
 }
 
 /**
