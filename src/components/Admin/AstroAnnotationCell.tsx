@@ -66,7 +66,9 @@ export default function AstroAnnotationCell({
         <div className="flex min-w-[110px] flex-col items-start gap-0.5" title={details}>
             <span
                 className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
-                    kind ? KIND_CLASSES[kind] : 'border-mp-astro-red/30 bg-mp-astro-red/10 text-mp-astro-red'
+                    kind
+                        ? KIND_CLASSES[kind]
+                        : 'border-mp-astro-red/30 bg-mp-astro-red/10 text-red-700 dark:text-red-300'
                 }`}
             >
                 {kind ? KIND_SHORT_LABELS[kind] : 'Absente'}
