@@ -1,10 +1,12 @@
 /**
  * Registre des pages de l'administration
  *
- * Responsabilité : source unique de la structure de `/admin`. Il alimente la barre latérale et le fil
- * d'Ariane d'`AdminLayout.astro`, le menu « Admin » de la barre de navigation (`navigation.ts`), la
- * disponibilité de chaque page selon le mode (local ou distant) et les redirections des anciennes URL
- * (`src/pages/admin/[...legacy].astro`).
+ * Responsabilité : source unique de la structure de `/admin`. Il alimente la barre latérale, le fil d'Ariane et
+ * les onglets d'`AdminLayout.astro`, la palette de commandes (⌘K), la disponibilité de chaque page selon le mode
+ * (local ou distant) et les redirections des anciennes URL (`src/pages/admin/[...legacy].astro`).
+ *
+ * WARNING: le site public ne lie jamais `/admin` (plus de menu « Admin » dans sa barre de navigation) : on y
+ * accède par l'URL de la Preview de `dev` ou par `npm run dev`.
  *
  * POURQUOI un registre : la liste des pages était recopiée dans quatre endroits (menu, titres, pages prêtes
  * à distance, tableau de bord distant), qui avaient fini par diverger.
@@ -24,7 +26,10 @@ export interface AdminPage {
     id: AdminPageId;
     /** Libellé du menu et du fil d'Ariane. */
     label: string;
-    /** Sous-groupe de la section (« Blog » dans « Contenu ») ; la barre latérale le montre en en-tête. */
+    /**
+     * Groupe de pages sœurs (« Blog » dans « Publications ») : la barre latérale n'en montre qu'une entrée, qui mène
+     * à la première page du groupe, et l'en-tête de page affiche le groupe en onglets.
+     */
     group?: string;
     /** URL de la page. */
     href: string;
@@ -33,10 +38,6 @@ export interface AdminPage {
     availability: AdminPageAvailability;
     /** Anciennes URL, redirigées vers `href`. */
     legacyHrefs?: string[];
-    /** Présente dans le menu « Admin » de la barre de navigation du site. */
-    inNavbar?: boolean;
-    /** Libellé dans ce menu, s'il diffère du groupe ou du libellé de la page. */
-    navbarLabel?: string;
 }
 
 export interface AdminSection {
@@ -84,28 +85,26 @@ export const ADMIN_DASHBOARD: AdminPage = {
     href: '/admin',
     description: "Vue d'ensemble et actions en attente.",
     availability: 'both',
-    inNavbar: true,
 };
 
-/** Sections de la barre latérale, dans l'ordre des workflows. */
+/** Sections de la barre latérale, dans l'ordre d'usage (publier, vendre, contrôler, données, système). */
 export const ADMIN_SECTIONS: AdminSection[] = [
     {
-        id: 'contenu',
-        label: 'Contenu',
+        id: 'publications',
+        label: 'Publications',
         pages: [
             {
                 id: 'astrophotos',
                 label: "Vue d'ensemble",
-                group: 'Astrophotographies',
+                group: 'Astrophotos',
                 href: '/admin/astrophotos',
                 description: 'Catalogue des astrophotos, complétude et fiches.',
                 availability: 'both',
-                inNavbar: true,
             },
             {
                 id: 'astro-import',
                 label: 'Importer',
-                group: 'Astrophotographies',
+                group: 'Astrophotos',
                 href: '/admin/astrophotos/importer',
                 description: 'Mise à jour depuis AstroBin : scrape, traitement, envoi sur R2.',
                 availability: 'both',
@@ -113,19 +112,18 @@ export const ADMIN_SECTIONS: AdminSection[] = [
             {
                 id: 'astro-textes',
                 label: 'Fiches & textes',
-                group: 'Astrophotographies',
+                group: 'Astrophotos',
                 href: '/admin/astrophotos/textes',
                 description: 'Descriptions SEO et alts des astrophotos, photo par photo.',
                 availability: 'both',
             },
             {
                 id: 'blog',
-                label: "Vue d'ensemble",
+                label: 'Articles',
                 group: 'Blog',
                 href: '/admin/blog',
                 description: 'Articles : liste, édition et images.',
                 availability: 'both',
-                inNavbar: true,
             },
             {
                 id: 'blog-images',
@@ -137,12 +135,11 @@ export const ADMIN_SECTIONS: AdminSection[] = [
             },
             {
                 id: 'voyages',
-                label: "Vue d'ensemble",
+                label: 'Récits',
                 group: 'Voyages',
                 href: '/admin/voyages',
                 description: 'Récits de voyage : liste, édition et galeries.',
                 availability: 'both',
-                inNavbar: true,
             },
             {
                 id: 'voyages-images',
@@ -160,63 +157,46 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                     'Titre et description SEO des pages fixes (accueil, sections, outils, boutique…), modifiables.',
                 availability: 'both',
             },
+            {
+                id: 'newsletter',
+                label: 'Newsletter',
+                href: '/admin/publication/diffusion',
+                description: 'Annoncer une nouvelle publication aux abonnés par e-mail (test en local).',
+                availability: 'both',
+            },
         ],
     },
     {
-        id: 'donnees',
-        label: 'Données astronomiques',
+        id: 'boutique',
+        label: 'Boutique',
         pages: [
             {
-                id: 'database',
-                label: "Vue d'ensemble",
-                href: '/admin/donnees',
-                description: 'Tables Turso et instantanés de catalogues : volumes et dernières mises à jour.',
-                availability: 'both',
-                legacyHrefs: ['/admin/database'],
-            },
-            {
-                id: 'db-exoplanets',
-                label: 'Exoplanètes',
-                href: '/admin/donnees/exoplanetes',
-                description: 'Table Turso des exoplanètes (NASA, VarAstro) : statistiques et mise à jour.',
+                id: 'shop-orders',
+                label: 'Commandes',
+                href: '/admin/boutique/commandes',
+                description: 'Commandes payées : envois Mondial Relay, remises en main propre, précommandes.',
                 availability: 'both',
             },
             {
-                id: 'db-variable-stars',
-                label: 'Étoiles variables',
-                href: '/admin/donnees/etoiles-variables',
-                description:
-                    'Table Turso des étoiles variables (AAVSO VSX, Gaia) : statistiques, contrôle, cross-match.',
+                id: 'shop-pickup',
+                label: 'Remises en main propre',
+                href: '/admin/boutique',
+                description: 'Demandes de remise en main propre : accepter, refuser, codes envoyés.',
                 availability: 'both',
             },
             {
-                id: 'db-comets',
-                label: 'Comètes',
-                href: '/admin/donnees/cometes',
-                description: 'Table Turso des comètes : statistiques et mise à jour.',
+                id: 'shop-stock',
+                label: 'Stock & précommande',
+                href: '/admin/boutique/stock',
+                description: 'Stock, arrivées de livres, dons, corrections et mode précommande.',
                 availability: 'both',
             },
             {
-                id: 'db-asteroids',
-                label: 'Astéroïdes',
-                href: '/admin/donnees/asteroides',
-                description: 'Table Turso des astéroïdes : statistiques et mise à jour.',
+                id: 'shop-alerts',
+                label: 'Alertes de retour',
+                href: '/admin/boutique/alertes',
+                description: 'Personnes à prévenir quand le livre revient en stock, et envoi de l’e-mail.',
                 availability: 'both',
-            },
-            {
-                id: 'db-catalogues',
-                label: 'Catalogues du ciel profond',
-                href: '/admin/donnees/catalogues',
-                description: 'Instantanés versionnés des catalogues (src/data/catalogues/).',
-                availability: 'both',
-            },
-            {
-                id: 'upstream',
-                label: 'Routes CDS',
-                href: '/admin/donnees/routes-cds',
-                description: 'Ordre de priorité des miroirs SIMBAD, VizieR et Sesame.',
-                availability: 'both',
-                legacyHrefs: ['/admin/upstream'],
             },
         ],
     },
@@ -243,9 +223,78 @@ export const ADMIN_SECTIONS: AdminSection[] = [
         ],
     },
     {
-        id: 'infra',
-        label: 'Infrastructure',
+        id: 'donnees',
+        label: 'Données astro',
         pages: [
+            {
+                id: 'database',
+                label: "Vue d'ensemble",
+                href: '/admin/donnees',
+                description: 'Tables Turso et instantanés de catalogues : volumes et dernières mises à jour.',
+                availability: 'both',
+                legacyHrefs: ['/admin/database'],
+            },
+            {
+                id: 'db-exoplanets',
+                label: 'Exoplanètes',
+                group: "Tables d'objets",
+                href: '/admin/donnees/exoplanetes',
+                description: 'Table Turso des exoplanètes (NASA, VarAstro) : statistiques et mise à jour.',
+                availability: 'both',
+            },
+            {
+                id: 'db-variable-stars',
+                label: 'Étoiles variables',
+                group: "Tables d'objets",
+                href: '/admin/donnees/etoiles-variables',
+                description:
+                    'Table Turso des étoiles variables (AAVSO VSX, Gaia) : statistiques, contrôle, cross-match.',
+                availability: 'both',
+            },
+            {
+                id: 'db-comets',
+                label: 'Comètes',
+                group: "Tables d'objets",
+                href: '/admin/donnees/cometes',
+                description: 'Table Turso des comètes : statistiques et mise à jour.',
+                availability: 'both',
+            },
+            {
+                id: 'db-asteroids',
+                label: 'Astéroïdes',
+                group: "Tables d'objets",
+                href: '/admin/donnees/asteroides',
+                description: 'Table Turso des astéroïdes : statistiques et mise à jour.',
+                availability: 'both',
+            },
+            {
+                id: 'db-catalogues',
+                label: 'Catalogues',
+                href: '/admin/donnees/catalogues',
+                description: 'Instantanés versionnés des catalogues du ciel profond (src/data/catalogues/).',
+                availability: 'both',
+            },
+            {
+                id: 'upstream',
+                label: 'Routes CDS',
+                href: '/admin/donnees/routes-cds',
+                description: 'Ordre de priorité des miroirs SIMBAD, VizieR et Sesame.',
+                availability: 'both',
+                legacyHrefs: ['/admin/upstream'],
+            },
+        ],
+    },
+    {
+        id: 'systeme',
+        label: 'Système',
+        pages: [
+            {
+                id: 'publication',
+                label: 'Mise en production',
+                href: '/admin/publication',
+                description: 'Publier sur le site public les modifications validées sur dev.',
+                availability: 'remote',
+            },
             {
                 id: 'r2',
                 label: 'Stockage R2',
@@ -271,69 +320,11 @@ export const ADMIN_SECTIONS: AdminSection[] = [
             },
             {
                 id: 'scripts',
-                label: 'Scripts (expert)',
+                label: 'Scripts',
                 href: '/admin/infra/scripts',
                 description: 'Tous les scripts, avec leurs options.',
                 availability: 'both',
                 legacyHrefs: ['/admin/scripts'],
-            },
-        ],
-    },
-    {
-        id: 'boutique',
-        label: 'Boutique',
-        pages: [
-            {
-                id: 'shop-pickup',
-                label: 'Remises en main propre',
-                href: '/admin/boutique',
-                description: 'Demandes de remise en main propre : accepter, refuser, codes envoyés.',
-                availability: 'both',
-                inNavbar: true,
-                // POURQUOI : dans le menu du site, l'entrée mène à toute la boutique, pas seulement aux remises.
-                navbarLabel: 'Boutique',
-            },
-            {
-                id: 'shop-orders',
-                label: 'Commandes',
-                href: '/admin/boutique/commandes',
-                description: 'Commandes payées : envois Mondial Relay, remises en main propre, précommandes.',
-                availability: 'both',
-            },
-            {
-                id: 'shop-stock',
-                label: 'Stock & précommande',
-                href: '/admin/boutique/stock',
-                description: 'Stock, arrivées de livres, dons, corrections et mode précommande.',
-                availability: 'both',
-            },
-            {
-                id: 'shop-alerts',
-                label: 'Alertes de retour en stock',
-                href: '/admin/boutique/alertes',
-                description: 'Personnes à prévenir quand le livre revient en stock, et envoi de l’e-mail.',
-                availability: 'both',
-            },
-        ],
-    },
-    {
-        id: 'publication',
-        label: 'Publication',
-        pages: [
-            {
-                id: 'publication',
-                label: 'Mise en production',
-                href: '/admin/publication',
-                description: 'Publier sur le site public les modifications validées sur dev.',
-                availability: 'remote',
-                inNavbar: true,
-            },
-            {
-                id: 'newsletter',
-                label: 'Diffusion',
-                href: '/admin/publication/diffusion',
-                description: 'Annoncer une nouvelle publication aux abonnés par e-mail (test en local).',
-                availability: 'both',
             },
             {
                 id: 'journal',
@@ -389,6 +380,48 @@ export function getAdminPage(id: AdminPageId): AdminPage {
  */
 export function getAdminSectionOf(id: AdminPageId): AdminSection | undefined {
     return ADMIN_SECTIONS.find((section) => section.pages.some((page) => page.id === id));
+}
+
+/** Entrée de la barre latérale : une page seule, ou un groupe de pages sœurs. */
+export interface AdminNavEntry {
+    /** Libellé : celui du groupe, ou celui de la page seule. */
+    label: string;
+    /** Première page du groupe, ou la page seule. */
+    href: string;
+    /** Pages couvertes par l'entrée (une seule hors groupe). */
+    pages: AdminPage[];
+}
+
+/**
+ * Entrées de la barre latérale d'une section : chaque groupe n'y prend qu'une ligne.
+ *
+ * POURQUOI : une barre à un seul niveau se lit d'un coup d'œil ; les pages d'un groupe sont des onglets de
+ * l'en-tête (`getAdminGroupTabs`).
+ *
+ * @param section - Section du registre.
+ * @returns Les entrées, dans l'ordre des pages.
+ */
+export function getAdminNavEntries(section: AdminSection): AdminNavEntry[] {
+    const entries: AdminNavEntry[] = [];
+    for (const page of section.pages) {
+        const existing = page.group ? entries.find((entry) => entry.pages[0].group === page.group) : undefined;
+        if (existing) existing.pages.push(page);
+        else entries.push({ label: page.group ?? page.label, href: page.href, pages: [page] });
+    }
+    return entries;
+}
+
+/**
+ * Onglets d'une page qui appartient à un groupe.
+ *
+ * @param id - Identifiant de la page affichée.
+ * @returns Les pages sœurs, page affichée comprise, ou une liste vide hors groupe.
+ */
+export function getAdminGroupTabs(id: AdminPageId): AdminPage[] {
+    const page = getAdminPage(id);
+    if (!page.group) return [];
+    const section = getAdminSectionOf(id);
+    return section?.pages.filter((candidate) => candidate.group === page.group) ?? [];
 }
 
 /**

@@ -18,7 +18,7 @@ Le flux de travail visé : modifier sur la Preview de `dev`, vérifier sur la m�
 - Routes ouvertes à distance (`src/lib/admin/remote-capabilities.ts`) : listes et lecture des articles et voyages, rapport Lighthouse, priorité des routes amont, état du cache. Toutes les autres répondent 501.
 - La barre latérale, le fil d'Ariane et le bouton de déconnexion sont affichés par `AdminLayout.astro`, d'après le registre `src/config/admin-sections.ts`. Toutes les pages fonctionnent à distance ; dans une page, les panneaux qui exigent le disque ou `spawn` sont masqués à distance. Une page dont `availability` vaudrait `local` resterait dans le menu avec le badge « local » et affiche un message au lieu d'erreurs 501 ; le tableau de bord liste les pages disponibles, par section.
 
-- Menu « Admin » dans la barre de navigation du site (`getAdminNavItem`, `src/config/navigation.ts`) : en `npm run dev` et dans le build de la Preview de `dev`, avec les seules pages qui fonctionnent dans ce mode ; absent de la production et des autres Previews.
+- Pas de lien vers l'admin depuis le site public : on l'ouvre par l'URL `/admin` de la Preview de `dev` (ou de `npm run dev`). Sa coque (`AdminLayout.astro`) n'affiche pas la barre de navigation du site ; les pages qui ne fonctionnent pas dans le mode courant restent dans la barre latérale et la palette ⌘K, grisées avec un badge.
 
 ### Phase 2 : enregistrement par commit
 

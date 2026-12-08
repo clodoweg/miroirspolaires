@@ -32,6 +32,8 @@ interface Props {
     articleTags?: string[];
     breadcrumbLabel?: string;
     hideBreadcrumb?: boolean;
+    /** Masque la barre de navigation du site (coque de l'admin, qui a la sienne). */
+    hideNavbar?: boolean;
     breadcrumbExtraItems?: { label: string; href: string }[];
     hasFloatingMenu?: boolean;
     hideFooter?: boolean;
@@ -60,6 +62,7 @@ const {
     articleTags,
     breadcrumbLabel,
     hideBreadcrumb = false,
+    hideNavbar = false,
     breadcrumbExtraItems,
     hasFloatingMenu = false,
     hideFooter = false,
@@ -87,33 +90,31 @@ const robotsDirective = isPreviewEnv ? "noindex, nofollow" : noindex ? "noindex,
 <html lang="fr">
     <head>
         <meta charset="UTF-8" />
+        {/*
+            POURQUOI : l'admin (`/admin/**`) garde sa propre préférence de thème (`admin-theme`, sombre par défaut),
+            distincte de celle du site (`theme`, préférence système par défaut). Le choix se fait sur le chemin, pour
+            que le script reste identique sur toutes les pages.
+            WARNING: script inline autorisé par son empreinte (`src/integrations/security-headers.mjs`), calculée sur
+            les pages prérendues : aucune interpolation, sinon les pages de l'admin, rendues côté serveur, le
+            verraient bloqué.
+        */}
         <script is:inline>
             (function () {
-                try {
-                    const stored = localStorage.getItem("theme");
-                    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-                    if (stored === "dark" || (!stored && prefersDark)) {
-                        document.documentElement.classList.add("dark");
-                    } else {
-                        document.documentElement.classList.remove("dark");
+                function applyTheme() {
+                    try {
+                        const path = window.location.pathname;
+                        const isAdmin = path === "/admin" || path.startsWith("/admin/");
+                        const stored = localStorage.getItem(isAdmin ? "admin-theme" : "theme");
+                        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+                        const isDark = stored ? stored === "dark" : isAdmin || prefersDark;
+                        document.documentElement.classList.toggle("dark", isDark);
+                    } catch {
+                        // POURQUOI : localStorage peut être inaccessible (navigation privée, cookies bloqués) ; on garde le thème par défaut.
                     }
-                } catch {
-                    // POURQUOI : localStorage peut être inaccessible (navigation privée, cookies bloqués) ; on garde le thème par défaut.
                 }
+                applyTheme();
+                document.addEventListener("astro:after-swap", applyTheme);
             })();
-            document.addEventListener("astro:after-swap", function () {
-                try {
-                    const stored = localStorage.getItem("theme");
-                    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-                    if (stored === "dark" || (!stored && prefersDark)) {
-                        document.documentElement.classList.add("dark");
-                    } else {
-                        document.documentElement.classList.remove("dark");
-                    }
-                } catch {
-                    // POURQUOI : localStorage peut être inaccessible (navigation privée, cookies bloqués) ; on garde le thème par défaut.
-                }
-            });
         </script>
         {/*
             POURQUOI : remplace les gestionnaires `onerror`/`onload` inline des images (ResponsiveImage,
@@ -285,7 +286,7 @@ const robotsDirective = isPreviewEnv ? "noindex, nofollow" : noindex ? "noindex,
         </noscript>
     </head>
     <body class:list={[fullHeight && "overflow-hidden h-dvh"]}>
-        <Navbar showShadow={hideBreadcrumb} />
+        {!hideNavbar && <Navbar showShadow={hideBreadcrumb} />}
         {!hideBreadcrumb && <GlobalBreadcrumb lastItemLabel={breadcrumbLabel} extraItems={breadcrumbExtraItems} />}
         <div class:list={["flex-1 w-full flex flex-col overflow-x-hidden", contentPaddingBottom && "pb-12 md:pb-20"]}>
             <slot />

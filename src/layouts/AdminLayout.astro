@@ -2,24 +2,29 @@
 /**
  * AdminLayout - coque commune à toutes les pages sous /admin.
  *
- * Responsabilité : barre latérale par sections (`AdminSidebar.astro`, alimentée par le registre
- * `src/config/admin-sections.ts`), fil d'Ariane « Admin › Section › Groupe › Page », bandeau de l'admin distant, et
- * remplacement du contenu par une explication quand la page ne fonctionne pas dans le mode courant.
+ * Responsabilité : coque propre à l'admin, sans la barre de navigation du site : barre latérale fixe
+ * (`AdminSidebar.astro`, alimentée par le registre `src/config/admin-sections.ts`), barre du haut (fil d'Ariane,
+ * environnement, thème de l'admin, compte), onglets des pages d'un même groupe, palette de commandes ⌘K
+ * (`shell/AdminCommandPalette.tsx`), et remplacement du contenu par une explication quand la page ne fonctionne pas
+ * dans le mode courant.
  *
  * Usage :
  *   <AdminLayout active="blog" title="Admin · Blog" description="...">
  *     <BlogEditor client:only="react" />
  *   </AdminLayout>
  *
- * `bleed` : éditeurs pleine largeur, qui ont leur propre barre latérale ; le menu de l'admin s'y replie
- * alors en tête de page, à toutes les largeurs.
  * `heading` : affiche le titre de la page (pour les pages sans panneau qui porte déjà son propre titre).
+ * POURQUOI une barre du haut de la hauteur de `navbar` (56 px) : les éditeurs et le tiroir des réglages se calent
+ * encore sur `top-navbar` et `top-16`.
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import AdminSidebar from "@/components/Admin/AdminSidebar.astro";
+import AdminThemeButton from "@/components/Admin/shell/AdminThemeButton.astro";
+import AdminCommandPalette from "@/components/Admin/shell/AdminCommandPalette";
 import { getRemoteAdminConfig } from "@/lib/admin/auth/config";
+import { buildPalettePageItems } from "@/lib/admin/command-palette";
 import {
-    ADMIN_DASHBOARD,
+    getAdminGroupTabs,
     getAdminPage,
     getAdminPageTitle,
     getAdminSectionOf,
@@ -31,13 +36,11 @@ interface Props {
     title: string;
     description: string;
     active?: AdminPageId;
-    /** Contenu pleine largeur (éditeurs avec leur propre mise en page). */
-    bleed?: boolean;
     /** Affiche le libellé de la page en titre (pages sans panneau titré). */
     heading?: boolean;
 }
 
-const { title, description, active = "dashboard", bleed = false, heading = false } = Astro.props;
+const { title, description, active = "dashboard", heading = false } = Astro.props;
 
 const adminAccess = Astro.locals.adminAccess;
 const remoteSession = adminAccess?.mode === "remote" ? adminAccess.session : null;
@@ -46,6 +49,8 @@ const contentBranch = remoteSession ? getRemoteAdminConfig().contentBranch : nul
 
 const page = getAdminPage(active);
 const section = getAdminSectionOf(active);
+const tabs = getAdminGroupTabs(active);
+const paletteItems = buildPalettePageItems(mode);
 // POURQUOI : une page dont les panneaux exigent le disque ou `spawn` (ou, en local, une page propre à l'admin
 // distant) afficherait des erreurs ; on la remplace par une explication.
 const isUnavailable = !isAdminPageAvailable(page, mode);
@@ -53,81 +58,148 @@ const unavailableMessage =
     mode === "remote"
         ? "Cette page n’est pas encore disponible sur l’admin distant. Elle reste utilisable en npm run dev."
         : "Cette page n’existe que sur l’admin distant (Preview de la branche dev).";
+const environmentLabel = mode === "remote" ? `distant · ${contentBranch}` : "local";
+const environmentHint =
+    mode === "remote"
+        ? `Admin distant : chaque enregistrement est un commit sur ${contentBranch}.`
+        : "npm run dev : enregistrements sur le disque, scripts lancés sur cette machine.";
+const searchButtonClass =
+    "flex min-h-touch w-full items-center gap-2 rounded-md border border-mp-border bg-mp-bg px-2.5 text-sm text-mp-text-muted transition-colors duration-200 lg:min-h-8 mouse:hover:border-mp-border-hover mouse:hover:text-mp-text-body";
 ---
 
-<BaseLayout title={title} description={description} hideBreadcrumb hideFooter contentPaddingBottom={false}>
-    <aside
-        class:list={[
-            "border-b border-mp-border bg-mp-bg-secondary",
-            !bleed &&
-                "admin-sidebar lg:fixed lg:top-navbar lg:bottom-0 lg:left-0 lg:w-64 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0",
-        ]}
-    >
-        <details class:list={["group px-3", !bleed && "lg:hidden"]}>
-            <summary class="flex min-h-touch cursor-pointer items-center gap-2 px-3 text-sm text-mp-text-body">
-                <span class="font-mono text-xs tracking-wider text-mp-text-muted uppercase">Menu de l'admin</span>
-                <span class="text-mp-text-heading">{getAdminPageTitle(page)}</span>
-            </summary>
-            <AdminSidebar active={active} mode={mode} />
-        </details>
-        {!bleed && (
-            <div class="hidden px-3 lg:block">
-                <AdminSidebar active={active} mode={mode} />
-            </div>
-        )}
+<BaseLayout title={title} description={description} hideNavbar hideBreadcrumb hideFooter contentPaddingBottom={false}>
+    <aside class="admin-sidebar fixed inset-y-0 left-0 z-sticky hidden w-64 flex-col border-r border-mp-border bg-mp-bg-secondary lg:flex">
+        <div class="flex h-navbar shrink-0 items-center gap-2 border-b border-mp-border px-4">
+            <a href="/admin" class="font-serif text-lg text-mp-text-heading mouse:hover:text-mp-accent">
+                Miroirs Polaires
+            </a>
+            <span class="font-mono text-xs text-mp-text-muted">admin</span>
+        </div>
+        <div class="shrink-0 px-3 pt-3">
+            <button type="button" data-admin-palette-open class={searchButtonClass}>
+                <svg
+                    class="h-3.5 w-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                </svg>
+                <span class="flex-1 text-left">Aller à…</span>
+                <kbd class="rounded border border-mp-border px-1 font-mono text-xs">⌘K</kbd>
+            </button>
+        </div>
+        <div class="admin-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4">
+            <AdminSidebar active={active} mode={mode} idPrefix="sidebar" />
+        </div>
     </aside>
 
-    <div class:list={["flex min-w-0 flex-1 flex-col", !bleed && "lg:pl-64"]}>
-        <header class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-mp-border px-4 py-3 md:px-8">
-            <nav aria-label="Fil d'Ariane" class="flex-1 text-sm text-mp-text-muted">
-                <ol class="flex flex-wrap items-center gap-1.5">
-                    <li>
-                        {active === "dashboard" ? (
-                            <span class="text-mp-text-heading">Admin</span>
-                        ) : (
-                            <a href={ADMIN_DASHBOARD.href} class="mouse:hover:text-mp-accent">
-                                Admin
-                            </a>
-                        )}
-                    </li>
+    <div class="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <header class="sticky top-0 z-sticky flex h-navbar items-center gap-3 border-b border-mp-border bg-mp-bg/95 px-4 backdrop-blur-sm md:px-6">
+            <details class="group relative lg:hidden">
+                <summary class="flex min-h-touch cursor-pointer list-none items-center rounded-md px-2 text-sm text-mp-text-heading [&::-webkit-details-marker]:hidden">
+                    Menu
+                </summary>
+                <div class="absolute top-full left-0 mt-2 max-h-[80dvh] w-72 overflow-y-auto rounded-lg border border-mp-border bg-mp-bg-secondary p-3 shadow-2xl">
+                    <button type="button" data-admin-palette-open class:list={[searchButtonClass, "mb-4"]}>
+                        Aller à… (⌘K)
+                    </button>
+                    <AdminSidebar active={active} mode={mode} idPrefix="menu" />
+                </div>
+            </details>
+
+            <nav aria-label="Fil d'Ariane" class="min-w-0 flex-1 truncate text-sm text-mp-text-muted">
+                <ol class="flex items-center gap-1.5">
                     {section && (
                         <li class="flex items-center gap-1.5">
-                            <span aria-hidden="true">›</span>
                             <span>{section.label}</span>
+                            <span aria-hidden="true">›</span>
                         </li>
                     )}
                     {page.group && (
                         <li class="flex items-center gap-1.5">
-                            <span aria-hidden="true">›</span>
                             <span>{page.group}</span>
-                        </li>
-                    )}
-                    {active !== "dashboard" && (
-                        <li class="flex items-center gap-1.5">
                             <span aria-hidden="true">›</span>
-                            <span aria-current="page" class="text-mp-text-heading">
-                                {page.label}
-                            </span>
                         </li>
                     )}
+                    <li class="flex items-center">
+                        <span aria-current="page" class="truncate font-medium text-mp-text-heading">
+                            {page.label}
+                        </span>
+                    </li>
                 </ol>
             </nav>
+
+            <span
+                title={environmentHint}
+                class:list={[
+                    "hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs sm:inline-flex",
+                    mode === "remote" ? "border-mp-accent/40 text-mp-accent" : "border-mp-border text-mp-text-muted",
+                ]}
+            >
+                <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                {environmentLabel}
+            </span>
+            <a
+                href="/"
+                target="_blank"
+                rel="noopener"
+                class="hidden min-h-touch items-center rounded-md px-2 text-sm text-mp-text-muted sm:flex lg:min-h-8 mouse:hover:text-mp-accent"
+            >
+                Voir le site<span aria-hidden="true">&nbsp;↗</span>
+            </a>
+            <AdminThemeButton />
             {remoteSession && (
-                <div class="flex flex-wrap items-center gap-3 text-sm">
-                    <span class="text-mp-text-muted">
-                        Enregistrement = commit sur <code>{contentBranch}</code>
-                    </span>
-                    <form method="post" action="/api/auth/github/logout" class="flex items-center gap-2">
-                        <span class="text-mp-text-muted">@{remoteSession.login}</span>
-                        <button type="submit" class="min-h-touch rounded-md px-2 text-mp-accent underline">
-                            Se déconnecter
-                        </button>
-                    </form>
-                </div>
+                <form method="post" action="/api/auth/github/logout" class="flex items-center gap-2 text-sm">
+                    <span class="hidden text-mp-text-muted md:inline">@{remoteSession.login}</span>
+                    <button
+                        type="submit"
+                        class="min-h-touch rounded-md px-2 text-mp-text-muted lg:min-h-8 mouse:hover:text-mp-accent"
+                    >
+                        Se déconnecter
+                    </button>
+                </form>
             )}
         </header>
 
-        <main class:list={["admin-main", !(bleed && !isUnavailable) && "w-full px-4 py-6 md:px-8"]}>
+        {tabs.length > 0 && (
+            <nav
+                aria-label={`Pages de ${page.group}`}
+                class="flex gap-1 overflow-x-auto border-b border-mp-border px-4 md:px-6"
+            >
+                {tabs.map((tab) => {
+                    const isCurrent = tab.id === active;
+                    const isTabUnavailable = !isAdminPageAvailable(tab, mode);
+                    return (
+                        <a
+                            href={tab.href}
+                            title={tab.description}
+                            aria-current={isCurrent ? "page" : undefined}
+                            class:list={[
+                                "-mb-px flex min-h-touch items-center gap-2 border-b-2 px-3 text-sm whitespace-nowrap transition-colors duration-200 lg:min-h-10",
+                                isCurrent
+                                    ? "border-mp-accent font-medium text-mp-text-heading"
+                                    : "border-transparent text-mp-text-muted mouse:hover:text-mp-text-heading",
+                            ]}
+                        >
+                            {tab.label}
+                            {isTabUnavailable && (
+                                <span class="rounded border border-mp-border-light px-1 font-mono text-xs">
+                                    {mode === "remote" ? "local" : "distant"}
+                                </span>
+                            )}
+                        </a>
+                    );
+                })}
+            </nav>
+        )}
+
+        <main class="admin-main w-full px-4 py-6 md:px-6">
             {heading && !isUnavailable && (
                 <div class="mb-6">
                     <h1 class="font-serif text-2xl font-light text-mp-text-heading md:text-3xl">
@@ -145,7 +217,17 @@ const unavailableMessage =
             )}
         </main>
     </div>
+
+    <AdminCommandPalette client:idle items={paletteItems} />
 </BaseLayout>
+
+<script>
+    // POURQUOI : la barre latérale est re-rendue à chaque navigation (ClientRouter) et repart en haut ; on ramène
+    // l'entrée active dans la vue quand elle est sous le pli (section Système sur un écran de 900 px).
+    document.addEventListener("astro:page-load", () => {
+        document.querySelector(".admin-sidebar-scroll [aria-current='page']")?.scrollIntoView({ block: "nearest" });
+    });
+</script>
 
 <style is:global>
     /* POURQUOI : en Tailwind 4, un bloc <style> ne voit les tokens et variantes qu'avec @reference. */
@@ -180,20 +262,20 @@ const unavailableMessage =
     }
 
     /* POURQUOI : la barre latérale ne montre sa barre de défilement (fine) qu'au survol, quand elle déborde. */
-    .admin-sidebar {
+    .admin-sidebar-scroll {
         scrollbar-width: none;
     }
-    .admin-sidebar:hover {
+    .admin-sidebar-scroll:hover {
         scrollbar-width: thin;
         scrollbar-color: rgba(212, 180, 131, 0.35) transparent;
     }
-    .admin-sidebar::-webkit-scrollbar {
+    .admin-sidebar-scroll::-webkit-scrollbar {
         width: 0;
     }
-    .admin-sidebar:hover::-webkit-scrollbar {
+    .admin-sidebar-scroll:hover::-webkit-scrollbar {
         width: 6px;
     }
-    .admin-sidebar::-webkit-scrollbar-thumb {
+    .admin-sidebar-scroll::-webkit-scrollbar-thumb {
         background-color: rgba(212, 180, 131, 0.35);
         border-radius: 9999px;
     }

@@ -1,0 +1,52 @@
+---
+/**
+ * Bouton de thème de l'admin : bascule clair/sombre et mémorise le choix sous `admin-theme`, sans toucher à la
+ * préférence du site public (`toggleAdminTheme`, `src/lib/admin/admin-theme.ts`).
+ *
+ * POURQUOI une délégation sur `document` : le script, regroupé dans un module externe (pas d'inline, CSP), ne
+ * s'exécute qu'une fois ; l'écouteur survit donc aux navigations du ClientRouter sans se dupliquer.
+ */
+---
+
+<button
+    type="button"
+    data-admin-theme-toggle
+    aria-label="Basculer le thème de l'admin (clair / sombre)"
+    title="Thème clair / sombre (admin seulement)"
+    class="relative inline-flex h-touch-icon w-touch-icon shrink-0 items-center justify-center rounded-md text-mp-text-muted transition-colors duration-200 lg:h-8 lg:w-8 mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-accent"
+>
+    <svg
+        class="hidden h-4 w-4 dark:block"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+    </svg>
+    <svg
+        class="block h-4 w-4 dark:hidden"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+    </svg>
+</button>
+
+<script>
+    import { toggleAdminTheme } from "@/lib/admin/admin-theme";
+
+    document.addEventListener("click", (event) => {
+        const target = event.target as Element | null;
+        if (target?.closest("[data-admin-theme-toggle]")) toggleAdminTheme();
+    });
+</script>
