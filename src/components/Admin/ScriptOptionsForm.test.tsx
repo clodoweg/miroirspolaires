@@ -91,7 +91,7 @@ describe('RemoteJobsPanel avec options', () => {
         vi.stubGlobal('fetch', fetchMock);
         render(<RemoteJobsPanel />);
         fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'messier' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Lancer' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Lancer .+/ }));
         const buttons = await screen.findAllByRole('button', { name: 'Lancer' });
         fireEvent.click(buttons[buttons.length - 1]);
         await waitFor(() =>

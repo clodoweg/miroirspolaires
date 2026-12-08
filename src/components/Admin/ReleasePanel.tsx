@@ -13,17 +13,22 @@ import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
 import { useToast } from './Toast';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import EffectHint from './ui/EffectHint';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import type { ChecksState, ReleaseStatus } from '@/lib/admin/github/release';
 import { publishProductionStatus } from '@/lib/admin/production-status';
 
 /** POURQUOI : la CI dure environ 4 minutes ; relire l'état toutes les 15 s suffit à suivre son avancée. */
 const PENDING_REFRESH_MS = 15_000;
 
-const CHECKS_LABELS: Record<ChecksState, { label: string; className: string }> = {
-    none: { label: 'Pas encore de CI', className: 'text-mp-text-muted' },
-    pending: { label: 'CI en cours…', className: 'text-amber-700 dark:text-amber-400' },
-    success: { label: 'CI verte', className: 'text-emerald-700 dark:text-emerald-400' },
-    failure: { label: 'CI en échec', className: 'text-red-700 dark:text-red-400' },
+const CHECKS_LABELS: Record<ChecksState, { label: string; tone: StatusTone }> = {
+    none: { label: 'pas encore de CI', tone: 'muted' },
+    pending: { label: 'CI en cours', tone: 'pending' },
+    success: { label: 'CI verte', tone: 'success' },
+    failure: { label: 'CI en échec', tone: 'danger' },
 };
 
 async function readError(response: Response): Promise<string> {
@@ -123,101 +128,113 @@ function ReleasePanelInner() {
         }
     };
 
-    if (loadError) return <p className="text-sm text-red-700 dark:text-red-400">Chargement impossible : {loadError}</p>;
+    const header = (
+        <PageHeader
+            page="publication"
+            meta={
+                status && (
+                    <StatusBadge tone="neutral">{`${status.contentBranch} → ${status.productionBranch}`}</StatusBadge>
+                )
+            }
+            actions={
+                <AdminButton onClick={() => void load()}>
+                    <RefreshCw className="h-4 w-4" aria-hidden />
+                    Actualiser
+                </AdminButton>
+            }
+        />
+    );
+
+    if (loadError) {
+        return (
+            <div className="flex flex-col gap-6">
+                {header}
+                <Callout tone="danger" title="Chargement impossible">
+                    {loadError}
+                </Callout>
+            </div>
+        );
+    }
     if (!status) {
         return (
-            <p className="flex items-center gap-2 text-sm text-mp-text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" /> Comparaison des branches…
-            </p>
+            <div className="flex flex-col gap-6">
+                {header}
+                <p className="flex items-center gap-2 text-sm text-mp-text-muted">
+                    <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Comparaison des branches…
+                </p>
+            </div>
         );
     }
 
     const pull = status.pullRequest;
     const canPublish = pull !== null && pull.checks === 'success' && pull.mergeable !== false && !busy;
-    const buttonClass =
-        'rounded-md border px-4 py-2 text-xs font-semibold disabled:opacity-50 min-h-touch inline-flex items-center gap-2';
 
     return (
         <div className="flex flex-col gap-6">
-            <PageHeader
-                title="Mise en production"
-                description={`${status.contentBranch} → ${status.productionBranch}`}
-                actions={
-                    <button
-                        type="button"
-                        onClick={() => void load()}
-                        className={`${buttonClass} border-mp-glass-border text-mp-text-primary hover:bg-mp-ui-black/20`}
-                    >
-                        <RefreshCw className="h-3.5 w-3.5" /> Actualiser
-                    </button>
-                }
-            />
+            {header}
 
             {status.ahead === 0 ? (
-                <p className="rounded-xl border border-mp-glass-border p-5 text-sm text-mp-text-secondary">
-                    Rien à publier : {status.contentBranch} et {status.productionBranch} sont alignées.
-                </p>
+                <Callout title="Rien à publier">
+                    {status.contentBranch} et {status.productionBranch} sont alignées.
+                </Callout>
             ) : (
-                <section className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5">
-                    <p className="text-sm text-mp-text-primary">
-                        <strong>{status.ahead}</strong> commit(s) de {status.contentBranch} ne sont pas encore en
-                        production.
-                    </p>
+                <Card
+                    title={`${status.ahead} commit${status.ahead > 1 ? 's' : ''} à publier`}
+                    action={
+                        pull && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <StatusBadge tone={CHECKS_LABELS[pull.checks].tone}>
+                                    {CHECKS_LABELS[pull.checks].label}
+                                </StatusBadge>
+                                {pull.mergeable === false && (
+                                    <StatusBadge tone="danger">conflit à résoudre sur GitHub</StatusBadge>
+                                )}
+                                <a
+                                    href={pull.url}
+                                    className="inline-flex items-center gap-1 text-sm text-mp-accent underline"
+                                >
+                                    PR #{pull.number} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                                </a>
+                            </div>
+                        )
+                    }
+                >
+                    <div className="flex flex-col items-start gap-1.5">
+                        {pull ? (
+                            <AdminButton variant="primary" disabled={!canPublish} onClick={() => void publish()}>
+                                {busy && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />}
+                                Mettre en production
+                            </AdminButton>
+                        ) : (
+                            <AdminButton variant="primary" disabled={busy} onClick={() => void openPullRequest()}>
+                                {busy && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden />}
+                                Préparer la mise en production
+                            </AdminButton>
+                        )}
+                        <EffectHint
+                            effects={
+                                pull
+                                    ? ['fusionne la PR', 'Vercel redéploie le site public']
+                                    : [
+                                          `ouvre la PR ${status.contentBranch} → ${status.productionBranch}`,
+                                          'la CI vérifie le site avant publication',
+                                      ]
+                            }
+                        />
+                    </div>
 
-                    {pull ? (
-                        <div className="flex flex-wrap items-center gap-3 text-sm">
-                            <a
-                                href={pull.url}
-                                className="inline-flex items-center gap-1 text-mp-accent underline"
-                                rel="noreferrer"
-                            >
-                                PR #{pull.number} <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
-                            <span className={CHECKS_LABELS[pull.checks].className}>
-                                {CHECKS_LABELS[pull.checks].label}
-                            </span>
-                            {pull.mergeable === false && (
-                                <span className="text-red-700 dark:text-red-400">Conflit à résoudre sur GitHub</span>
-                            )}
-                            <button
-                                type="button"
-                                disabled={!canPublish}
-                                onClick={() => void publish()}
-                                className={`${buttonClass} border-mp-accent bg-mp-accent text-mp-ui-black hover:opacity-90`}
-                            >
-                                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Mettre en production
-                            </button>
-                        </div>
-                    ) : (
-                        <div>
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void openPullRequest()}
-                                className={`${buttonClass} border-mp-accent bg-mp-accent text-mp-ui-black hover:opacity-90`}
-                            >
-                                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Préparer la mise en
-                                production
-                            </button>
-                            <p className="mt-2 text-xs text-mp-text-muted">
-                                Ouvre la PR {status.contentBranch} → {status.productionBranch} ; la CI vérifie le site
-                                avant que la publication soit possible.
-                            </p>
-                        </div>
-                    )}
-
-                    <ol className="flex flex-col divide-y divide-mp-glass-border/40 text-sm">
+                    <ol className="flex flex-col divide-y divide-mp-border text-sm">
                         {status.commits.map((commit) => (
                             <li key={commit.sha} className="flex flex-col gap-0.5 py-2">
-                                <span className="text-mp-text-primary">{commit.message}</span>
+                                <span className="text-mp-text-heading">{commit.message}</span>
                                 <span className="font-mono text-xs text-mp-text-muted">
-                                    {commit.sha.slice(0, 7)} · {commit.author} ·{' '}
-                                    {commit.date ? new Date(commit.date).toLocaleString('fr-FR') : ''}
+                                    {commit.sha.slice(0, 7)} · {commit.author}
+                                    {commit.date ? ` · ${new Date(commit.date).toLocaleString('fr-FR')}` : ''}
                                 </span>
                             </li>
                         ))}
                     </ol>
-                </section>
+                </Card>
             )}
         </div>
     );
