@@ -1,5 +1,5 @@
 /**
- * Bouton « Reprendre la photo » d'une ligne de la liste des astrophotos (`AstroPhotosPanel.tsx`).
+ * Bouton « Retraiter la photo » du tiroir de détail des astrophotos (`AstroPhotosPanel.tsx`).
  *
  * Responsabilité : à distance, lancer directement le job GitHub Actions `update-photos-ci` avec
  * `--refresh-ids=<id>` (scrape de ses médias depuis la révision finale d'AstroBin, calque d'annotations,
@@ -11,14 +11,13 @@ import { Loader2, RefreshCw } from 'lucide-react';
 import { useConfirm } from './ConfirmDialog';
 import { useToast } from './Toast';
 import { notifyJobsChanged } from '@/lib/admin/activity-log';
+import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 
 interface Props {
     photoId: string;
     title: string;
     remote: boolean;
 }
-
-const linkClass = 'inline-flex items-center gap-1 text-mp-text-muted transition-colors hover:text-mp-accent';
 
 export default function AstroRefreshButton({ photoId, title, remote }: Props) {
     const confirm = useConfirm();
@@ -28,20 +27,16 @@ export default function AstroRefreshButton({ photoId, title, remote }: Props) {
 
     if (!remote) {
         return (
-            <a
-                href={importerHref}
-                className={linkClass}
-                title="Photo retraitée sur AstroBin : la reprendre"
-                aria-label={`Reprendre la photo ${photoId} depuis AstroBin`}
-            >
-                <RefreshCw className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <a href={importerHref} className={adminButtonClasses('secondary')}>
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Retraiter la photo
             </a>
         );
     }
 
     const launch = async () => {
         const accepted = await confirm({
-            title: `Reprendre « ${title} » ?`,
+            title: `Retraiter « ${title} » ?`,
             message:
                 'Le job retélécharge les médias de cette photo depuis AstroBin (révision finale), redessine son calque d’annotations, régénère sa miniature, ses versions web et ses dimensions, envoie ce qui a changé sur R2 puis committe sur dev. Quelques minutes.',
             tone: 'danger',
@@ -67,19 +62,13 @@ export default function AstroRefreshButton({ photoId, title, remote }: Props) {
     };
 
     return (
-        <button
-            type="button"
-            onClick={() => void launch()}
-            disabled={launching}
-            className={`${linkClass} disabled:opacity-50`}
-            title="Reprendre la photo : médias, annotation, miniature, versions web"
-            aria-label={`Reprendre la photo ${photoId} depuis AstroBin`}
-        >
+        <AdminButton onClick={() => void launch()} disabled={launching}>
             {launching ? (
-                <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
             ) : (
-                <RefreshCw className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
-        </button>
+            Retraiter la photo
+        </AdminButton>
     );
 }
