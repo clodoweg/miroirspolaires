@@ -16,6 +16,7 @@ import RemoteJobHistory from './RemoteJobHistory';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { isJobActive, readErrorMessage, useRemoteJobs } from './useRemoteJobs';
+import { formatBytes } from '@/lib/admin/format-bytes';
 
 const SCRIPT_ID = 'backup-db';
 const KIND_LABELS = { daily: 'Quotidienne', monthly: 'Complète', manual: 'Partielle' } as const;
@@ -37,9 +38,6 @@ async function requestBackupStatus(): Promise<{ status?: BackupStatus; error?: s
 
 const formatDate = (iso: string) =>
     new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' });
-
-const formatSize = (bytes: number) =>
-    bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(bytes / 1024))} Ko`;
 
 /**
  * Âge lisible d'une sauvegarde.
@@ -301,7 +299,7 @@ function StatusSection({
             <h2 className="mt-5 flex items-center gap-2 text-sm font-semibold text-mp-text-primary">
                 <Clock className="h-4 w-4 text-mp-accent" />
                 {backups.length} sauvegarde{backups.length > 1 ? 's' : ''}
-                <span className="font-normal text-mp-text-muted">· {formatSize(status.totalBytes ?? 0)}</span>
+                <span className="font-normal text-mp-text-muted">· {formatBytes(status.totalBytes ?? 0)}</span>
             </h2>
             <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -321,7 +319,7 @@ function StatusSection({
                                 <td className="py-1.5 pr-3 text-right font-mono">
                                     {backup.totalRows === null ? '—' : backup.totalRows.toLocaleString('fr-FR')}
                                 </td>
-                                <td className="py-1.5 text-right font-mono">{formatSize(backup.size)}</td>
+                                <td className="py-1.5 text-right font-mono">{formatBytes(backup.size)}</td>
                             </tr>
                         ))}
                     </tbody>
