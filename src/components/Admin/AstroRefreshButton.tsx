@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import { useConfirm } from './ConfirmDialog';
 import { useToast } from './Toast';
+import { notifyJobsChanged } from '@/lib/admin/activity-log';
 
 interface Props {
     photoId: string;
@@ -56,7 +57,8 @@ export default function AstroRefreshButton({ photoId, title, remote }: Props) {
             });
             const payload = (await response.json().catch(() => ({}))) as { error?: string };
             if (!response.ok) throw new Error(payload.error ?? `HTTP ${response.status}`);
-            toast.success(`Job lancé pour ${photoId} : son suivi est sur la page Importer.`);
+            notifyJobsChanged();
+            toast.success(`Job lancé pour ${photoId} : suis-le dans le centre d’activité ou sur la page Importer.`);
         } catch (error) {
             toast.error(String((error as Error).message ?? error), { title: 'Lancement impossible' });
         } finally {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { copyToClipboard } from './clipboard';
+import { recordActivity, updateActivity } from '@/lib/admin/activity-log';
 
 interface LogLine {
     kind: 'stdout' | 'stderr' | 'meta';
@@ -92,6 +93,27 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
         const ctrl = new AbortController();
         abortRef.current = ctrl;
 
+        // POURQUOI : le centre d'activité de la barre du haut garde la trace du lancement et de son issue,
+        // y compris quand on quitte la page (le script local s'arrête alors avec la requête).
+        const activityId = recordActivity({
+            tone: 'running',
+            title: runId,
+            scriptId: runId,
+            href: window.location.pathname + window.location.search,
+        });
+        let isActivitySettled = false;
+        const settleActivity = (code: number | null, failure?: string) => {
+            if (isActivitySettled) return;
+            isActivitySettled = true;
+            if (failure !== undefined) {
+                updateActivity(activityId, { tone: 'error', detail: failure });
+            } else if (code === 0) {
+                updateActivity(activityId, { tone: 'success', detail: 'Terminé (exit 0).' });
+            } else {
+                updateActivity(activityId, { tone: 'error', detail: `Échec (exit ${code ?? '?'}).` });
+            }
+        };
+
         let url = `/api/admin/scripts/run?id=${encodeURIComponent(runId)}`;
         if (args && args.length > 0) {
             url += '&' + args.map((a) => `arg=${encodeURIComponent(a)}`).join('&');
@@ -104,6 +126,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                 if (!res.ok || !res.body) {
                     setLines((prev) => [...prev, { kind: 'stderr', text: `HTTP ${res.status}` }]);
                     setStatus('error');
+                    settleActivity(null, `Refusé (HTTP ${res.status}).`);
                     return;
                 }
                 const reader = res.body.getReader();
@@ -141,19 +164,23 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                                 const { code } = JSON.parse(data) as { code: number | null };
                                 setExitCode(code);
                                 setStatus(code === 0 ? 'done' : 'error');
+                                settleActivity(code);
                                 onExitRef.current?.(code);
                             } catch {
                                 setStatus('done');
+                                settleActivity(0);
                             }
                         } else if (event === 'error') {
                             setLines((prev) => [...prev, { kind: 'stderr', text: data }]);
                             setStatus('error');
+                            settleActivity(null, data || 'Erreur du script.');
                         }
                     }
                 }
 
                 // POURQUOI: Si le flux SSE se ferme normalement (done: true) sans erreur,
                 // mais que l'événement 'exit' n'a pas été reçu, on finalise l'état proprement en 'done'.
+                settleActivity(0);
                 setStatus((current) => {
                     if (current === 'running') {
                         setExitCode(0);
@@ -166,12 +193,21 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                 if ((e as Error).name !== 'AbortError') {
                     setLines((prev) => [...prev, { kind: 'stderr', text: String(e) }]);
                     setStatus('error');
+                    settleActivity(null, String(e));
+                } else if (!isActivitySettled) {
+                    // POURQUOI : bouton « Arrêter » ; le démontage, lui, a déjà noté l'interruption.
+                    isActivitySettled = true;
+                    updateActivity(activityId, { tone: 'info', detail: 'Arrêté à la demande.' });
                 }
             }
         })();
 
         return () => {
             ctrl.abort();
+            if (!isActivitySettled) {
+                isActivitySettled = true;
+                updateActivity(activityId, { tone: 'info', detail: 'Interrompu : page quittée ou script relancé.' });
+            }
         };
         // POURQUOI: On sérialise `args` sous forme de chaîne JSON pour éviter que le useEffect
         // ne se réexécute à cause d'une nouvelle référence d'un tableau identique.

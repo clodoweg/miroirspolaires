@@ -8,6 +8,7 @@
  * et suivent les mêmes jobs ; seule la présentation change.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notifyJobsChanged } from '@/lib/admin/activity-log';
 import type { AdminJob, JobLogLine } from '@/lib/admin/jobs';
 import type { ScriptOption, ScriptOptionValues } from '@/lib/admin/scripts';
 
@@ -158,6 +159,7 @@ export function useRemoteJobs(scriptIds?: readonly string[], { enabled = true }:
             });
             if (!response.ok) throw new Error(await readErrorMessage(response));
             const job = (await response.json()) as AdminJob;
+            notifyJobsChanged();
             await refresh();
             selectJob(job.id);
             return job;
@@ -175,6 +177,7 @@ export function useRemoteJobs(scriptIds?: readonly string[], { enabled = true }:
         async (job: AdminJob): Promise<string | null> => {
             const response = await fetch(`/api/admin/jobs/${job.id}/cancel`, { method: 'POST' });
             const error = response.ok ? null : await readErrorMessage(response);
+            if (response.ok) notifyJobsChanged();
             await refresh();
             return error;
         },
