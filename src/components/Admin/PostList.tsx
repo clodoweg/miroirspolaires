@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { PanelLeftClose, Plus, Search } from 'lucide-react';
 import { NO_AUTOFILL_PROPS } from '@/utils/constants';
+import AdminButton from './ui/AdminButton';
 
 export interface PostListItem {
     year: string;
@@ -65,66 +67,44 @@ export default function PostList({
 
     return (
         <div className="flex h-full min-h-0 flex-col gap-3 rounded-lg border border-mp-glass-border bg-mp-glass-solid p-3">
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1">
                     {onCollapse && (
                         <button
                             type="button"
                             onClick={onCollapse}
-                            className="rounded-md p-1 text-mp-text-secondary transition-all hover:bg-mp-glass-border/40 hover:text-mp-accent"
+                            className="rounded-md p-1 text-mp-text-muted transition-colors mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-text-heading"
                             title="Masquer la liste"
+                            aria-label="Masquer la liste"
                         >
-                            <svg
-                                className="h-4 w-4"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={2}
-                            >
-                                <rect x="3" y="3" width="18" height="18" rx="2" />
-                                <path d="M9 3v18" />
-                            </svg>
+                            <PanelLeftClose className="h-4 w-4" aria-hidden />
                         </button>
                     )}
-                    <h2 className="text-xs font-semibold tracking-wider text-mp-text-secondary uppercase">
-                        {title} <span className="font-normal text-mp-text-muted">· {items.length}</span>
+                    <h2 className="m-0 truncate font-sans text-sm font-semibold text-mp-text-heading">
+                        {title} <span className="font-normal text-mp-text-muted">{items.length}</span>
                     </h2>
                 </div>
                 {onCreate && (
-                    <button
-                        type="button"
-                        onClick={onCreate}
-                        className="inline-flex items-center gap-1 rounded-md border border-mp-accent bg-mp-accent px-2.5 py-1 text-[11px] font-semibold text-mp-ui-black hover:opacity-90"
-                    >
-                        <span aria-hidden>+</span>
+                    <AdminButton variant="primary" onClick={onCreate} className="px-2.5">
+                        <Plus className="h-4 w-4" aria-hidden />
                         {createLabel}
-                    </button>
+                    </AdminButton>
                 )}
             </div>
 
             <div className="relative">
-                <svg
+                <Search
                     aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-mp-text-muted"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                >
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
+                    className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted"
+                />
                 <input
                     type="search"
                     {...NO_AUTOFILL_PROPS}
                     placeholder="Rechercher…"
+                    aria-label={`Rechercher dans ${title.toLowerCase()}`}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    className="w-full rounded-md border border-mp-glass-border bg-mp-ui-black/40 py-1.5 pr-2.5 pl-7 text-xs text-mp-text-primary placeholder:text-mp-text-muted focus:border-mp-accent/50 focus:outline-hidden"
+                    className="admin-input pl-8!"
                 />
             </div>
 
@@ -137,14 +117,15 @@ export default function PostList({
                             const key = `${it.year}/${it.slug}`;
                             const isActive = key === activeKey;
                             return (
-                                <li key={key}>
+                                <li key={key} className="list-item">
                                     <button
+                                        aria-current={isActive ? 'true' : undefined}
                                         type="button"
                                         onClick={() => onSelect(it)}
                                         className={`group flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors ${
                                             isActive
                                                 ? 'bg-mp-accent/15 ring-1 ring-mp-accent/40'
-                                                : 'hover:bg-mp-glass-border/30'
+                                                : 'mouse:hover:bg-mp-accent/10'
                                         }`}
                                     >
                                         {it.thumb ? (
@@ -169,7 +150,7 @@ export default function PostList({
                                                 {it.title || it.slug}
                                             </div>
                                             {it.subtitle && (
-                                                <div className="mt-0.5 truncate font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
+                                                <div className="mt-0.5 truncate text-xs text-mp-text-muted">
                                                     {it.subtitle}
                                                 </div>
                                             )}
