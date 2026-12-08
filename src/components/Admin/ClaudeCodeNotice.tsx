@@ -25,9 +25,9 @@ export default function ClaudeCodeNotice({ message, commands }: Props) {
     return (
         <div
             role="status"
-            className="flex items-start gap-3 rounded-lg border border-mp-accent/30 bg-mp-accent/5 p-4 text-sm text-mp-text-body"
+            className="flex items-start gap-3 rounded-lg border border-mp-accent/30 bg-mp-bg-secondary p-4 text-sm text-mp-text-body"
         >
-            <Terminal className="mt-0.5 h-5 w-5 shrink-0 text-mp-accent" aria-hidden="true" />
+            <Terminal className="mt-0.5 h-5 w-5 shrink-0 text-mp-accent-strong" aria-hidden="true" />
             <div>
                 <p className="font-semibold text-mp-text-heading">{message}</p>
                 <p className="mt-1 text-xs text-mp-text-muted">
@@ -35,7 +35,7 @@ export default function ClaudeCodeNotice({ message, commands }: Props) {
                     {commands.map((command, index) => (
                         <span key={command}>
                             {index > 0 && ' et '}
-                            <code className="font-mono text-mp-accent">{command}</code>
+                            <code className="font-mono text-mp-accent-strong">{command}</code>
                         </span>
                     ))}
                     .

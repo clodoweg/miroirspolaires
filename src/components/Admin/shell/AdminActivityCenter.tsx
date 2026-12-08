@@ -232,7 +232,7 @@ export default function AdminActivityCenter({ mode, scriptLabels, jobsHref }: Pr
                 onClick={openCenter}
                 aria-label={buttonLabel}
                 title={buttonLabel}
-                className="relative inline-flex h-touch-icon w-touch-icon shrink-0 items-center justify-center rounded-md text-mp-text-muted transition-colors duration-200 lg:h-8 lg:w-8 mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-accent"
+                className="relative inline-flex h-touch-icon w-touch-icon shrink-0 items-center justify-center rounded-md text-mp-text-muted transition-colors duration-200 lg:h-8 lg:w-8 mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-accent-strong"
             >
                 <svg
                     aria-hidden="true"
@@ -250,13 +250,13 @@ export default function AdminActivityCenter({ mode, scriptLabels, jobsHref }: Pr
                 {runningCount > 0 && (
                     <span
                         aria-hidden="true"
-                        className="absolute right-1 bottom-1 h-2 w-2 rounded-full bg-mp-accent ring-2 ring-mp-bg motion-safe:animate-pulse"
+                        className="absolute right-1 bottom-1 h-2 w-2 rounded-full bg-mp-accent-strong ring-2 ring-mp-bg motion-safe:animate-pulse"
                     />
                 )}
                 {unreadCount > 0 && (
                     <span
                         aria-hidden="true"
-                        className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-mp-accent px-1 font-mono text-micro-desktop leading-none text-mp-deep-space"
+                        className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-mp-accent-strong px-1 font-mono text-micro-desktop leading-none text-mp-deep-space"
                     >
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
@@ -376,7 +376,7 @@ function ActivityRow({ tone, badge, title, detail, at, href, unread = false }: R
         <li className="flex items-start gap-3 py-2.5">
             <span
                 aria-hidden="true"
-                className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${unread ? 'bg-mp-accent' : 'bg-transparent'}`}
+                className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${unread ? 'bg-mp-accent-strong' : 'bg-transparent'}`}
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -392,7 +392,7 @@ function ActivityRow({ tone, badge, title, detail, at, href, unread = false }: R
                         {formatRelative(at)}
                     </time>
                     {href && (
-                        <a href={href} className="text-mp-accent underline-offset-2 mouse:hover:underline">
+                        <a href={href} className="text-mp-accent-strong underline-offset-2 mouse:hover:underline">
                             Ouvrir
                         </a>
                     )}

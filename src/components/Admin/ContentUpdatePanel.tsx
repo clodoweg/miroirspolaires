@@ -67,7 +67,7 @@ function ContentUpdatePanelInner({ scope }: { scope: ContentScope }) {
                         web. Rien n’est supprimé, et seul ce domaine est concerné. Les alts et les descriptions SEO
                         manquants sont seulement signalés : ils s’écrivent via Claude Code.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/pipeline/update-content.mjs --scope={scope}
                     </div>
                 </div>
@@ -97,7 +97,7 @@ function ContentUpdatePanelInner({ scope }: { scope: ContentScope }) {
                     type="button"
                     onClick={handleRun}
                     disabled={isRunning}
-                    className="inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent px-4 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent-strong px-4 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                     <RefreshCw
                         className={`h-4 w-4 ${isRunning ? 'motion-safe:animate-spin' : ''}`}

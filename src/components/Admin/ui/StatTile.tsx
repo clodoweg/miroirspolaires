@@ -16,12 +16,12 @@ interface Props {
 }
 
 export default function StatTile({ label, value, hint, highlight = false, href }: Props) {
-    const className = `flex min-w-0 flex-col gap-1 rounded-lg border px-4 py-3 ${highlight ? 'border-mp-border-accent bg-mp-accent/5' : 'border-mp-border bg-mp-bg-secondary'}`;
+    const className = `flex min-w-0 flex-col gap-1 rounded-lg border px-4 py-3 bg-mp-bg-secondary ${highlight ? 'border-mp-border-accent' : 'border-mp-border'}`;
     const content = (
         <>
             <span className="truncate text-xs text-mp-text-muted">{label}</span>
             <span
-                className={`font-mono text-2xl leading-tight ${highlight ? 'text-mp-accent' : 'text-mp-text-heading'}`}
+                className={`font-mono text-2xl leading-tight ${highlight ? 'text-mp-accent-strong' : 'text-mp-text-heading'}`}
             >
                 {value}
             </span>

@@ -7,6 +7,7 @@
  */
 import { isAdminGranted } from "@/lib/admin/auth/access";
 import AdminLayout from "@/layouts/AdminLayout.astro";
+import StatusBadge from "@/components/Admin/ui/StatusBadge";
 import { getAdminAccessMode, getRemoteAdminConfig } from "@/lib/admin/auth/config";
 import { diagnoseRemoteAccess, type RemoteAccessDiagnostic } from "@/lib/admin/github/diagnostics";
 import { getRemoteGitHubClient } from "@/lib/admin/stores/content-reader";
@@ -43,15 +44,16 @@ const r2: R2Diagnostic | null = isRemote ? await diagnoseR2Access() : null;
         <section class="space-y-4">
             <p class="text-mp-text-body">
                 Dépôt <code>{diagnostic.repository}</code>, branche <code>{diagnostic.branch}</code> :{" "}
-                <strong class={diagnostic.ok ? "text-mp-accent" : "text-mp-astro-red"}>
+                <StatusBadge tone={diagnostic.ok ? "success" : "danger"}>
                     {diagnostic.ok ? "accès complet" : "accès incomplet"}
-                </strong>
+                </StatusBadge>
             </p>
             <ul class="space-y-3">
                 {diagnostic.steps.map((step) => (
-                    <li class="rounded-md border border-mp-border px-4 py-3">
-                        <p class="font-semibold text-mp-text-heading">
-                            {step.ok ? "✓" : "✗"} {STEP_LABELS[step.step] ?? step.step}{" "}
+                    <li class="block rounded-md border border-mp-border px-4 py-3">
+                        <p class="flex flex-wrap items-center gap-2 font-semibold text-mp-text-heading">
+                            <StatusBadge tone={step.ok ? "success" : "danger"}>{step.ok ? "OK" : "échec"}</StatusBadge>
+                            {STEP_LABELS[step.step] ?? step.step}
                             <span class="font-normal text-mp-text-muted">(HTTP {step.status || "—"})</span>
                         </p>
                         {step.hint && <p class="mt-1 text-sm text-mp-astro-red">{step.hint}</p>}
@@ -60,8 +62,9 @@ const r2: R2Diagnostic | null = isRemote ? await diagnoseR2Access() : null;
             </ul>
             {r2 && (
                 <div class="rounded-md border border-mp-border px-4 py-3">
-                    <p class="font-semibold text-mp-text-heading">
-                        {r2.ok ? "✓" : "✗"} Bucket R2 des images{" "}
+                    <p class="flex flex-wrap items-center gap-2 font-semibold text-mp-text-heading">
+                        <StatusBadge tone={r2.ok ? "success" : "danger"}>{r2.ok ? "OK" : "échec"}</StatusBadge>
+                        Bucket R2 des images
                         {r2.bucket && <span class="font-normal text-mp-text-muted">({r2.bucket})</span>}
                     </p>
                     {r2.hint && <p class="mt-1 text-sm text-mp-astro-red">{r2.hint}</p>}

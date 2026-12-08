@@ -88,7 +88,7 @@ function OptionCheckbox({
                     onChange={(event) => onChange(event.target.checked)}
                     className="h-4 w-4 accent-mp-accent"
                 />
-                <code className="font-mono text-sm text-mp-accent">{flag}</code>
+                <code className="font-mono text-sm text-mp-accent-strong">{flag}</code>
                 <span className="text-sm text-mp-text-primary">{label}</span>
             </label>
             <p className="pl-7 text-sm text-mp-text-secondary">{help}</p>
@@ -122,7 +122,7 @@ function RefreshIdsField({
     return (
         <div className="flex flex-col gap-2 rounded-xl border border-mp-glass-border p-4">
             <label htmlFor={id} className="flex flex-wrap items-center gap-3">
-                <code className="font-mono text-sm text-mp-accent">--refresh-ids</code>
+                <code className="font-mono text-sm text-mp-accent-strong">--refresh-ids</code>
                 <span className="text-sm text-mp-text-primary">Photos retraitées (ID AstroBin)</span>
                 <input
                     id={id}
@@ -155,7 +155,7 @@ function StepsList({ firstStep }: { firstStep: string }) {
 }
 
 const primaryButtonClass =
-    'inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent px-5 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50';
+    'inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent-strong px-5 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50';
 
 function LocalImport() {
     const toast = useToast();
@@ -203,7 +203,7 @@ function LocalImport() {
                     />
                     {dryRun ? 'Simuler la mise à jour' : 'Mettre à jour les photos'}
                 </button>
-                <code className="font-mono text-xs text-mp-text-muted">
+                <code className="font-mono text-xs text-mp-text-body">
                     node scripts/pipeline/update-photos.mjs{dryRun ? ' --dry-run' : ''}
                 </code>
             </div>
@@ -352,7 +352,7 @@ function RemoteImport() {
                         <RefreshCw className="h-4 w-4" aria-hidden="true" />
                         {forceMedia ? 'Tout recopier (30 min à 1 h)' : 'Mettre à jour les photos'}
                     </button>
-                    <code className="font-mono text-xs text-mp-text-muted">
+                    <code className="font-mono text-xs text-mp-text-body">
                         update-photos.mjs --ci{forceMedia ? ' --force-media' : ''}
                         {!forceMedia && refreshIds && refreshIds.length > 0
                             ? ` --refresh-ids=${refreshIds.join(',')}`
@@ -368,7 +368,10 @@ function RemoteImport() {
                     Seulement les calques d’annotations, sans retélécharger les photos : utile après un import où
                     nova.astrometry.net a refusé des requêtes. Le résultat de chaque photo apparaît dans la colonne «
                     Annotation » de la{' '}
-                    <a href="/admin/astrophotos?filtre=annotation-not-miroirs" className="text-mp-accent underline">
+                    <a
+                        href="/admin/astrophotos?filtre=annotation-not-miroirs"
+                        className="text-mp-accent-strong underline"
+                    >
                         liste des astrophotos
                     </a>
                     .
@@ -390,7 +393,7 @@ function RemoteImport() {
                         <RefreshCw className="h-4 w-4" aria-hidden="true" />
                         {redrawAll ? 'Redessiner toutes les annotations' : 'Redessiner les annotations manquantes'}
                     </button>
-                    <code className="font-mono text-xs text-mp-text-muted">
+                    <code className="font-mono text-xs text-mp-text-body">
                         update-annotations.mjs{redrawAll ? ' --all' : ''}
                     </code>
                     {hasActiveJob && <span className="text-sm text-mp-text-muted">Un job est déjà en cours.</span>}
@@ -430,7 +433,7 @@ function NextSteps({ remote }: { remote: boolean }) {
                         : 'Committer le CSV et les fichiers modifiés de src/data/, puis publier.'}
                 </p>
                 {remote && (
-                    <a href="/admin/publication" className="text-sm text-mp-accent underline">
+                    <a href="/admin/publication" className="text-sm text-mp-accent-strong underline">
                         Mise en production
                     </a>
                 )}

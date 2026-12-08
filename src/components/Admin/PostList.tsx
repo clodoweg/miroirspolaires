@@ -145,7 +145,7 @@ export default function PostList({
                                         )}
                                         <div className="min-w-0 flex-1">
                                             <div
-                                                className={`line-clamp-2 text-xs font-medium ${isActive ? 'text-mp-accent' : 'text-mp-text-primary'}`}
+                                                className={`line-clamp-2 text-xs font-medium ${isActive ? 'text-mp-accent-strong' : 'text-mp-text-primary'}`}
                                             >
                                                 {it.title || it.slug}
                                             </div>

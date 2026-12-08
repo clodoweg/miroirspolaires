@@ -20,7 +20,7 @@ interface Props {
 
 const { open = false, summary, bare = false } = Astro.props;
 const proseClasses =
-    "prose prose-sm prose-slate max-w-none pt-1 [&_li]:list-item [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 prose-headings:mt-4 prose-headings:mb-1 prose-headings:font-sans prose-headings:text-sm prose-headings:font-semibold prose-headings:text-mp-text-heading prose-p:my-1 prose-p:text-mp-text-secondary prose-a:text-mp-accent prose-strong:text-mp-text-heading prose-ol:my-1 prose-ul:my-1 prose-li:my-0.5 prose-li:text-mp-text-secondary prose-code:text-mp-text-heading";
+    "prose prose-sm prose-slate max-w-none pt-1 [&_li]:list-item [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 prose-headings:mt-4 prose-headings:mb-1 prose-headings:font-sans prose-headings:text-sm prose-headings:font-semibold prose-headings:text-mp-text-heading prose-p:my-1 prose-p:text-mp-text-secondary prose-a:text-mp-accent-strong prose-strong:text-mp-text-heading prose-ol:my-1 prose-ul:my-1 prose-li:my-0.5 prose-li:text-mp-text-secondary prose-code:text-mp-text-heading";
 ---
 
 {bare ? (
@@ -33,7 +33,7 @@ const proseClasses =
         class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 px-4 py-1 text-sm text-mp-text-secondary open:pb-4"
     >
         <summary class="flex min-h-touch cursor-pointer list-none items-center gap-2 text-mp-text-heading">
-            <span class="font-mono text-mp-accent transition-transform group-open:rotate-90" aria-hidden="true">
+            <span class="font-mono text-mp-accent-strong transition-transform group-open:rotate-90" aria-hidden="true">
                 ›
             </span>
             <span class="font-semibold">Mode d'emploi</span>

@@ -957,7 +957,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                 Réglages
                                 {settingsWarning && (
                                     <span
-                                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mp-accent"
+                                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mp-accent-strong"
                                         aria-label="Champs à compléter"
                                     />
                                 )}
@@ -968,8 +968,8 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                     onClick={() => setShowImageSidebar(!showImageSidebar)}
                                     className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-all ${
                                         showImageSidebar
-                                            ? 'border-mp-accent bg-mp-accent/15 text-mp-accent'
-                                            : 'border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent'
+                                            ? 'border-mp-accent bg-mp-accent/15 text-mp-accent-strong'
+                                            : 'border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
                                     }`}
                                 >
                                     {showImageSidebar ? 'Masquer la galerie' : 'Afficher la galerie'}
@@ -1146,7 +1146,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => insertImageMarkdown(img)}
-                                                                    className="flex-1 rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent"
+                                                                    className="flex-1 rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong"
                                                                 >
                                                                     Insérer
                                                                 </button>
@@ -1172,8 +1172,8 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                     onClick={() => handleSetCover(img)}
                                                                     className={`flex-1 rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
                                                                         isCover
-                                                                            ? 'border-mp-accent bg-mp-accent/15 font-semibold text-mp-accent'
-                                                                            : 'border-mp-glass-border hover:border-mp-accent hover:text-mp-accent'
+                                                                            ? 'border-mp-accent bg-mp-accent/15 font-semibold text-mp-accent-strong'
+                                                                            : 'border-mp-glass-border hover:border-mp-accent hover:text-mp-accent-strong'
                                                                     }`}
                                                                     title={
                                                                         isCover
@@ -1223,7 +1223,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                 type="button"
                                 onClick={() => syncR2(mode.year, mode.slug)}
                                 disabled={saving || syncState.kind === 'syncing'}
-                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-50"
+                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-50"
                             >
                                 Sync R2
                             </button>
@@ -1462,7 +1462,7 @@ function ImageSidebar({
                             <button
                                 type="button"
                                 onClick={expandAll}
-                                className="text-mp-accent hover:underline"
+                                className="text-mp-accent-strong hover:underline"
                                 title="Tout déplier"
                             >
                                 Déplier
@@ -1515,7 +1515,7 @@ function ImageSidebar({
                                 >
                                     <span className="flex items-center gap-2 truncate font-medium text-mp-text-primary">
                                         {isOpen ? (
-                                            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-mp-accent" />
+                                            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-mp-accent-strong" />
                                         ) : (
                                             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-mp-text-muted" />
                                         )}
@@ -1583,7 +1583,7 @@ function ImageSidebar({
                                                                 </span>
                                                             )}
                                                             {isCover && (
-                                                                <span className="rounded-sm bg-mp-accent px-1.5 py-0.5 text-[9px] font-bold text-mp-bg shadow-sm">
+                                                                <span className="rounded-sm bg-mp-accent-strong px-1.5 py-0.5 text-[9px] font-bold text-mp-bg shadow-sm">
                                                                     ★ Couverture
                                                                 </span>
                                                             )}
@@ -1620,7 +1620,7 @@ function ImageSidebar({
                                                             <button
                                                                 type="button"
                                                                 onClick={() => onInsert(img)}
-                                                                className="shrink-0 self-start rounded-sm bg-mp-accent/20 px-2 py-1 text-[10px] font-medium text-mp-accent transition-colors hover:bg-mp-accent hover:text-mp-bg"
+                                                                className="shrink-0 self-start rounded-sm bg-mp-accent/20 px-2 py-1 text-[10px] font-medium text-mp-accent-strong transition-colors hover:bg-mp-accent hover:text-mp-bg"
                                                                 title="Insérer comme image normale"
                                                             >
                                                                 Insérer
@@ -1660,8 +1660,8 @@ function ImageSidebar({
                                                                     onClick={() => onSetCover(img)}
                                                                     className={`shrink-0 self-start rounded px-2 py-1 text-[10px] font-medium transition-colors ${
                                                                         isCover
-                                                                            ? 'bg-mp-accent font-bold text-mp-bg shadow-sm'
-                                                                            : 'border border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent'
+                                                                            ? 'bg-mp-accent-strong font-bold text-mp-bg shadow-sm'
+                                                                            : 'border border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
                                                                     }`}
                                                                     title={
                                                                         isCover
@@ -1755,7 +1755,7 @@ function CategoriesEditor({
                     key={c}
                     type="button"
                     onClick={() => remove(c)}
-                    className="inline-flex items-center gap-1 rounded-full border border-mp-accent bg-mp-accent/15 px-2.5 py-0.5 text-xs text-mp-accent"
+                    className="inline-flex items-center gap-1 rounded-full border border-mp-accent bg-mp-accent/15 px-2.5 py-0.5 text-xs text-mp-accent-strong"
                     title="Cliquer pour retirer"
                 >
                     {c} <span aria-hidden>×</span>
@@ -1784,7 +1784,7 @@ function CategoriesEditor({
                                 onMouseEnter={() => setActiveIndex(index)}
                                 className={`w-full px-2.5 py-1 text-left text-xs transition-colors ${
                                     index === activeIndex
-                                        ? 'bg-mp-accent/15 text-mp-accent'
+                                        ? 'bg-mp-accent/15 text-mp-accent-strong'
                                         : 'text-mp-text-muted hover:bg-white/5 hover:text-mp-text-primary'
                                 }`}
                             >

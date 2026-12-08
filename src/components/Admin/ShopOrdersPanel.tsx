@@ -333,7 +333,7 @@ function OrderDetails({ order }: { order: ShopOrder }) {
             ? ([
                   [
                       'E-mail',
-                      <a key="email" href={`mailto:${order.customerEmail}`} className="break-all text-mp-accent">
+                      <a key="email" href={`mailto:${order.customerEmail}`} className="break-all text-mp-accent-strong">
                           {order.customerEmail}
                       </a>,
                   ],

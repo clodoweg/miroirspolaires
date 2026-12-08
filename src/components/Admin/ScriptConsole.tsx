@@ -264,9 +264,9 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                     <span
                         className={`inline-block h-2 w-2 rounded-full ${
                             status === 'running'
-                                ? 'animate-pulse bg-mp-accent'
+                                ? 'animate-pulse bg-mp-accent-strong'
                                 : status === 'done'
-                                  ? 'bg-mp-accent'
+                                  ? 'bg-mp-accent-strong'
                                   : status === 'error'
                                     ? 'bg-mp-astro-red'
                                     : 'bg-mp-text-muted/60'
@@ -283,7 +283,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                         <span
                             className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
                                 exitCode === 0
-                                    ? 'border-mp-accent/40 text-mp-accent'
+                                    ? 'border-mp-accent/40 text-mp-accent-strong'
                                     : 'border-mp-astro-red/40 text-mp-astro-red'
                             }`}
                         >
@@ -297,14 +297,14 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                             type="checkbox"
                             checked={autoscroll}
                             onChange={(e) => setAutoscroll(e.target.checked)}
-                            className="h-3 w-3 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent focus:ring-0"
+                            className="h-3 w-3 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent-strong focus:ring-0"
                         />
                         <span>Auto-scroll</span>
                     </label>
                     <button
                         type="button"
                         onClick={() => void copyAll()}
-                        className={`rounded-sm border px-2 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent ${
+                        className={`rounded-sm border px-2 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong ${
                             copyStatus === 'failed'
                                 ? 'border-mp-astro-red/50 text-mp-astro-red'
                                 : 'border-mp-glass-border text-mp-text-secondary'
@@ -315,7 +315,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                     <button
                         type="button"
                         onClick={clear}
-                        className="rounded-sm border border-mp-glass-border px-2 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent"
+                        className="rounded-sm border border-mp-glass-border px-2 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
                     >
                         Effacer
                     </button>
@@ -332,7 +332,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-sm border border-mp-accent bg-mp-accent/10 px-2 py-0.5 text-[10px] font-semibold text-mp-accent hover:bg-mp-accent/20"
+                            className="rounded-sm border border-mp-accent bg-mp-accent/10 px-2 py-0.5 text-[10px] font-semibold text-mp-accent-strong hover:bg-mp-accent/20"
                         >
                             Fermer
                         </button>
@@ -353,7 +353,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                                 l.kind === 'stderr'
                                     ? 'text-mp-astro-red'
                                     : l.kind === 'meta'
-                                      ? 'text-mp-accent'
+                                      ? 'text-mp-accent-strong'
                                       : 'text-mp-text-primary'
                             }`}
                         >

@@ -106,7 +106,7 @@ function RefreshEntryImagesInner({ scope }: { scope: Scope }) {
                     type="button"
                     disabled={!selected}
                     onClick={() => void start()}
-                    className="min-h-touch rounded-md border border-mp-border-accent px-4 text-sm text-mp-accent disabled:opacity-50"
+                    className="min-h-touch rounded-md border border-mp-border-accent px-4 text-sm text-mp-accent-strong disabled:opacity-50"
                 >
                     Régénérer
                 </button>

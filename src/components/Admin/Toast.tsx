@@ -143,7 +143,8 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
             : tone === 'error'
               ? 'border-mp-astro-red/50 bg-mp-astro-red/15 text-mp-text-primary'
               : 'border-mp-glass-border bg-mp-glass-solid text-mp-text-primary';
-    const dot = tone === 'success' ? 'bg-mp-accent' : tone === 'error' ? 'bg-mp-astro-red' : 'bg-mp-text-secondary';
+    const dot =
+        tone === 'success' ? 'bg-mp-accent-strong' : tone === 'error' ? 'bg-mp-astro-red' : 'bg-mp-text-secondary';
 
     return (
         <div

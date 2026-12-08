@@ -10,8 +10,10 @@ export type CalloutTone = 'info' | 'warning' | 'danger';
 
 const TONE_CLASSES: Record<CalloutTone, string> = {
     info: 'border-mp-border bg-mp-bg-secondary',
-    warning: 'border-amber-500/40 bg-amber-500/5',
-    danger: 'border-mp-astro-red/40 bg-mp-astro-red/5',
+    // POURQUOI : une teinte de fond fait passer le texte secondaire sous 4,5:1 en thème clair ; le ton passe par la
+    // bordure gauche épaisse.
+    warning: 'border-amber-500/50 border-l-4 border-l-amber-500 bg-mp-bg-secondary',
+    danger: 'border-mp-astro-red/50 border-l-4 border-l-mp-astro-red bg-mp-bg-secondary',
 };
 
 interface Props {

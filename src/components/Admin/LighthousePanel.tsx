@@ -248,7 +248,7 @@ function LighthousePanelInner({ remote }: { remote: boolean }) {
                     <span className="text-mp-text-heading">{r.name}</span>
                     <a
                         href={`${siteOrigin}${r.path}`}
-                        className="inline-flex w-max items-center gap-1 font-mono text-xs text-mp-text-muted mouse:hover:text-mp-accent"
+                        className="inline-flex w-max items-center gap-1 font-mono text-xs text-mp-text-muted mouse:hover:text-mp-accent-strong"
                     >
                         {r.path} <ExternalLink className="h-3 w-3" aria-hidden />
                     </a>
@@ -435,30 +435,49 @@ function ScoreBadge({ score }: { score: number }) {
     return <StatusBadge tone={scoreTone(score)}>{score}</StatusBadge>;
 }
 
-/** Couleur d'une métrique selon ses seuils Core Web Vitals (bon, à améliorer, mauvais). */
-function metricClass(value: number, good: number, poor: number): string {
-    if (value <= good) return 'text-emerald-700 dark:text-emerald-300';
-    if (value <= poor) return 'text-amber-700 dark:text-amber-300';
-    return 'text-mp-astro-red';
+const METRIC_VERDICTS = {
+    good: { label: 'bon', symbol: '✓', className: 'text-emerald-700 dark:text-emerald-300' },
+    average: { label: 'à améliorer', symbol: '!', className: 'text-amber-700 dark:text-amber-300' },
+    poor: { label: 'mauvais', symbol: '×', className: 'text-mp-astro-red' },
+};
+
+/**
+ * Valeur d'une métrique avec son verdict Core Web Vitals (bon, à améliorer, mauvais).
+ *
+ * POURQUOI : la couleur ne suffit pas (WCAG 1.4.1) ; un symbole la double à l'œil et le verdict est lu en toutes
+ * lettres par les lecteurs d'écran.
+ */
+function MetricValue({ value, good, poor, children }: { value: number; good: number; poor: number; children: string }) {
+    const verdict = METRIC_VERDICTS[value <= good ? 'good' : value <= poor ? 'average' : 'poor'];
+    return (
+        <span className={`font-mono text-xs ${verdict.className}`} title={verdict.label}>
+            {children} <span aria-hidden="true">{verdict.symbol}</span>
+            <span className="sr-only"> ({verdict.label})</span>
+        </span>
+    );
 }
 
 function LcpMetric({ val }: { val: number }) {
     const seconds = val / 1000;
     return (
-        <span className={`font-mono text-xs ${metricClass(seconds, 2.5, 4)}`}>
-            {seconds.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s
-        </span>
+        <MetricValue value={seconds} good={2.5} poor={4}>
+            {`${seconds.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s`}
+        </MetricValue>
     );
 }
 
 function ClsMetric({ val }: { val: number }) {
     return (
-        <span className={`font-mono text-xs ${metricClass(val, 0.1, 0.25)}`}>
+        <MetricValue value={val} good={0.1} poor={0.25}>
             {val.toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
-        </span>
+        </MetricValue>
     );
 }
 
 function TbtMetric({ val }: { val: number }) {
-    return <span className={`font-mono text-xs ${metricClass(val, 200, 600)}`}>{Math.round(val)} ms</span>;
+    return (
+        <MetricValue value={val} good={200} poor={600}>
+            {`${Math.round(val)} ms`}
+        </MetricValue>
+    );
 }

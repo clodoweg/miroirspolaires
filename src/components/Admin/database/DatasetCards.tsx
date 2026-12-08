@@ -107,7 +107,10 @@ export function ShareCard({
                                 </span>
                             </div>
                             <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-mp-border">
-                                <div className="h-full rounded-full bg-mp-accent" style={{ width: `${share}%` }} />
+                                <div
+                                    className="h-full rounded-full bg-mp-accent-strong"
+                                    style={{ width: `${share}%` }}
+                                />
                             </div>
                         </li>
                     );

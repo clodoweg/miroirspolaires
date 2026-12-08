@@ -6,14 +6,18 @@
  */
 import { useLayoutEffect, useRef } from 'react';
 import type { AdminJob, JobLogLine } from '@/lib/admin/jobs';
+import { formatDateTime } from '@/lib/admin/formats';
 import { isJobActive } from './useRemoteJobs';
+import AdminButton from './ui/AdminButton';
+import Card from './ui/Card';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 
-const STATUS_LABELS: Record<string, { label: string; className: string }> = {
-    queued: { label: 'En attente du run', className: 'text-mp-text-muted' },
-    running: { label: 'En cours', className: 'text-amber-700 dark:text-amber-400' },
-    succeeded: { label: 'Terminé', className: 'text-emerald-700 dark:text-emerald-400' },
-    failed: { label: 'Échec', className: 'text-red-700 dark:text-red-400' },
-    cancelled: { label: 'Annulé', className: 'text-mp-text-muted' },
+const STATUS_LABELS: Record<string, { label: string; tone: StatusTone }> = {
+    queued: { label: 'En attente du run', tone: 'muted' },
+    running: { label: 'En cours', tone: 'pending' },
+    succeeded: { label: 'Terminé', tone: 'success' },
+    failed: { label: 'Échec', tone: 'danger' },
+    cancelled: { label: 'Annulé', tone: 'muted' },
 };
 
 interface Props {
@@ -65,62 +69,56 @@ export default function RemoteJobHistory({
 
     return (
         <>
-            <section className="flex flex-col gap-3">
-                <h2 className="font-serif text-lg font-light text-mp-text-primary">{title}</h2>
+            <Card title={title}>
                 {jobs.length === 0 ? (
                     <p className="text-sm text-mp-text-muted">Aucun job pour l’instant.</p>
                 ) : (
-                    <ul className="flex flex-col divide-y divide-mp-glass-border/40 text-sm">
+                    <ul className="flex flex-col divide-y divide-mp-border text-sm">
                         {jobs.map((job) => {
                             const status = STATUS_LABELS[job.status] ?? STATUS_LABELS.queued;
+                            const isSelected = job.id === selectedJob?.id;
                             return (
-                                <li key={job.id} className="flex flex-wrap items-center gap-3 py-2">
+                                <li key={job.id} className="flex flex-wrap items-center gap-3 py-1.5">
                                     <button
                                         type="button"
                                         onClick={() => onSelect(job.id)}
-                                        className={`min-h-touch text-left underline ${
-                                            job.id === selectedJob?.id ? 'text-mp-accent' : 'text-mp-text-primary'
+                                        aria-pressed={isSelected}
+                                        className={`min-h-touch text-left underline-offset-2 lg:min-h-9 mouse:hover:underline ${
+                                            isSelected ? 'font-medium text-mp-accent-strong' : 'text-mp-text-heading'
                                         }`}
                                     >
                                         {scriptLabel(job.scriptId)}
                                     </button>
-                                    <span className={status.className}>{status.label}</span>
+                                    <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                                     <span className="font-mono text-xs text-mp-text-muted">
-                                        {new Date(job.createdAt).toLocaleString('fr-FR')} · @{job.actor}
+                                        {formatDateTime(job.createdAt)} · @{job.actor}
                                         {job.commitSha ? ` · commit ${job.commitSha.slice(0, 7)}` : ''}
                                     </span>
                                     {isJobActive(job) && (
-                                        <button
-                                            type="button"
-                                            onClick={() => onCancel(job)}
-                                            className="inline-flex min-h-touch items-center gap-2 rounded-md border border-mp-glass-border px-4 py-2 text-xs font-semibold text-mp-text-primary"
-                                        >
+                                        <AdminButton variant="ghost" onClick={() => onCancel(job)}>
                                             Annuler
-                                        </button>
+                                        </AdminButton>
                                     )}
                                 </li>
                             );
                         })}
                     </ul>
                 )}
-            </section>
+            </Card>
 
             {selectedJob && (
-                <section className="flex flex-col gap-2">
-                    <h2 className="font-serif text-lg font-light text-mp-text-primary">
-                        Journal : {scriptLabel(selectedJob.scriptId)}
-                    </h2>
+                <Card title={`Journal : ${scriptLabel(selectedJob.scriptId)}`}>
                     <pre
                         ref={logRef}
                         onScroll={handleLogScroll}
                         aria-label="Journal du job"
-                        className="max-h-[60vh] overflow-auto rounded-xl border border-mp-glass-border bg-mp-ui-black/40 p-4 font-mono text-xs whitespace-pre-wrap text-mp-text-primary"
+                        className="max-h-[60vh] overflow-auto rounded-lg border border-mp-border bg-mp-bg p-4 font-mono text-xs whitespace-pre-wrap text-mp-text-body focus-visible:outline-2 focus-visible:outline-mp-accent"
                     >
                         {logs.length === 0
                             ? 'En attente des premières lignes…'
                             : logs.map((line) => `${line.stream === 'stderr' ? '! ' : ''}${line.line}`).join('\n')}
                     </pre>
-                </section>
+                </Card>
             )}
         </>
     );

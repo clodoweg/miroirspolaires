@@ -9,10 +9,10 @@ export type StatusTone = 'neutral' | 'pending' | 'success' | 'warning' | 'danger
 
 const TONE_CLASSES: Record<StatusTone, string> = {
     neutral: 'border-mp-border text-mp-text-body',
-    pending: 'border-mp-accent/40 bg-mp-accent/10 text-mp-accent',
+    pending: 'border-mp-accent/40 bg-mp-accent/10 text-mp-accent-strong',
     success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    warning: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    danger: 'border-mp-astro-red/40 bg-mp-astro-red/10 text-mp-astro-red',
+    warning: 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+    danger: 'border-mp-astro-red/40 bg-mp-astro-red/10 text-red-700 dark:text-red-300',
     muted: 'border-mp-border text-mp-text-muted',
 };
 

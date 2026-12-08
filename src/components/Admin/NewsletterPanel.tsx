@@ -206,7 +206,7 @@ function NewsletterInner() {
                 <div className="min-w-0">
                     <a
                         href={publication.url}
-                        className="block truncate text-mp-text-heading mouse:hover:text-mp-accent"
+                        className="block truncate text-mp-text-heading mouse:hover:text-mp-accent-strong"
                     >
                         {publication.title}
                     </a>

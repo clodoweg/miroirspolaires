@@ -21,7 +21,7 @@ const CACHE_MAX_AGE_MS = 60_000;
 
 const TONE_CLASSES: Record<ProductionTone, string> = {
     success: 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300',
-    pending: 'border-mp-accent/40 text-mp-accent',
+    pending: 'border-mp-accent/40 text-mp-accent-strong',
     warning: 'border-amber-500/40 text-amber-700 dark:text-amber-300',
     danger: 'border-mp-astro-red/50 text-mp-astro-red',
 };

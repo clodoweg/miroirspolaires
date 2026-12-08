@@ -773,7 +773,7 @@ function MetadataEditorModal({ photo, onClose, onSave }: MetadataEditorModalProp
                         type="button"
                         onClick={handleSave}
                         disabled={saving}
-                        className="flex items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent px-5 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/15 transition-colors hover:opacity-90 disabled:opacity-50"
+                        className="flex items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent-strong px-5 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/15 transition-colors hover:opacity-90 disabled:opacity-50"
                     >
                         {saving ? (
                             <>
@@ -807,7 +807,7 @@ function TabButton({
             onClick={onClick}
             className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-all ${
                 active
-                    ? 'border-mp-accent bg-mp-accent/5 text-mp-accent'
+                    ? 'border-mp-accent bg-mp-accent/5 text-mp-accent-strong'
                     : 'border-transparent text-mp-text-muted hover:border-mp-glass-hover-border hover:text-mp-text-secondary'
             }`}
         >
