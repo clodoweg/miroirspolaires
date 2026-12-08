@@ -95,6 +95,7 @@ describe('zones de l’admin', () => {
             ['Astrophotos', '/admin/astrophotos'],
             ['Blog', '/admin/blog'],
             ['Voyages', '/admin/voyages'],
+            ['Vidéos', '/admin/videos'],
             ['Pages du site', '/admin/pages'],
             ['Newsletter', '/admin/publication/diffusion'],
         ]);

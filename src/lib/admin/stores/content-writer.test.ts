@@ -58,6 +58,15 @@ describe('createFsContentWriter', () => {
         expect(existsSync(path.join(root, 'src/content/blog/2026/a.md.tmp'))).toBe(false);
     });
 
+    it('écrit un fichier binaire encodé en base64', async () => {
+        const bytes = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
+        await createFsContentWriter(root).commit(
+            [{ path: 'src/assets/videos/a.jpg', content: bytes.toString('base64'), encoding: 'base64' }],
+            'm',
+        );
+        expect(readFileSync(path.join(root, 'src/assets/videos/a.jpg')).equals(bytes)).toBe(true);
+    });
+
     it('refuse un chemin qui sort du dépôt', async () => {
         await expect(createFsContentWriter(root).commit([{ path: '../x', content: 'x' }], 'm')).rejects.toThrow(
             'Chemin refusé',
@@ -76,6 +85,7 @@ describe('createGitHubContentWriter', () => {
                 return Response.json({ object: { sha: `head${commitCount}` } });
             }
             if (apiPath.includes('/git/commits/head')) return Response.json({ tree: { sha: 'base-tree' } });
+            if (apiPath.endsWith('/git/blobs')) return Response.json({ sha: 'blob-sha' }, { status: 201 });
             if (apiPath.endsWith('/git/trees')) return Response.json({ sha: 'new-tree' }, { status: 201 });
             if (apiPath.endsWith('/git/commits')) {
                 commitCount += 1;
@@ -111,6 +121,21 @@ describe('createGitHubContentWriter', () => {
         const commit = calls.find((call) => call.path.endsWith('/git/commits') && call.method === 'POST');
         expect(commit?.body).toEqual({ message: 'chore: update', tree: 'new-tree', parents: ['head0'] });
         expect(calls.at(-1)).toMatchObject({ method: 'PATCH', body: { sha: 'commit1', force: false } });
+    });
+
+    it('envoie un fichier binaire par un blob', async () => {
+        const { client, calls } = fakeClient([200]);
+        await createGitHubContentWriter(client, 'dev').commit(
+            [{ path: 'src/assets/videos/a.jpg', content: 'AAEC', encoding: 'base64' }],
+            'm',
+        );
+        expect(calls.find((call) => call.path.endsWith('/git/blobs'))?.body).toEqual({
+            content: 'AAEC',
+            encoding: 'base64',
+        });
+        expect(calls.find((call) => call.path.endsWith('/git/trees'))?.body).toMatchObject({
+            tree: [{ path: 'src/assets/videos/a.jpg', mode: '100644', type: 'blob', sha: 'blob-sha' }],
+        });
     });
 
     it('rejoue une fois sur la nouvelle tête si la branche a avancé', async () => {

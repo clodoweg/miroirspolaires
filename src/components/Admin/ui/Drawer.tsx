@@ -41,11 +41,13 @@ export default function Drawer({ open, onClose, title, subtitle, children, foote
     }, [onClose]);
 
     return (
+        // POURQUOI `m-0!` : placé dans un conteneur `space-y-*`, le <dialog> recevait une marge haute qui décalait
+        // le tiroir et rognait son pied.
         <dialog
             ref={dialogRef}
             aria-labelledby={titleId}
             onClose={onClose}
-            className={`fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-full ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'} border-l border-mp-border-light bg-mp-bg-secondary p-0 text-mp-text-body shadow-2xl backdrop:bg-black/50`}
+            className={`fixed inset-y-0 right-0 left-auto m-0! h-full max-h-none w-full ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'} border-l border-mp-border-light bg-mp-bg-secondary p-0 text-mp-text-body shadow-2xl backdrop:bg-black/50`}
         >
             {open && (
                 <div className="flex h-full flex-col">

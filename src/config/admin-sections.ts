@@ -56,6 +56,7 @@ export type AdminPageId =
     | 'blog-images'
     | 'voyages'
     | 'voyages-images'
+    | 'videos'
     | 'database'
     | 'db-exoplanets'
     | 'db-variable-stars'
@@ -147,6 +148,13 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 group: 'Voyages',
                 href: '/admin/voyages/images',
                 description: 'Images sur R2, dimensions, versions web, alts et SEO manquants.',
+                availability: 'both',
+            },
+            {
+                id: 'videos',
+                label: 'Vidéos',
+                href: '/admin/videos',
+                description: 'Vidéos YouTube : fiche, texte et vignette.',
                 availability: 'both',
             },
             {

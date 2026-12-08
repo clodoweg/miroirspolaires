@@ -24,6 +24,8 @@ export interface FileChange {
     path: string;
     /** Nouveau contenu, ou `null` pour supprimer le fichier. */
     content: string | null;
+    /** `base64` : `content` encode un fichier binaire (image). Texte UTF-8 par défaut. */
+    encoding?: 'utf-8' | 'base64';
 }
 
 export interface CommitResult {
@@ -100,7 +102,8 @@ export function createFsContentWriter(rootDirectory?: string): ContentWriter {
                     // POURQUOI un fichier temporaire : le serveur de dev surveille certains fichiers
                     // (upstream-priority.json) et les relit aussitôt ; il ne doit jamais en voir une moitié.
                     await fs.mkdir(path.dirname(target), { recursive: true });
-                    await fs.writeFile(`${target}.tmp`, change.content, 'utf-8');
+                    const data = change.encoding === 'base64' ? Buffer.from(change.content, 'base64') : change.content;
+                    await fs.writeFile(`${target}.tmp`, data);
                     await fs.rename(`${target}.tmp`, target);
                 }
             }
@@ -135,18 +138,29 @@ export function createGitHubContentWriter(client: GitHubAppClient, branch: strin
             await client.request(`${client.repoPath}/git/commits/${headSha}`),
             'Lecture du commit de tête',
         );
+        const entries = [];
+        for (const change of changes) {
+            const base = { path: splitSafeRelativePath(change.path).join('/'), mode: '100644', type: 'blob' };
+            if (change.content === null) {
+                entries.push({ ...base, sha: null });
+            } else if (change.encoding === 'base64') {
+                // POURQUOI : le champ `content` d'un arbre n'accepte que du texte UTF-8 ; un binaire passe par un blob.
+                const blob = await readJson<{ sha: string }>(
+                    await client.request(`${client.repoPath}/git/blobs`, {
+                        method: 'POST',
+                        body: JSON.stringify({ content: change.content, encoding: 'base64' }),
+                    }),
+                    'Création du blob',
+                );
+                entries.push({ ...base, sha: blob.sha });
+            } else {
+                entries.push({ ...base, content: change.content });
+            }
+        }
         const tree = await readJson<{ sha: string }>(
             await client.request(`${client.repoPath}/git/trees`, {
                 method: 'POST',
-                body: JSON.stringify({
-                    base_tree: headCommit.tree.sha,
-                    tree: changes.map((change) => ({
-                        path: splitSafeRelativePath(change.path).join('/'),
-                        mode: '100644',
-                        type: 'blob',
-                        ...(change.content === null ? { sha: null } : { content: change.content }),
-                    })),
-                }),
+                body: JSON.stringify({ base_tree: headCommit.tree.sha, tree: entries }),
             }),
             'Création de l’arbre',
         );
