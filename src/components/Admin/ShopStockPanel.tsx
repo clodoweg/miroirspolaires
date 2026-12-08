@@ -11,11 +11,17 @@ import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
 import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
-import type { ManualMovementKind, PreorderSettings, ShopMode, StockMovement, StockSummary } from '@/lib/shop/inventory';
+import AdminButton, { adminButtonClasses } from './ui/AdminButton';
+import Callout from './ui/Callout';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import EffectHint from './ui/EffectHint';
+import StatTile from './ui/StatTile';
+import { formatDateTime, formatInteger, formatMonth, pluralize } from '@/lib/admin/formats';
+import type { ManualMovementKind, PreorderSettings, StockMovement, StockSummary } from '@/lib/shop/inventory';
+import type { ShopMode } from '@/lib/shop/shop-mode';
 
 interface StockResponse {
     mode: ShopMode;
-    environmentMode: ShopMode;
     summary: StockSummary;
     movements: StockMovement[];
     preorder: PreorderSettings;
@@ -42,18 +48,7 @@ const FORM_KINDS: { value: ManualMovementKind; label: string; help: string }[] =
     },
 ];
 
-const dateFormat = new Intl.DateTimeFormat('fr-FR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Europe/Paris',
-});
-// POURQUOI local : importer `formatEstimatedMonth` d'`inventory.ts` tirerait le client Turso dans le bundle du navigateur.
-const formatMonth = (month: string) =>
-    new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-        new Date(`${month.slice(0, 7)}-01T00:00:00Z`),
-    );
-const INPUT_CLASSES =
-    'min-h-touch rounded-md border border-mp-glass-border bg-transparent px-3 text-sm text-mp-text-primary';
+const INPUT_CLASSES = 'admin-input min-h-touch lg:min-h-9';
 
 async function fetchStock(mode: ShopMode | null): Promise<StockResponse | { error: string }> {
     try {
@@ -69,7 +64,7 @@ async function fetchStock(mode: ShopMode | null): Promise<StockResponse | { erro
 /**
  * Panneau du stock, avec ses propres fournisseurs (îlot autonome).
  *
- * @param props.children - Mode d'emploi de la page, rendu sous le titre.
+ * @param props.children - Mode d'emploi de la page, ouvert dans un tiroir depuis l'en-tête.
  * @returns Le panneau.
  */
 export default function ShopStockPanel({ children }: { children?: ReactNode }) {
@@ -185,61 +180,95 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
     const summary = data?.summary;
     const selectedKind = FORM_KINDS.find((kind) => kind.value === form.kind);
 
+    const movementColumns: DataTableColumn<StockMovement>[] = [
+        {
+            id: 'date',
+            header: 'Date',
+            cell: (movement) => formatDateTime(movement.createdAt),
+            sortValue: (movement) => movement.createdAt,
+            className: 'w-40 whitespace-nowrap',
+        },
+        { id: 'kind', header: 'Mouvement', cell: (movement) => KIND_LABELS[movement.kind], className: 'w-44' },
+        {
+            id: 'quantity',
+            header: 'Exemplaires',
+            cell: (movement) => (
+                <span className={movement.quantity < 0 ? 'text-mp-astro-red' : undefined}>
+                    {movement.quantity > 0 ? '+' : ''}
+                    {formatInteger(movement.quantity)}
+                </span>
+            ),
+            align: 'right',
+            className: 'w-28',
+        },
+        {
+            id: 'detail',
+            header: 'Détail',
+            cell: (movement) =>
+                [movement.recipient && `Pour ${movement.recipient}`, movement.note].filter(Boolean).join(' · '),
+            className: 'text-mp-text-muted',
+        },
+    ];
+
     return (
         <div className="flex flex-col gap-6">
             <PageHeader
-                title="Stock & précommande"
-                actions={
-                    <button
-                        type="button"
-                        onClick={reload}
-                        className="min-h-touch rounded-md border border-mp-glass-border px-3 text-sm text-mp-text-secondary hover:text-mp-text-primary"
-                    >
-                        Actualiser
-                    </button>
-                }
+                page="shop-stock"
+                help={children}
+                meta={mode && <ShopModeToggle value={mode} onChange={setMode} />}
+                actions={<AdminButton onClick={reload}>Actualiser</AdminButton>}
             />
-            {children}
 
-            {mode && <ShopModeToggle value={mode} environmentMode={data?.environmentMode ?? null} onChange={setMode} />}
-
-            {loadError && <p className="text-mp-astro-red">{loadError}</p>}
+            {loadError && (
+                <Callout tone="danger" title="Stock illisible">
+                    {loadError}
+                </Callout>
+            )}
 
             {summary && (
-                <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                    <Stat
+                <section aria-label="Chiffres" className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                    <StatTile
                         label="En stock"
-                        value={Math.max(summary.stock, 0)}
-                        hint={summary.stock < 0 ? `${-summary.stock} précommande(s) à servir` : undefined}
+                        value={formatInteger(Math.max(summary.stock, 0))}
+                        hint={summary.stock < 0 ? `${pluralize(-summary.stock, 'précommande')} à servir` : undefined}
                         highlight
                     />
-                    <Stat label="Vendus avec envoi" value={summary.soldShipped} />
-                    <Stat label="Remis en main propre" value={summary.soldPickup} />
-                    <Stat label="Offerts" value={summary.gifted} />
-                    <Stat label="Reçus au total" value={summary.restocked} />
+                    <StatTile label="Vendus avec envoi" value={formatInteger(summary.soldShipped)} />
+                    <StatTile label="Remis en main propre" value={formatInteger(summary.soldPickup)} />
+                    <StatTile label="Offerts" value={formatInteger(summary.gifted)} />
+                    <StatTile label="Reçus au total" value={formatInteger(summary.restocked)} />
                 </section>
             )}
 
             {data && data.pendingAlerts > 0 && (
-                <p className="text-sm text-mp-text-secondary">
-                    {data.pendingAlerts} personne{data.pendingAlerts > 1 ? 's' : ''} attend
-                    {data.pendingAlerts > 1 ? 'ent' : ''} le retour en stock.{' '}
-                    <a href="/admin/boutique/alertes" className="text-mp-accent hover:underline">
-                        Les prévenir après l’arrivée des livres
-                    </a>
-                </p>
+                <Callout
+                    title={`${pluralize(data.pendingAlerts, 'personne')} ${data.pendingAlerts > 1 ? 'attendent' : 'attend'} le retour en stock`}
+                    action={
+                        <a href="/admin/boutique/alertes" className={adminButtonClasses('secondary')}>
+                            Alertes de retour
+                        </a>
+                    }
+                >
+                    Préviens-les après avoir enregistré l’arrivée des livres.
+                </Callout>
             )}
 
             {data && (
-                <section className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4">
-                    <h2 className="font-sans text-base font-semibold text-mp-text-heading">Précommande</h2>
-                    <p className="text-sm text-mp-text-secondary">
-                        Active : quand le stock est épuisé, le site prend toujours les commandes et les présente comme
-                        des précommandes, avec le mois de livraison estimé, jusqu’au maximum indiqué. Inactive : sans
-                        stock, le livre est « Épuisé ».
-                    </p>
-                    <div className="flex flex-wrap items-center gap-4">
-                        <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-primary">
+                <div className="grid gap-4 xl:grid-cols-2">
+                    <section className="flex flex-col gap-3 rounded-lg border border-mp-border bg-mp-bg-secondary p-4">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h2 className="font-sans text-base font-semibold text-mp-text-heading">Précommande</h2>
+                            <span className="text-xs text-mp-text-muted">
+                                Actuellement {data.preorder.enabled ? 'active' : 'inactive'}
+                                {data.preorder.estimatedMonth
+                                    ? `, livraison estimée en ${formatMonth(data.preorder.estimatedMonth)}`
+                                    : ''}
+                                {data.preorder.limit !== null
+                                    ? `, ${formatInteger(data.summary.pendingPreorders)} sur ${formatInteger(data.preorder.limit)} maximum`
+                                    : ''}
+                            </span>
+                        </div>
+                        <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-heading lg:min-h-9">
                             <input
                                 type="checkbox"
                                 checked={preorderDraft.enabled}
@@ -247,206 +276,145 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                                     setPreorderDraft((current) => ({ ...current, enabled: event.target.checked }))
                                 }
                             />
-                            Précommande active
+                            Prendre des commandes quand le stock est épuisé
                         </label>
-                        <label className="flex items-center gap-2 text-sm text-mp-text-secondary">
-                            Mois de livraison estimé
-                            {/* POURQUOI placeholder : Safari et Firefox desktop affichent un champ texte à la place du sélecteur de mois. */}
-                            <input
-                                type="month"
-                                placeholder="AAAA-MM"
-                                pattern="\d{4}-\d{2}"
-                                value={preorderDraft.date}
-                                onChange={(event) =>
-                                    setPreorderDraft((current) => ({ ...current, date: event.target.value }))
-                                }
-                                className={INPUT_CLASSES}
-                            />
-                        </label>
-                        <label className="flex items-center gap-2 text-sm text-mp-text-secondary">
-                            Maximum en précommande
-                            <input
-                                type="number"
-                                min={0}
-                                step={1}
-                                value={preorderDraft.limit}
-                                onChange={(event) =>
-                                    setPreorderDraft((current) => ({ ...current, limit: event.target.value }))
-                                }
-                                className={`${INPUT_CLASSES} w-24`}
-                            />
-                        </label>
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void savePreorder()}
-                            className="min-h-touch rounded-md border border-mp-border-accent px-4 text-sm font-semibold text-mp-accent disabled:opacity-50"
-                        >
-                            Enregistrer
-                        </button>
-                    </div>
-                    <p className="text-xs text-mp-text-muted">
-                        Actuellement : {data.preorder.enabled ? 'active' : 'inactive'}
-                        {data.preorder.estimatedMonth
-                            ? `, livraison estimée en ${formatMonth(data.preorder.estimatedMonth)}`
-                            : ''}
-                        {data.preorder.limit !== null
-                            ? `, ${data.summary.pendingPreorders} précommande(s) en cours sur ${data.preorder.limit} maximum`
-                            : ''}
-                        .
-                    </p>
-                    <p className="text-xs text-mp-text-muted">
-                        Le maximum correspond au tirage commandé à l’imprimeur. À l’arrivée des livres, enregistrez-les
-                        comme une arrivée : les précommandes sont servies en premier. Pour le tirage suivant, mettez à
-                        jour le maximum (ou désactivez la précommande). Avec un maximum de 0 et sans stock, la page
-                        annonce l’ouverture prochaine des précommandes : paiement fermé, inscription à l’alerte ouverte.
-                    </p>
-                </section>
-            )}
-
-            {data && (
-                <form
-                    onSubmit={(event) => void submitMovement(event)}
-                    className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4"
-                >
-                    <h2 className="font-sans text-base font-semibold text-mp-text-heading">Ajouter un mouvement</h2>
-                    <div className="flex flex-wrap items-end gap-3">
-                        <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
-                            Type
-                            <select
-                                value={form.kind}
-                                onChange={(event) =>
-                                    setForm((current) => ({
-                                        ...current,
-                                        kind: event.target.value as ManualMovementKind,
-                                    }))
-                                }
-                                className={INPUT_CLASSES}
-                            >
-                                {FORM_KINDS.map((kind) => (
-                                    <option key={kind.value} value={kind.value}>
-                                        {kind.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
-                            Exemplaires
-                            <input
-                                required
-                                type="number"
-                                step={1}
-                                min={form.kind === 'adjustment' ? undefined : 1}
-                                value={form.quantity}
-                                onChange={(event) =>
-                                    setForm((current) => ({ ...current, quantity: event.target.value }))
-                                }
-                                className={`${INPUT_CLASSES} w-28`}
-                            />
-                        </label>
-                        {form.kind === 'gift' && (
+                        <div className="flex flex-wrap items-end gap-3">
                             <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
-                                Destinataire
+                                Mois de livraison estimé
+                                {/* POURQUOI placeholder : Safari et Firefox desktop affichent un champ texte à la place du sélecteur de mois. */}
                                 <input
-                                    value={form.recipient}
-                                    maxLength={120}
+                                    type="month"
+                                    placeholder="AAAA-MM"
+                                    pattern="\d{4}-\d{2}"
+                                    value={preorderDraft.date}
                                     onChange={(event) =>
-                                        setForm((current) => ({ ...current, recipient: event.target.value }))
+                                        setPreorderDraft((current) => ({ ...current, date: event.target.value }))
                                     }
                                     className={INPUT_CLASSES}
                                 />
                             </label>
-                        )}
-                        <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-mp-text-muted">
-                            {form.kind === 'adjustment' ? 'Raison (obligatoire)' : 'Note'}
-                            <input
-                                required={form.kind === 'adjustment'}
-                                value={form.note}
-                                maxLength={300}
-                                onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))}
-                                className={INPUT_CLASSES}
-                            />
-                        </label>
-                        <button
-                            type="submit"
-                            disabled={busy}
-                            className="min-h-touch rounded-md border border-mp-border-accent bg-mp-accent/15 px-4 text-sm font-semibold text-mp-accent disabled:opacity-50"
-                        >
-                            Enregistrer
-                        </button>
-                    </div>
-                    {selectedKind && <p className="text-xs text-mp-text-muted">{selectedKind.help}</p>}
-                </form>
+                            <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
+                                Maximum (tirage commandé)
+                                <input
+                                    type="number"
+                                    min={0}
+                                    step={1}
+                                    value={preorderDraft.limit}
+                                    onChange={(event) =>
+                                        setPreorderDraft((current) => ({ ...current, limit: event.target.value }))
+                                    }
+                                    className={`${INPUT_CLASSES} w-32`}
+                                />
+                            </label>
+                            <AdminButton variant="primary" disabled={busy} onClick={() => void savePreorder()}>
+                                Enregistrer
+                            </AdminButton>
+                        </div>
+                        <EffectHint
+                            effects={[
+                                'Turso',
+                                mode === 'live' ? 'page du livre en production' : 'données de test',
+                                'détails dans le mode d’emploi',
+                            ]}
+                        />
+                    </section>
+
+                    <form
+                        onSubmit={(event) => void submitMovement(event)}
+                        className="flex flex-col gap-3 rounded-lg border border-mp-border bg-mp-bg-secondary p-4"
+                    >
+                        <h2 className="font-sans text-base font-semibold text-mp-text-heading">Ajouter un mouvement</h2>
+                        <div className="flex flex-wrap items-end gap-3">
+                            <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
+                                Type
+                                <select
+                                    value={form.kind}
+                                    onChange={(event) =>
+                                        setForm((current) => ({
+                                            ...current,
+                                            kind: event.target.value as ManualMovementKind,
+                                        }))
+                                    }
+                                    className={INPUT_CLASSES}
+                                >
+                                    {FORM_KINDS.map((kind) => (
+                                        <option key={kind.value} value={kind.value}>
+                                            {kind.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
+                                Exemplaires
+                                <input
+                                    required
+                                    type="number"
+                                    step={1}
+                                    min={form.kind === 'adjustment' ? undefined : 1}
+                                    value={form.quantity}
+                                    onChange={(event) =>
+                                        setForm((current) => ({ ...current, quantity: event.target.value }))
+                                    }
+                                    className={`${INPUT_CLASSES} w-28`}
+                                />
+                            </label>
+                            {form.kind === 'gift' && (
+                                <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
+                                    Destinataire
+                                    <input
+                                        value={form.recipient}
+                                        maxLength={120}
+                                        onChange={(event) =>
+                                            setForm((current) => ({ ...current, recipient: event.target.value }))
+                                        }
+                                        className={INPUT_CLASSES}
+                                    />
+                                </label>
+                            )}
+                            <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-mp-text-muted">
+                                {form.kind === 'adjustment' ? 'Raison (obligatoire)' : 'Note'}
+                                <input
+                                    required={form.kind === 'adjustment'}
+                                    value={form.note}
+                                    maxLength={300}
+                                    onChange={(event) =>
+                                        setForm((current) => ({ ...current, note: event.target.value }))
+                                    }
+                                    className={INPUT_CLASSES}
+                                />
+                            </label>
+                            <AdminButton type="submit" variant="primary" disabled={busy}>
+                                Enregistrer
+                            </AdminButton>
+                        </div>
+                        {selectedKind && <p className="text-xs text-mp-text-muted">{selectedKind.help}</p>}
+                        <EffectHint
+                            effects={[
+                                'Turso',
+                                mode === 'live' ? 'stock affiché en production' : 'données de test',
+                                'se corrige par une correction, jamais en effaçant',
+                            ]}
+                        />
+                    </form>
+                </div>
             )}
 
             {data && (
-                <section className="flex flex-col gap-2">
+                <section className="flex flex-col gap-3">
                     <h2 className="font-sans text-base font-semibold text-mp-text-heading">Registre</h2>
-                    {data.movements.length === 0 ? (
-                        <p className="text-sm text-mp-text-muted">
-                            Aucun mouvement. Commencez par enregistrer une arrivée de livres.
-                        </p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm">
-                                <thead className="text-mp-text-muted">
-                                    <tr>
-                                        <th className="py-2 pr-4 font-normal">Date</th>
-                                        <th className="py-2 pr-4 font-normal">Mouvement</th>
-                                        <th className="py-2 pr-4 text-right font-normal">Exemplaires</th>
-                                        <th className="py-2 font-normal">Détail</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-mp-border">
-                                    {data.movements.map((movement) => (
-                                        <tr key={movement.id}>
-                                            <td className="py-2 pr-4 whitespace-nowrap text-mp-text-body">
-                                                {dateFormat.format(new Date(movement.createdAt))}
-                                            </td>
-                                            <td className="py-2 pr-4 text-mp-text-body">
-                                                {KIND_LABELS[movement.kind]}
-                                            </td>
-                                            <td
-                                                className={`py-2 pr-4 text-right font-mono ${movement.quantity < 0 ? 'text-mp-astro-red' : 'text-mp-text-body'}`}
-                                            >
-                                                {movement.quantity > 0 ? '+' : ''}
-                                                {movement.quantity}
-                                            </td>
-                                            <td className="py-2 text-mp-text-secondary">
-                                                {[movement.recipient && `Pour ${movement.recipient}`, movement.note]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
+                    <DataTable
+                        caption="Registre des mouvements de stock"
+                        columns={movementColumns}
+                        rows={data.movements}
+                        getRowId={(movement) => String(movement.id)}
+                        empty={
+                            <p className="text-sm text-mp-text-muted">
+                                Aucun mouvement. Commence par enregistrer une arrivée de livres.
+                            </p>
+                        }
+                    />
                 </section>
             )}
-        </div>
-    );
-}
-
-function Stat({
-    label,
-    value,
-    hint,
-    highlight = false,
-}: {
-    label: string;
-    value: number;
-    hint?: string;
-    highlight?: boolean;
-}) {
-    return (
-        <div
-            className={`rounded-xl border p-3 ${highlight ? 'border-mp-border-accent bg-mp-accent/10' : 'border-mp-glass-border'}`}
-        >
-            <p className="text-xs text-mp-text-muted">{label}</p>
-            <p className={`font-mono text-2xl ${highlight ? 'text-mp-accent' : 'text-mp-text-heading'}`}>{value}</p>
-            {hint && <p className="text-xs text-mp-text-secondary">{hint}</p>}
         </div>
     );
 }

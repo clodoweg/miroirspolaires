@@ -7,39 +7,26 @@
  * pouvoir afficher et gérer le stock réel.
  */
 import SegmentedTabs from './SegmentedTabs';
-import type { ShopMode } from '@/lib/shop/inventory';
+import type { ShopMode } from '@/lib/shop/shop-mode';
 
 /**
- * Bascule test / réel, avec un rappel du mode de ce déploiement.
+ * Bascule test / réel. Le mode Stripe du déploiement est affiché une fois pour toutes dans la barre du haut
+ * (`AdminLayout.astro`).
  *
  * @param props.value - Mode affiché.
- * @param props.environmentMode - Mode de la clé Stripe du déploiement, s'il est connu.
  * @param props.onChange - Appelé avec le nouveau mode.
  * @returns La bascule.
  */
-export default function ShopModeToggle({
-    value,
-    environmentMode,
-    onChange,
-}: {
-    value: ShopMode;
-    environmentMode: ShopMode | null;
-    onChange: (mode: ShopMode) => void;
-}) {
+export default function ShopModeToggle({ value, onChange }: { value: ShopMode; onChange: (mode: ShopMode) => void }) {
     return (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-mp-text-muted">
-            <SegmentedTabs<ShopMode>
-                value={value}
-                onChange={onChange}
-                size="sm"
-                options={[
-                    { value: 'live', label: 'Ventes réelles' },
-                    { value: 'test', label: 'Paiements de test' },
-                ]}
-            />
-            {environmentMode && (
-                <span>Ce déploiement encaisse en mode {environmentMode === 'live' ? 'réel' : 'test'}.</span>
-            )}
-        </div>
+        <SegmentedTabs<ShopMode>
+            value={value}
+            onChange={onChange}
+            size="sm"
+            options={[
+                { value: 'live', label: 'Ventes réelles' },
+                { value: 'test', label: 'Paiements de test' },
+            ]}
+        />
     );
 }

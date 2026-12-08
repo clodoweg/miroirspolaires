@@ -20,8 +20,11 @@ import { resolveShopDatabase, type ShopDatabase } from './shop-database';
 
 export { LOW_STOCK_THRESHOLD } from '../../config/shop';
 
-/** Jeu de données : paiements de test (Preview) ou réels (production). */
-export type ShopMode = 'test' | 'live';
+import type { ShopMode } from './shop-mode';
+
+/** Jeu de données : paiements de test (Preview) ou réels (production), défini dans `shop-mode.ts`. */
+export type { ShopMode } from './shop-mode';
+export { getShopMode, isStripeConfigured, parseShopMode } from './shop-mode';
 
 export type StockMovementKind = 'restock' | 'sale' | 'gift' | 'return' | 'adjustment' | 'cancel';
 /** Mouvements saisis à la main dans l'admin (les ventes et annulations sont automatiques). */
@@ -194,31 +197,6 @@ function cleanText(value: unknown, maxLength: number): string {
         .join('')
         .trim()
         .slice(0, maxLength);
-}
-
-/**
- * Jeu de données de l'environnement courant, d'après la clé Stripe.
- *
- * @param secretKey - Clé secrète Stripe (par défaut `STRIPE_SECRET_KEY`).
- * @returns `live` pour une clé `sk_live_…` ou `rk_live_…`, `test` sinon.
- */
-export function getShopMode(secretKey?: string): ShopMode {
-    const key =
-        secretKey ??
-        ((typeof process !== 'undefined' ? process.env.STRIPE_SECRET_KEY : undefined) ||
-            import.meta.env?.STRIPE_SECRET_KEY ||
-            '');
-    return /^(sk|rk)_live_/.test(key) ? 'live' : 'test';
-}
-
-/**
- * Lit un mode envoyé par l'admin.
- *
- * @param value - Valeur brute.
- * @returns Le mode, ou `null` s'il est inconnu.
- */
-export function parseShopMode(value: unknown): ShopMode | null {
-    return value === 'test' || value === 'live' ? value : null;
 }
 
 /**

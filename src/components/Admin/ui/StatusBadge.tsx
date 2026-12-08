@@ -1,0 +1,45 @@
+/**
+ * Pastille d'état : un symbole et un texte, jamais la couleur seule (WCAG 1.4.1).
+ *
+ * Responsabilité : afficher l'état d'une ligne (commande, demande, job…) avec un ton commun à toute l'admin.
+ */
+import type { ReactNode } from 'react';
+
+export type StatusTone = 'neutral' | 'pending' | 'success' | 'warning' | 'danger' | 'muted';
+
+const TONE_CLASSES: Record<StatusTone, string> = {
+    neutral: 'border-mp-border text-mp-text-body',
+    pending: 'border-mp-accent/40 bg-mp-accent/10 text-mp-accent',
+    success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    warning: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    danger: 'border-mp-astro-red/40 bg-mp-astro-red/10 text-mp-astro-red',
+    muted: 'border-mp-border text-mp-text-muted',
+};
+
+const TONE_SYMBOLS: Record<StatusTone, string> = {
+    neutral: '•',
+    pending: '◷',
+    success: '✓',
+    warning: '!',
+    danger: '×',
+    muted: '–',
+};
+
+interface Props {
+    tone?: StatusTone;
+    children: ReactNode;
+    /** Précision affichée au survol. */
+    title?: string;
+}
+
+export default function StatusBadge({ tone = 'neutral', children, title }: Props) {
+    return (
+        <span
+            title={title}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${TONE_CLASSES[tone]}`}
+        >
+            <span aria-hidden="true">{TONE_SYMBOLS[tone]}</span>
+            {children}
+        </span>
+    );
+}

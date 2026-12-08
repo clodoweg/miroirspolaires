@@ -25,7 +25,7 @@ const isLocal = isLocalAdmin(Astro.locals);
     active="shop-pickup"
 >
     <PickupRequestsPanel client:only="react">
-        <AdminHelp summary="la remise gratuite, réservée aux personnes que vous acceptez">
+        <AdminHelp bare summary="la remise gratuite, réservée aux personnes que tu acceptes">
             <h3>Le parcours</h3>
             <ol>
                 <li>
@@ -33,29 +33,29 @@ const isLocal = isLocalAdmin(Astro.locals);
                     main propre » : nom, e-mail et message (où et quand).
                 </li>
                 <li>
-                    Vous recevez un e-mail (adresse <code>SHOP_NOTIFY_EMAIL</code>) avec un lien vers cette page.
+                    Tu reçois un e-mail (adresse <code>SHOP_NOTIFY_EMAIL</code>) avec un lien vers cette page.
                 </li>
                 <li>
                     <strong>Accepter</strong> : un code <code>MP-XXXX-XXXX</code>, valable 30 jours, part
                     automatiquement par e-mail à la personne. Si l'e-mail n'a pas pu partir, le code s'affiche ici :
-                    transmettez-le vous-même.
+                    transmets-le toi-même.
                 </li>
                 <li>
                     Elle saisit le code au moment de commander. Le paiement Stripe est lié à son e-mail et le code ne
                     sert qu'à une seule commande payée.
                 </li>
                 <li>
-                    La commande apparaît dans <a href="/admin/boutique/commandes">Commandes</a> (« À remettre ») :
-                    convenez du lieu et de la date en répondant à son e-mail.
+                    La commande apparaît dans <a href="/admin/boutique/commandes">Commandes</a> (« À remettre ») : fixe
+                    avec elle le lieu et la date en répondant à son e-mail.
                 </li>
             </ol>
             <h3>Les boutons</h3>
             <ul>
                 <li>
-                    <strong>Refuser</strong> : aucun e-mail ne part, prévenez la personne vous-même si besoin.
+                    <strong>Refuser</strong> : aucun e-mail ne part, préviens la personne toi-même si besoin.
                 </li>
                 <li>
-                    <strong>Renvoyer le code</strong> : si la personne ne l'a pas reçu (pensez aux indésirables).
+                    <strong>Renvoyer le code</strong> : si la personne ne l'a pas reçu (pense aux indésirables).
                 </li>
                 <li>
                     <strong>Révoquer</strong> : le code ne marche plus. Un paiement déjà ouvert avec ce code reste
@@ -76,8 +76,8 @@ const isLocal = isLocalAdmin(Astro.locals);
                     demandes de test.
                 </li>
                 <li>
-                    L'encadré « Configuration incomplète » liste les variables Vercel manquantes (Resend, webhook) sur
-                    ce déploiement.
+                    L'encadré « Configuration e-mail incomplète » liste les variables Vercel manquantes (Resend,
+                    webhook) sur ce déploiement.
                 </li>
             </ul>
         </AdminHelp>

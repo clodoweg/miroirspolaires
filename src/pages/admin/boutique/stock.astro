@@ -21,7 +21,7 @@ if (!isAdminGranted(Astro.locals)) {
     active="shop-stock"
 >
     <ShopStockPanel client:only="react">
-        <AdminHelp summary="ce qui est disponible, et ce que la page du livre affiche">
+        <AdminHelp bare summary="ce qui est disponible, et ce que la page du livre affiche">
             <h3>Comment le stock est calculé</h3>
             <p>
                 Le stock est la somme du <strong>registre</strong> en bas de page. On ne le modifie jamais directement :
@@ -32,7 +32,7 @@ if (!isAdminGranted(Astro.locals)) {
                     <strong>Arrivée de livres</strong> : exemplaires reçus de l'imprimeur.
                 </li>
                 <li>
-                    <strong>Don</strong> : exemplaire offert (indiquez à qui).
+                    <strong>Don</strong> : exemplaire offert (indique à qui).
                 </li>
                 <li>
                     <strong>Retour</strong> : livre revenu (rétractation, colis non retiré).
@@ -69,19 +69,20 @@ if (!isAdminGranted(Astro.locals)) {
             </ul>
             <h3>Quand le tirage arrive</h3>
             <ol>
-                <li>Enregistrez une « Arrivée de livres » : les précommandes sont servies en premier.</li>
-                <li>Mettez à jour le maximum pour le tirage suivant, ou désactivez la précommande.</li>
+                <li>Enregistre une « Arrivée de livres » : les précommandes sont servies en premier.</li>
+                <li>Mets à jour le maximum pour le tirage suivant, ou désactive la précommande.</li>
                 <li>
-                    Envoyez les précommandes depuis <a href="/admin/boutique/commandes">Commandes</a>.
+                    Envoie les précommandes depuis <a href="/admin/boutique/commandes">Commandes</a>.
                 </li>
                 <li>
-                    Prévenez les personnes inscrites depuis <a href="/admin/boutique/alertes">Alertes</a>.
+                    Préviens les personnes inscrites depuis <a href="/admin/boutique/alertes">Alertes</a>.
                 </li>
             </ol>
             <h3>Test ou réel</h3>
             <p>
-                La bascule en haut sépare les deux. Le site public (clé Stripe live) ne lit que le stock réel :
-                <strong>avant le lancement, saisissez le stock réel côté « Ventes réelles »</strong> et réglez la
+                La bascule « Ventes réelles / Paiements de test » de l'en-tête sépare les deux. Le site public (clé
+                Stripe live) ne lit que le stock réel :
+                <strong>avant le lancement, saisis le stock réel côté « Ventes réelles »</strong> et règle la
                 précommande de ce côté-là aussi.
             </p>
         </AdminHelp>
