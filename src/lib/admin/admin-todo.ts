@@ -26,6 +26,8 @@ export interface AdminTodo {
 
 export interface AdminTodoReport {
     todos: AdminTodo[];
+    /** Score de l'audit SEO (0 à 100), `null` si l'audit a échoué. */
+    seoScore: number | null;
     /** Sources illisibles, à signaler sans bloquer le reste. */
     errors: string[];
 }
@@ -36,8 +38,9 @@ export const LIGHTHOUSE_MAX_AGE_DAYS = 30;
 const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
     `${count} ${count > 1 ? pluralForm : singular}`;
 
-async function seoTodos(reader: ContentReader): Promise<AdminTodo[]> {
+async function seoTodos(reader: ContentReader, onScore: (score: number) => void): Promise<AdminTodo[]> {
     const audit = await runSeoAudit(reader);
+    onScore(audit.summary.score);
     const missing = (type: string) => audit.items.filter((item) => item.type === type && !item.hasDescription).length;
     const todos: AdminTodo[] = [];
     const astroDescriptions = missing('astrophoto');
@@ -240,8 +243,16 @@ export async function collectAdminTodos(
     } = {},
 ): Promise<AdminTodoReport> {
     const now = options.now ?? new Date();
+    // POURQUOI : le tableau de bord affiche le score ; l'audit tourne déjà ici, on ne le relance pas ailleurs.
+    let seoScore: number | null = null;
     const sources: [string, () => Promise<AdminTodo[]>][] = [
-        ['audit SEO', () => seoTodos(reader)],
+        [
+            'audit SEO',
+            () =>
+                seoTodos(reader, (score) => {
+                    seoScore = score;
+                }),
+        ],
         ['wikipedia.json', () => wikipediaTodos(reader)],
         ['textes du blog et des voyages', () => contentGapTodos(reader)],
         ['instantanés de catalogues', () => catalogueTodos(reader)],
@@ -267,5 +278,5 @@ export async function collectAdminTodos(
         'Infrastructure',
     ];
     todos.sort((left, right) => sectionOrder.indexOf(left.section) - sectionOrder.indexOf(right.section));
-    return { todos, errors };
+    return { todos, seoScore, errors };
 }
