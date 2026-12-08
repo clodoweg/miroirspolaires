@@ -1,0 +1,154 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import Callout from './Callout';
+import DataTable, { type DataTableColumn } from './DataTable';
+import Drawer from './Drawer';
+import FilterTabs from './FilterTabs';
+import StatusBadge from './StatusBadge';
+
+beforeAll(() => {
+    // POURQUOI : selon la version de happy-dom, `showModal` peut manquer ; on simule l'attribut `open`.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+        this.removeAttribute('open');
+    };
+});
+
+interface Row {
+    id: string;
+    name: string;
+    amount: number;
+}
+
+const rows: Row[] = [
+    { id: 'a', name: 'Béa', amount: 30 },
+    { id: 'b', name: 'Alain', amount: 10 },
+    { id: 'c', name: 'Chloé', amount: 20 },
+];
+
+const columns: DataTableColumn<Row>[] = [
+    { id: 'name', header: 'Nom', cell: (row) => row.name, sortValue: (row) => row.name },
+    { id: 'amount', header: 'Montant', cell: (row) => row.amount, sortValue: (row) => row.amount, align: 'right' },
+];
+
+const names = () =>
+    screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell')[0].textContent);
+
+describe('DataTable', () => {
+    it('trie par colonne : croissant, décroissant, puis ordre d’origine', () => {
+        render(<DataTable caption="Liste" columns={columns} rows={rows} getRowId={(row) => row.id} />);
+        const sortByAmount = screen.getByRole('button', { name: /Montant/ });
+        fireEvent.click(sortByAmount);
+        expect(names()).toEqual(['Alain', 'Chloé', 'Béa']);
+        expect(screen.getByRole('columnheader', { name: /Montant/ })).toHaveAttribute('aria-sort', 'ascending');
+        fireEvent.click(sortByAmount);
+        expect(names()).toEqual(['Béa', 'Chloé', 'Alain']);
+        fireEvent.click(sortByAmount);
+        expect(names()).toEqual(['Béa', 'Alain', 'Chloé']);
+        fireEvent.click(screen.getByRole('button', { name: /Nom/ }));
+        expect(names()).toEqual(['Alain', 'Béa', 'Chloé']);
+    });
+
+    it('ouvre une ligne au clic, à Entrée et à Espace', () => {
+        const onRowSelect = vi.fn();
+        render(
+            <DataTable
+                caption="Liste"
+                columns={columns}
+                rows={rows}
+                getRowId={(row) => row.id}
+                onRowSelect={onRowSelect}
+                rowLabel={(row) => `Ouvrir ${row.name}`}
+            />,
+        );
+        const row = screen.getByRole('row', { name: 'Ouvrir Alain' });
+        fireEvent.click(row);
+        fireEvent.keyDown(row, { key: 'Enter' });
+        fireEvent.keyDown(row, { key: ' ' });
+        fireEvent.keyDown(row, { key: 'a' });
+        expect(onRowSelect).toHaveBeenCalledTimes(3);
+        expect(onRowSelect).toHaveBeenCalledWith(rows[1]);
+        expect(row).toHaveAttribute('tabindex', '0');
+    });
+
+    it('affiche l’état vide à la place du tableau', () => {
+        render(
+            <DataTable caption="Liste" columns={columns} rows={[]} getRowId={(row) => row.id} empty={<p>Rien</p>} />,
+        );
+        expect(screen.getByText('Rien')).toBeInTheDocument();
+        expect(screen.queryByRole('table')).toBeNull();
+    });
+});
+
+describe('FilterTabs', () => {
+    function Harness() {
+        const [value, setValue] = useState<'a' | 'b' | 'c'>('a');
+        return (
+            <FilterTabs
+                label="Filtres"
+                value={value}
+                onChange={setValue}
+                tabs={[
+                    { value: 'a', label: 'Un', count: 1200 },
+                    { value: 'b', label: 'Deux' },
+                    { value: 'c', label: 'Trois' },
+                ]}
+            />
+        );
+    }
+
+    it('change d’onglet au clic et aux flèches, en bouclant', () => {
+        render(<Harness />);
+        const first = screen.getByRole('tab', { name: /Un/ });
+        expect(first).toHaveAttribute('aria-selected', 'true');
+        expect(first.textContent?.replace(/\s/g, '')).toBe('Un1200');
+        fireEvent.keyDown(first, { key: 'ArrowLeft' });
+        expect(screen.getByRole('tab', { name: 'Trois' })).toHaveAttribute('aria-selected', 'true');
+        fireEvent.keyDown(screen.getByRole('tab', { name: 'Trois' }), { key: 'ArrowRight' });
+        expect(first).toHaveAttribute('aria-selected', 'true');
+        fireEvent.click(screen.getByRole('tab', { name: 'Deux' }));
+        expect(screen.getByRole('tab', { name: 'Deux' })).toHaveAttribute('tabindex', '0');
+    });
+});
+
+describe('Drawer', () => {
+    it('ne rend son contenu qu’ouvert et se ferme par le bouton ou le fond', () => {
+        const onClose = vi.fn();
+        const { rerender } = render(
+            <Drawer open={false} onClose={onClose} title="Détail">
+                Contenu
+            </Drawer>,
+        );
+        expect(screen.queryByText('Contenu')).toBeNull();
+        rerender(
+            <Drawer open onClose={onClose} title="Détail" footer={<button type="button">Agir</button>}>
+                Contenu
+            </Drawer>,
+        );
+        expect(screen.getByText('Contenu')).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Détail' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
+        fireEvent.click(screen.getByText('Contenu').closest('dialog') as HTMLDialogElement);
+        expect(onClose).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('StatusBadge et Callout', () => {
+    it('donne un symbole en plus de la couleur', () => {
+        render(<StatusBadge tone="success">Envoyée</StatusBadge>);
+        expect(screen.getByText('Envoyée').textContent).toBe('✓Envoyée');
+    });
+
+    it('n’annonce comme alerte que les erreurs', () => {
+        const { rerender } = render(<Callout title="Info">Détail</Callout>);
+        expect(screen.queryByRole('alert')).toBeNull();
+        rerender(<Callout tone="danger" title="Erreur" />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Erreur');
+    });
+});

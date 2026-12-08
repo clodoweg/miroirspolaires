@@ -11,20 +11,19 @@ import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
 import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
-import type { ShopMode } from '@/lib/shop/inventory';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import EffectHint from './ui/EffectHint';
+import StatTile from './ui/StatTile';
+import { formatDateTime, formatInteger, formatRelative, pluralize } from '@/lib/admin/formats';
+import type { ShopMode } from '@/lib/shop/shop-mode';
 import type { RestockAlert } from '@/lib/shop/restock-alerts';
 
 interface AlertsResponse {
     mode: ShopMode;
-    environmentMode: ShopMode;
     alerts: RestockAlert[];
 }
-
-const dateFormat = new Intl.DateTimeFormat('fr-FR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Europe/Paris',
-});
 
 async function fetchAlerts(mode: ShopMode | null): Promise<AlertsResponse | { error: string }> {
     try {
@@ -40,7 +39,7 @@ async function fetchAlerts(mode: ShopMode | null): Promise<AlertsResponse | { er
 /**
  * Panneau des alertes, avec ses propres fournisseurs (îlot autonome).
  *
- * @param props.children - Mode d'emploi de la page, rendu sous le titre.
+ * @param props.children - Mode d'emploi de la page, ouvert dans un tiroir depuis l'en-tête.
  * @returns Le panneau.
  */
 export default function RestockAlertsPanel({ children }: { children?: ReactNode }) {
@@ -106,18 +105,21 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
     const notifyAll = async () => {
         const count = data?.alerts.length ?? 0;
         const accepted = await confirm({
-            title: `Prévenir ${count} personne${count > 1 ? 's' : ''} ?`,
+            title: `Prévenir ${pluralize(count, 'personne')} ?`,
             message:
-                'Chacune reçoit un e-mail avec le lien vers la page du livre, puis son adresse est effacée. L’e-mail annonce « de retour » si le livre est en stock, « précommandes ouvertes » s’il n’y a pas de stock mais que la précommande accepte des commandes. Enregistrez d’abord l’arrivée des livres ou ouvrez la précommande dans Stock & précommande.',
+                'Chacune reçoit un e-mail avec le lien vers la page du livre, puis son adresse est effacée. L’e-mail annonce « de retour » si le livre est en stock, « précommandes ouvertes » s’il n’y a pas de stock mais que la précommande accepte des commandes. Enregistre d’abord l’arrivée des livres ou ouvre la précommande dans Stock & précommande.',
             confirmLabel: 'Envoyer',
         });
         if (!accepted) return;
         const result = await post({ action: 'notify' });
         if (!result) return;
         if (result.failed) {
-            toast.error(`${result.sent ?? 0} prévenue(s), ${result.failed} en échec (adresses gardées).`, {
-                title: 'Envoi partiel',
-            });
+            toast.error(
+                `${formatInteger(result.sent ?? 0)} prévenue(s), ${formatInteger(result.failed)} en échec (adresses gardées).`,
+                {
+                    title: 'Envoi partiel',
+                },
+            );
         } else {
             toast.success(`${result.sent ?? 0} personne(s) prévenue(s).`);
         }
@@ -135,72 +137,86 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
 
     const alerts = data?.alerts ?? [];
 
+    const columns: DataTableColumn<RestockAlert>[] = [
+        {
+            id: 'email',
+            header: 'E-mail',
+            cell: (alert) => <span className="break-all">{alert.email}</span>,
+            sortValue: (alert) => alert.email,
+        },
+        {
+            id: 'date',
+            header: 'Inscrite',
+            cell: (alert) => <span title={formatDateTime(alert.createdAt)}>{formatRelative(alert.createdAt)}</span>,
+            sortValue: (alert) => alert.createdAt,
+            className: 'w-40 whitespace-nowrap',
+        },
+        {
+            id: 'actions',
+            header: 'Actions',
+            cell: (alert) => (
+                <AdminButton variant="ghost" disabled={busy} onClick={() => void remove(alert)}>
+                    Supprimer…
+                </AdminButton>
+            ),
+            align: 'right',
+            className: 'w-32',
+        },
+    ];
+
     return (
         <div className="flex flex-col gap-6">
             <PageHeader
-                title="Alertes de retour en stock"
+                page="shop-alerts"
+                help={children}
+                meta={mode && <ShopModeToggle value={mode} onChange={setMode} />}
                 actions={
-                    <button
-                        type="button"
-                        onClick={() => void fetchAlerts(mode).then(apply)}
-                        className="min-h-touch rounded-md border border-mp-glass-border px-3 text-sm text-mp-text-secondary hover:text-mp-text-primary"
-                    >
-                        Actualiser
-                    </button>
-                }
-            />
-            {children}
-            {mode && <ShopModeToggle value={mode} environmentMode={data?.environmentMode ?? null} onChange={setMode} />}
-
-            {loadError ? (
-                <p className="text-mp-astro-red">{loadError}</p>
-            ) : !data ? (
-                <p className="text-mp-text-muted">Chargement…</p>
-            ) : (
-                <>
-                    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-mp-border-accent bg-mp-accent/10 p-4">
-                        <div>
-                            <p className="font-mono text-3xl text-mp-accent">{alerts.length}</p>
-                            <p className="text-sm text-mp-text-secondary">
-                                personne{alerts.length > 1 ? 's' : ''} attend{alerts.length > 1 ? 'ent' : ''} le retour
-                                en stock
-                            </p>
-                        </div>
-                        <button
-                            type="button"
+                    <>
+                        <AdminButton onClick={() => void fetchAlerts(mode).then(apply)}>Actualiser</AdminButton>
+                        <AdminButton
+                            variant="primary"
                             disabled={busy || alerts.length === 0}
                             onClick={() => void notifyAll()}
-                            className="min-h-touch rounded-md border border-mp-border-accent bg-mp-accent/15 px-4 text-sm font-semibold text-mp-accent disabled:opacity-50"
                         >
                             Prévenir tout le monde
-                        </button>
+                        </AdminButton>
+                    </>
+                }
+            />
+
+            {loadError && (
+                <Callout tone="danger" title="Alertes illisibles">
+                    {loadError}
+                </Callout>
+            )}
+
+            {data && (
+                <>
+                    <section aria-label="Chiffres" className="flex flex-wrap items-end gap-4">
+                        <div className="w-56">
+                            <StatTile
+                                label="Personnes à prévenir"
+                                value={formatInteger(alerts.length)}
+                                highlight={alerts.length > 0}
+                            />
+                        </div>
+                        <EffectHint
+                            effects={[
+                                '« Prévenir tout le monde » : un e-mail chacun (Resend)',
+                                'puis adresses effacées',
+                            ]}
+                        />
                     </section>
-                    {alerts.length === 0 ? (
-                        <p className="text-sm text-mp-text-muted">Personne n’attend le retour en stock.</p>
-                    ) : (
-                        <ul className="divide-y divide-mp-border">
-                            {alerts.map((alert) => (
-                                <li key={alert.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                    <span className="min-w-0 break-all text-mp-text-body">{alert.email}</span>
-                                    <span className="flex shrink-0 items-center gap-3">
-                                        <span className="text-xs text-mp-text-muted">
-                                            {dateFormat.format(new Date(alert.createdAt))}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() => void remove(alert)}
-                                            className="min-h-touch rounded-md border border-mp-glass-border px-3 text-xs text-mp-text-secondary hover:text-mp-text-primary disabled:opacity-50"
-                                        >
-                                            Supprimer
-                                        </button>
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                    <DataTable
+                        caption="Personnes inscrites à l’alerte de retour en stock"
+                        columns={columns}
+                        rows={alerts}
+                        getRowId={(alert) => String(alert.id)}
+                        empty={<p className="text-sm text-mp-text-muted">Personne n’attend le retour en stock.</p>}
+                    />
                 </>
             )}
+            {!data && !loadError && <p className="text-sm text-mp-text-muted">Chargement…</p>}
         </div>
     );
 }
