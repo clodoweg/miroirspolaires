@@ -32,7 +32,7 @@ Détail technique sorti de `CLAUDE.md`. Le code fait foi : les numéros de ligne
 | `src/utils/workerUrl.ts` | `composeWorkerUrl()` et `DEFAULT_IMAGE_WORKER_URL`, sans dépendance serveur (utilisables dans un îlot) |
 | `src/utils/seo.ts` | `toJsonLd()` : JSON-LD échappé pour `set:html` |
 | `src/components/UI/SortIcon.tsx` | Icône de tri des tableaux |
-| `src/components/Admin/editor/` | Parties communes des éditeurs blog et voyages : `Field`, `StatCard`, `EditorSidebar`, `preview.ts` (slug, réécriture des chemins d'images vers les routes admin), `useSidebarCollapsed`, `withAdminProviders`, et l'éditeur WYSIWYG `rich/` (voir Administration) |
+| `src/components/Admin/editor/` | Parties communes des éditeurs blog et voyages : `Field`, `StatCard`, `preview.ts` (slug, réécriture des chemins d'images vers les routes admin), `withAdminProviders`, et l'éditeur WYSIWYG `rich/` (voir Administration) |
 | `src/components/Objects/{small-bodies,comets,asteroids,variable-stars,exoplanets}/` | Sous-composants des quatre visualiseurs (lignes, en-têtes, panneaux de détail, simulateurs) ; `small-bodies/` est partagé par comètes et astéroïdes |
 | `scripts/lib/env.mjs`, `r2.mjs`, `turso.mjs`, `args.mjs` | Scripts : `PROJECT_ROOT` et `loadEnv()` ; `requireR2Config()` (pas de bucket par défaut) et `createR2Client()` ; `createTursoClient()` ; `parseCliArgs()` (refuse les options inconnues) |
 

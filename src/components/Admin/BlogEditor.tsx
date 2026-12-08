@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
-import PostList, { type PostListItem } from './PostList';
 import EditorHeader from './editor/EditorHeader';
 import { adminButtonClasses } from './ui/AdminButton';
 import ContentTableView from './editor/ContentTableView';
@@ -9,12 +8,10 @@ import SaveBar, { type SyncState } from './SaveBar';
 import DropZone from './DropZone';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
-import EditorSidebar from './editor/EditorSidebar';
 import Field from './editor/Field';
 import { rewritePreviewSrc, slugifyTitle as slugify } from './editor/preview';
 import RichMarkdownEditor, { type RichMarkdownEditorHandle } from './editor/rich/RichMarkdownEditor';
 import type { UploadedImage } from './editor/rich/richEditorOptions';
-import { useSidebarCollapsed } from './editor/useSidebarCollapsed';
 import { withAdminProviders } from './editor/withAdminProviders';
 import { uploadAdminImages } from './editor/uploadImages';
 import SettingsDrawer from './editor/SettingsDrawer';
@@ -150,15 +147,6 @@ function BlogEditorInner({ remote = false }: EditorProps) {
         (src: string) => rewritePreviewSrc(src, BLOG_PREVIEW_SRC, { year: uploadYear, slug: uploadSlug }),
         [uploadYear, uploadSlug],
     );
-
-    // POURQUOI : Permet de replier la sidebar pour maximiser l'espace de rédaction, ce qui est particulièrement utile en mode Markdown.
-    // L'état est persistant via le stockage local (localStorage) sous la clé 'admin_sidebar_collapsed'.
-    //
-    // OPTIONS & EXEMPLES :
-    // - Option A : Initialiser à false inconditionnellement (la sidebar est toujours visible au premier chargement).
-    // - Option B (retenue) : Lire depuis localStorage au chargement initial pour conserver les préférences de l'utilisateur.
-    //   Exemple: isSidebarCollapsed = true (si l'utilisateur a précédemment masqué la sidebar)
-    const [isSidebarCollapsed, handleToggleSidebar] = useSidebarCollapsed();
 
     const allCategories = useMemo(() => {
         const set = new Set<string>();
@@ -850,51 +838,11 @@ function BlogEditorInner({ remote = false }: EditorProps) {
     // POURQUOI : appelé après la déclaration de `syncR2`, que `save` utilise.
     useEditorShortcuts(() => void save(), { canSave: mode.kind !== 'idle' && !saving, dirty });
 
-    const items: PostListItem[] = useMemo(
-        () =>
-            posts.map((p) => ({
-                year: p.year,
-                slug: p.slug,
-                title: p.title || p.slug,
-                subtitle: p.categories?.length ? p.categories.slice(0, 2).join(' · ') : undefined,
-                thumb:
-                    p.image && p.image.startsWith('/assets/blog/')
-                        ? p.image.replace(/^\/assets\/blog\//, '/api/admin/images/')
-                        : undefined,
-            })),
-        [posts],
-    );
-
     const showSaveBar = mode.kind !== 'idle';
-
-    // POURQUOI : Nous remplaçons le layout CSS Grid rigide par un conteneur flexbox fluide.
-    // Cela permet à la sidebar de se replier/déplier avec une transition CSS fluide (transition-all duration-300).
-    // Lorsque la sidebar est masquée, elle applique des classes 'w-0 opacity-0 pointer-events-none' et un décalage de marge négatif
-    // (lg:-mr-6) pour annuler le gap et permettre au panneau d'édition de s'étendre majestueusement sur toute la largeur de l'écran.
-    //
-    // OPTIONS & EXEMPLES :
-    // - Option A : Cacher brusquement la sidebar (pas d'animation).
-    // - Option B (retenue) : Transition progressive de la largeur (width), opacité (opacity) et marge (margin-right) pour une UX premium.
-    //   Exemple: isSidebarCollapsed === true => 'lg:w-0 lg:-mr-6 opacity-0'
     const isIdle = mode.kind === 'idle';
 
     return (
-        <div className="flex w-full flex-col items-start gap-6 lg:flex-row">
-            {!isIdle && (
-                <EditorSidebar collapsed={isSidebarCollapsed}>
-                    <PostList
-                        items={items}
-                        activeKey={activeKey}
-                        onSelect={(it) => openExisting(it.year, it.slug)}
-                        onCreate={openNew}
-                        createLabel="Nouveau"
-                        title="Articles"
-                        emptyLabel="Aucun article."
-                        onCollapse={() => handleToggleSidebar(true)}
-                    />
-                </EditorSidebar>
-            )}
-
+        <div className="flex w-full flex-col">
             <div className="flex w-full min-w-0 flex-1 flex-col gap-5 pb-24">
                 {isIdle ? (
                     <ContentTableView
