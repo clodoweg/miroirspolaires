@@ -170,7 +170,7 @@ function PageSeoCard({
         <section className="flex flex-col gap-3 rounded-lg border border-mp-border bg-mp-bg-secondary p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-sans text-base font-semibold text-mp-text-heading">{page.label}</h2>
-                <a href={page.path} className="font-mono text-xs text-mp-accent hover:underline">
+                <a href={page.path} className="font-mono text-xs text-mp-accent-strong hover:underline">
                     {page.path}
                 </a>
             </div>
@@ -209,8 +209,8 @@ function PageSeoCard({
             </label>
 
             <div role="group" className="rounded-lg bg-mp-surface p-3" aria-label="Aperçu dans Google">
-                <p className="truncate text-base text-mp-accent">{documentTitle}</p>
-                <p className="font-mono text-xs text-mp-text-muted">www.miroirspolaires.fr{page.path}</p>
+                <p className="truncate text-base text-mp-accent-strong">{documentTitle}</p>
+                <p className="font-mono text-xs text-mp-text-body">www.miroirspolaires.fr{page.path}</p>
                 <p className="line-clamp-2 text-sm text-mp-text-body">
                     {description.trim() || page.defaultDescription}
                 </p>

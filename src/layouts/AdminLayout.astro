@@ -79,7 +79,7 @@ const searchButtonClass =
 <BaseLayout title={title} description={description} hideNavbar hideBreadcrumb hideFooter contentPaddingBottom={false}>
     <aside class="admin-sidebar fixed inset-y-0 left-0 z-sticky hidden w-64 flex-col border-r border-mp-border bg-mp-bg-secondary lg:flex">
         <div class="flex h-navbar shrink-0 items-center gap-2 border-b border-mp-border px-4">
-            <a href="/admin" class="font-serif text-lg text-mp-text-heading mouse:hover:text-mp-accent">
+            <a href="/admin" class="font-serif text-lg text-mp-text-heading mouse:hover:text-mp-accent-strong">
                 Miroirs Polaires
             </a>
             <span class="font-mono text-xs text-mp-text-muted">admin</span>
@@ -148,7 +148,9 @@ const searchButtonClass =
                 title={environmentHint}
                 class:list={[
                     "hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs sm:inline-flex",
-                    mode === "remote" ? "border-mp-accent/40 text-mp-accent" : "border-mp-border text-mp-text-muted",
+                    mode === "remote"
+                        ? "border-mp-accent/40 text-mp-accent-strong"
+                        : "border-mp-border text-mp-text-muted",
                 ]}
             >
                 <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>
@@ -176,7 +178,7 @@ const searchButtonClass =
                 href="/"
                 target="_blank"
                 rel="noopener"
-                class="hidden min-h-touch items-center rounded-md px-2 text-sm text-mp-text-muted sm:flex lg:min-h-8 mouse:hover:text-mp-accent"
+                class="hidden min-h-touch items-center rounded-md px-2 text-sm text-mp-text-muted sm:flex lg:min-h-8 mouse:hover:text-mp-accent-strong"
             >
                 Voir le site<span aria-hidden="true">&nbsp;↗</span>
             </a>
@@ -187,7 +189,7 @@ const searchButtonClass =
                     <span class="hidden text-mp-text-muted md:inline">@{remoteSession.login}</span>
                     <button
                         type="submit"
-                        class="min-h-touch rounded-md px-2 text-mp-text-muted lg:min-h-8 mouse:hover:text-mp-accent"
+                        class="min-h-touch rounded-md px-2 text-mp-text-muted lg:min-h-8 mouse:hover:text-mp-accent-strong"
                     >
                         Se déconnecter
                     </button>

@@ -316,7 +316,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         <dd>{formatDateTime(selected.createdAt)}</dd>
                         <dt className="text-mp-text-muted">E-mail</dt>
                         <dd className="min-w-0 break-all">
-                            <a href={`mailto:${selected.email}`} className="text-mp-accent">
+                            <a href={`mailto:${selected.email}`} className="text-mp-accent-strong">
                                 {selected.email}
                             </a>
                         </dd>

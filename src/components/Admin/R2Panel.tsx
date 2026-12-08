@@ -166,7 +166,7 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
                         Cette action va rapatrier les fichiers depuis Cloudflare R2 vers votre stockage local pour{' '}
                         <strong>{folderLabel}</strong>.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/r2/download_r2_to_local.js {args.join(' ')}
                     </div>
                 </div>
@@ -204,8 +204,8 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
                         Cette action va envoyer vos médias locaux vers Cloudflare R2 pour <strong>{folderLabel}</strong>
                         .
                     </p>
-                    <p className="text-xs font-semibold text-amber-400">{warningMsg}</p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{warningMsg}</p>
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ {commandPreview}
                     </div>
                 </div>
@@ -256,8 +256,8 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
                         Cette action va supprimer définitivement TOUT le contenu du répertoire distant{' '}
                         <strong>"{folder}"</strong> dans le bucket Cloudflare R2.
                     </p>
-                    <p className="text-xs font-semibold text-red-400">
-                        ⚠️ Attention : Cette opération est irréversible et supprimera tous les fichiers associés sur R2.
+                    <p className="text-xs font-semibold text-mp-astro-red">
+                        Irréversible : tous les fichiers de ce dossier sur R2 seront supprimés.
                     </p>
                 </div>
             ),
@@ -298,8 +298,8 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
                         Cette action va supprimer définitivement le répertoire local <strong>"{folder}"</strong> et ses
                         sous-dossiers de votre disque local.
                     </p>
-                    <p className="text-xs font-semibold text-red-400">
-                        ⚠️ Attention : Les fichiers locaux associés seront définitivement perdus.
+                    <p className="text-xs font-semibold text-mp-astro-red">
+                        Irréversible : les fichiers locaux de ce dossier seront définitivement perdus.
                     </p>
                 </div>
             ),
@@ -357,7 +357,7 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
                         Cette action va interroger systématiquement le CDN Cloudflare pour toutes les variantes d'images
                         sous le répertoire <strong>"{folder}"</strong> afin de remplir le cache.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/r2/warm-cache.mjs {folder}
                     </div>
                 </div>
@@ -400,11 +400,10 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
                         Cette action va envoyer des requêtes de purge de cache au Worker d'images pour toutes les images
                         du répertoire local <strong>"{folder}"</strong>.
                     </p>
-                    <p className="text-xs font-semibold text-amber-400">
-                        ⚠️ Attention : Le premier chargement ultérieur de ces images sera ralenti le temps de
-                        reconstruire le cache.
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                        Le premier chargement de ces images sera ensuite plus lent, le temps de reconstruire le cache.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/r2/purge-cache.mjs {folder}
                     </div>
                 </div>

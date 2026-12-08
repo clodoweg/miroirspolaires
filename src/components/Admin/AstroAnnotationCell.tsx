@@ -23,9 +23,9 @@ const KIND_SHORT_LABELS: Record<AnnotationKind, string> = {
 };
 
 const KIND_CLASSES: Record<AnnotationKind, string> = {
-    miroirs: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
-    astrobin: 'border-sky-500/30 bg-sky-500/10 text-sky-400',
-    'astrobin-local': 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+    miroirs: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    astrobin: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+    'astrobin-local': 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
     unknown: 'border-mp-glass-border bg-mp-glass-solid/40 text-mp-text-muted',
 };
 
@@ -65,20 +65,20 @@ export default function AstroAnnotationCell({
     return (
         <div className="flex min-w-[110px] flex-col items-start gap-0.5" title={details}>
             <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap ${
-                    kind ? KIND_CLASSES[kind] : 'border-red-500/20 bg-red-500/10 text-red-400'
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
+                    kind ? KIND_CLASSES[kind] : 'border-mp-astro-red/30 bg-mp-astro-red/10 text-mp-astro-red'
                 }`}
             >
                 {kind ? KIND_SHORT_LABELS[kind] : 'Absente'}
             </span>
             {annotation?.updatedAt && (
-                <span className="font-mono text-[10px] whitespace-nowrap text-mp-text-muted">
+                <span className="font-mono text-xs whitespace-nowrap text-mp-text-muted">
                     {formatAnnotationDate(annotation.updatedAt)}
                     {annotation.objectCount !== undefined ? ` · ${annotation.objectCount} obj.` : ''}
                 </span>
             )}
             {runFailed && annotationRun && (
-                <span className="inline-flex items-center gap-1 text-[10px] text-red-400">
+                <span className="inline-flex items-center gap-1 text-xs text-mp-astro-red">
                     <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
                     {annotationRun.status === 'failed' ? 'Échec' : 'Ignorée'} le{' '}
                     {formatAnnotationDate(annotationRun.at).slice(0, 5)}

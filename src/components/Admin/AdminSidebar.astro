@@ -54,7 +54,7 @@ const linkBase =
         class:list={[
             linkBase,
             isDashboard
-                ? "bg-mp-accent/15 font-medium text-mp-accent"
+                ? "bg-mp-accent/15 font-medium text-mp-accent-strong"
                 : "text-mp-text-body mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-text-heading",
         ]}
     >
@@ -81,7 +81,7 @@ const linkBase =
                             class:list={[
                                 linkBase,
                                 "pl-7",
-                                entry.isActive && "bg-mp-accent/15 font-medium text-mp-accent",
+                                entry.isActive && "bg-mp-accent/15 font-medium text-mp-accent-strong",
                                 !entry.isActive && "mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-text-heading",
                                 !entry.isActive && entry.isUnavailable && "text-mp-text-muted",
                                 !entry.isActive && !entry.isUnavailable && "text-mp-text-body",
@@ -89,7 +89,7 @@ const linkBase =
                         >
                             <span class="flex-1 truncate">{entry.label}</span>
                             {entry.isUnavailable && (
-                                <span class="shrink-0 rounded border border-mp-border-light px-1 text-xs leading-4 text-mp-text-muted">
+                                <span class="shrink-0 rounded border border-mp-border-light bg-mp-bg px-1 text-xs leading-4 text-mp-text-muted">
                                     {unavailableBadge}
                                 </span>
                             )}

@@ -191,7 +191,7 @@ function ReleasePanelInner() {
                                 )}
                                 <a
                                     href={pull.url}
-                                    className="inline-flex items-center gap-1 text-sm text-mp-accent underline"
+                                    className="inline-flex items-center gap-1 text-sm text-mp-accent-strong underline"
                                 >
                                     PR #{pull.number} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                                 </a>

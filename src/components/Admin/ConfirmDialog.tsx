@@ -120,7 +120,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
                                     pending.tone === 'danger'
                                         ? 'border border-mp-astro-red bg-mp-astro-red/15 text-mp-astro-red hover:bg-mp-astro-red/25'
-                                        : 'border border-mp-accent bg-mp-accent text-mp-ui-black hover:opacity-90'
+                                        : 'border border-mp-accent bg-mp-accent-strong text-mp-ui-black hover:opacity-90'
                                 }`}
                             >
                                 {pending.confirmLabel ?? 'Confirmer'}

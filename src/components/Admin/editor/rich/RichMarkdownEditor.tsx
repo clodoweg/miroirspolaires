@@ -503,7 +503,7 @@ const RichMarkdownEditor = forwardRef<RichMarkdownEditorHandle, RichMarkdownEdit
                                 <button
                                     type="button"
                                     onClick={() => editor.chain().focus().insertContent('/').run()}
-                                    className="mr-2 flex h-7 w-7 items-center justify-center rounded-full border border-mp-glass-border bg-mp-bg-secondary text-mp-text-muted hover:border-mp-accent hover:text-mp-accent"
+                                    className="mr-2 flex h-7 w-7 items-center justify-center rounded-full border border-mp-glass-border bg-mp-bg-secondary text-mp-text-muted hover:border-mp-accent hover:text-mp-accent-strong"
                                     title="Insérer un bloc"
                                     aria-label="Insérer un bloc"
                                 >
@@ -524,8 +524,8 @@ const RichMarkdownEditor = forwardRef<RichMarkdownEditorHandle, RichMarkdownEdit
                 )}
 
                 {isUploading && (
-                    <div className="sticky bottom-0 flex items-center gap-2 border-t border-mp-glass-border bg-mp-bg-secondary/90 px-4 py-2 text-xs text-mp-accent">
-                        <span className="inline-block h-2 w-2 animate-ping rounded-full bg-mp-accent" />
+                    <div className="sticky bottom-0 flex items-center gap-2 border-t border-mp-glass-border bg-mp-bg-secondary/90 px-4 py-2 text-xs text-mp-accent-strong">
+                        <span className="inline-block h-2 w-2 animate-ping rounded-full bg-mp-accent-strong" />
                         Téléversement en cours…
                     </div>
                 )}
@@ -599,7 +599,9 @@ function ToolbarButton({
             onMouseDown={(e) => e.preventDefault()}
             onClick={onClick}
             className={`flex h-8 min-w-8 items-center justify-center rounded px-1.5 text-mp-text-secondary transition-colors disabled:opacity-30 ${
-                isActive ? 'bg-mp-accent/20 text-mp-accent' : 'hover:bg-mp-glass-hover hover:text-mp-text-primary'
+                isActive
+                    ? 'bg-mp-accent/20 text-mp-accent-strong'
+                    : 'hover:bg-mp-glass-hover hover:text-mp-text-primary'
             }`}
         >
             {children}
@@ -775,7 +777,7 @@ function EditorToolbar({
                             onClick={() => onModeChange(m)}
                             className={`rounded px-2.5 py-1 transition-colors ${
                                 mode === m
-                                    ? 'bg-mp-accent text-mp-bg'
+                                    ? 'bg-mp-accent-strong text-mp-bg'
                                     : 'text-mp-text-secondary hover:text-mp-text-primary'
                             }`}
                         >
@@ -819,7 +821,10 @@ function LinkEditor({
                 placeholder="https://… ou /blog/…"
                 aria-label="Adresse du lien"
             />
-            <button type="submit" className="rounded bg-mp-accent px-2 py-1 text-[11px] font-semibold text-mp-bg">
+            <button
+                type="submit"
+                className="rounded bg-mp-accent-strong px-2 py-1 text-[11px] font-semibold text-mp-bg"
+            >
                 OK
             </button>
             {initial && (

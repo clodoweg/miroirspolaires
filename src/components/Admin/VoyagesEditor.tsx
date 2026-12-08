@@ -817,7 +817,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                 Réglages
                                 {settingsWarning && (
                                     <span
-                                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mp-accent"
+                                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mp-accent-strong"
                                         aria-label="Champs à compléter"
                                     />
                                 )}
@@ -971,7 +971,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                 setAutoGallery(e.target.checked);
                                                 markDirty();
                                             }}
-                                            className="h-4 w-4 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent focus:ring-0"
+                                            className="h-4 w-4 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent-strong focus:ring-0"
                                         />
                                         <span>Synchroniser auto la galerie avec les fichiers présents</span>
                                     </label>
@@ -980,7 +980,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                             <button
                                                 type="button"
                                                 onClick={shuffleGallery}
-                                                className="rounded-sm border border-mp-glass-border bg-mp-ui-black/30 px-2.5 py-1 text-[10px] font-semibold text-mp-text-secondary shadow-xs transition-colors hover:border-mp-accent hover:bg-mp-accent/5 hover:text-mp-accent"
+                                                className="rounded-sm border border-mp-glass-border bg-mp-ui-black/30 px-2.5 py-1 text-[10px] font-semibold text-mp-text-secondary shadow-xs transition-colors hover:border-mp-accent hover:bg-mp-accent/5 hover:text-mp-accent-strong"
                                                 title="Mélanger aléatoirement l'ordre des images de la galerie"
                                             >
                                                 Mélanger 🎲
@@ -993,7 +993,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                             <button
                                                 type="button"
                                                 onClick={() => handleSetViewMode('grid')}
-                                                className={`rounded-sm p-1 transition-colors ${viewMode === 'grid' ? 'bg-mp-accent font-semibold text-mp-ui-black' : 'text-mp-text-muted hover:text-mp-text-primary'}`}
+                                                className={`rounded-sm p-1 transition-colors ${viewMode === 'grid' ? 'bg-mp-accent-strong font-semibold text-mp-ui-black' : 'text-mp-text-muted hover:text-mp-text-primary'}`}
                                                 title="Vue en grille"
                                             >
                                                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -1001,7 +1001,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                             <button
                                                 type="button"
                                                 onClick={() => handleSetViewMode('list')}
-                                                className={`rounded-sm p-1 transition-colors ${viewMode === 'list' ? 'bg-mp-accent font-semibold text-mp-ui-black' : 'text-mp-text-muted hover:text-mp-text-primary'}`}
+                                                className={`rounded-sm p-1 transition-colors ${viewMode === 'list' ? 'bg-mp-accent-strong font-semibold text-mp-ui-black' : 'text-mp-text-muted hover:text-mp-text-primary'}`}
                                                 title="Vue en liste"
                                             >
                                                 <List className="h-3.5 w-3.5" />
@@ -1043,7 +1043,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                             className="h-full w-full object-cover"
                                                         />
                                                         {inGallery && (
-                                                            <span className="absolute top-1 left-1 rounded-sm bg-mp-accent px-1.5 py-0.5 font-mono text-[10px] font-semibold text-mp-ui-black">
+                                                            <span className="absolute top-1 left-1 rounded-sm bg-mp-accent-strong px-1.5 py-0.5 font-mono text-[10px] font-semibold text-mp-ui-black">
                                                                 #{idx + 1}
                                                             </span>
                                                         )}
@@ -1178,7 +1178,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                 <td className="px-4 py-2 whitespace-nowrap">
                                                                     <div className="flex flex-wrap gap-1.5">
                                                                         {inGallery && (
-                                                                            <span className="rounded-sm border border-mp-accent/30 bg-mp-accent/15 px-1.5 py-0.5 text-[9px] font-semibold text-mp-accent">
+                                                                            <span className="rounded-sm border border-mp-accent/30 bg-mp-accent/15 px-1.5 py-0.5 text-[9px] font-semibold text-mp-accent-strong">
                                                                                 Galerie #{idx + 1}
                                                                             </span>
                                                                         )}
@@ -1204,7 +1204,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                     onClick={() =>
                                                                                         moveGallery(img.rel, -1)
                                                                                     }
-                                                                                    className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-40"
+                                                                                    className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                                     title="Monter dans la galerie"
                                                                                 >
                                                                                     ↑
@@ -1215,7 +1215,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                     onClick={() =>
                                                                                         moveGallery(img.rel, 1)
                                                                                     }
-                                                                                    className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-40"
+                                                                                    className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                                     title="Descendre dans la galerie"
                                                                                 >
                                                                                     ↓
@@ -1226,7 +1226,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                     onClick={() =>
                                                                                         removeFromGallery(img.rel)
                                                                                     }
-                                                                                    className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-40"
+                                                                                    className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                                 >
                                                                                     Retirer
                                                                                 </button>
@@ -1236,7 +1236,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                 type="button"
                                                                                 disabled={autoGallery}
                                                                                 onClick={() => addToGallery(img.rel)}
-                                                                                className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-40"
+                                                                                className="rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                             >
                                                                                 + Galerie
                                                                             </button>
@@ -1244,7 +1244,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => setCover(img.name)}
-                                                                            className={`rounded-sm border px-1.5 py-0.5 text-[10px] ${isCover ? 'border-mp-accent bg-mp-accent/10 text-mp-accent' : 'border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent'}`}
+                                                                            className={`rounded-sm border px-1.5 py-0.5 text-[10px] ${isCover ? 'border-mp-accent bg-mp-accent/10 text-mp-accent-strong' : 'border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'}`}
                                                                         >
                                                                             Cover
                                                                         </button>
@@ -1299,7 +1299,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                 type="button"
                                 onClick={() => syncR2(mode.year, mode.slug)}
                                 disabled={saving || syncState.kind === 'syncing'}
-                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-50"
+                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-50"
                             >
                                 Sync R2
                             </button>

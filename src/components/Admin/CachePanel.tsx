@@ -199,7 +199,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                         Cette opération va invalider de manière destructive toutes les versions optimisées d'images
                         stockées sur les serveurs Edge de Cloudflare pour <strong>{folderLabel}</strong>.
                     </p>
-                    <p className="text-sm font-semibold text-mp-accent">
+                    <p className="text-sm font-semibold text-mp-accent-strong">
                         Les requêtes suivantes subiront une augmentation temporaire de la latence (Cache Miss) le temps
                         que les images soient régénérées.
                     </p>

@@ -55,6 +55,7 @@ export default {
 
                     // Accents
                     accent: 'var(--color-mp-accent)',
+                    'accent-strong': 'var(--color-mp-accent-strong)',
                     brand: 'var(--color-mp-brand)',
                     'astro-red': 'var(--color-mp-astro-red)',
 

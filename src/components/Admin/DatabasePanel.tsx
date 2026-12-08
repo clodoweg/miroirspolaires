@@ -547,7 +547,7 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
                         className="h-1.5 overflow-hidden rounded-full bg-mp-border"
                     >
                         <div
-                            className="h-full rounded-full bg-mp-accent motion-safe:transition-all motion-safe:duration-500"
+                            className="h-full rounded-full bg-mp-accent-strong motion-safe:transition-all motion-safe:duration-500"
                             style={{ width: `${(stats.progress.currentSliceIdx / 24) * 100}%` }}
                         />
                     </div>

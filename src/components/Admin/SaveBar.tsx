@@ -72,7 +72,7 @@ export default function SaveBar({
                             type="button"
                             onClick={onSave}
                             disabled={saving || (!dirty && !!onDiscard)}
-                            className="rounded-md border border-mp-accent bg-mp-accent px-3.5 py-1.5 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-md border border-mp-accent bg-mp-accent-strong px-3.5 py-1.5 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {saving ? '…' : saveLabel}
                         </button>
@@ -87,12 +87,12 @@ function SaveDot({ dirty, saving }: { dirty: boolean; saving: boolean }) {
     if (saving) {
         return (
             <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-mp-accent/15">
-                <span className="block h-2 w-2 animate-ping rounded-full bg-mp-accent" />
+                <span className="block h-2 w-2 animate-ping rounded-full bg-mp-accent-strong" />
             </span>
         );
     }
     if (dirty) {
-        return <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-mp-accent" />;
+        return <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-mp-accent-strong" />;
     }
     return <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-mp-text-muted/60" />;
 }
@@ -100,7 +100,7 @@ function SaveDot({ dirty, saving }: { dirty: boolean; saving: boolean }) {
 function SyncLine({ sync }: { sync?: SyncState }) {
     if (!sync || sync.kind === 'idle') return null;
     if (sync.kind === 'syncing') {
-        return <div className="text-[11px] text-mp-accent">{sync.label ?? 'Synchronisation R2 en cours…'}</div>;
+        return <div className="text-[11px] text-mp-accent-strong">{sync.label ?? 'Synchronisation R2 en cours…'}</div>;
     }
     if (sync.kind === 'done') {
         return <div className="text-[11px] text-mp-text-muted">{sync.summary}</div>;

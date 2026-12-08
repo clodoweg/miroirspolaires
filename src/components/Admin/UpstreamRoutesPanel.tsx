@@ -217,9 +217,9 @@ function UpstreamRoutesPanelInner() {
                     }
                 >
                     <p>
-                        Committe et déploie <code className="font-mono text-mp-accent">{PRIORITY_FILE}</code> pour
-                        appliquer un choix au site public. Ici, il ne s’applique qu’au serveur de dev et à{' '}
-                        <code className="font-mono text-mp-accent">npm run update-catalogues</code>.
+                        Committe et déploie <code className="font-mono text-mp-accent-strong">{PRIORITY_FILE}</code>{' '}
+                        pour appliquer un choix au site public. Ici, il ne s’applique qu’au serveur de dev et à{' '}
+                        <code className="font-mono text-mp-accent-strong">npm run update-catalogues</code>.
                     </p>
                     <p className="mt-1 text-xs text-mp-text-muted">
                         Dernière écriture : {state.updatedAt ? formatDateTime(state.updatedAt) : 'jamais'}.
@@ -320,7 +320,7 @@ function UpstreamRoutesPanelInner() {
                                             >
                                                 <span
                                                     aria-hidden="true"
-                                                    className={`h-2 w-2 rounded-full ${route.enabled ? 'bg-mp-accent' : 'border border-mp-text-muted'}`}
+                                                    className={`h-2 w-2 rounded-full ${route.enabled ? 'bg-mp-accent-strong' : 'border border-mp-text-muted'}`}
                                                 />
                                                 {route.enabled ? 'Active' : 'Inactive'}
                                             </button>

@@ -289,7 +289,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
                     <span className="text-mp-text-heading">{item.name}</span>
                     <a
                         href={item.path}
-                        className="inline-flex w-max max-w-full items-center gap-1 truncate font-mono text-xs text-mp-text-muted mouse:hover:text-mp-accent"
+                        className="inline-flex w-max max-w-full items-center gap-1 truncate font-mono text-xs text-mp-text-muted mouse:hover:text-mp-accent-strong"
                     >
                         {item.path} <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
                     </a>

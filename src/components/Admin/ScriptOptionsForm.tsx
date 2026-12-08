@@ -63,12 +63,12 @@ function OptionField({
                         onChange={(event) => onChange(event.target.checked || undefined)}
                         className="h-4 w-4 accent-mp-accent"
                     />
-                    <code className="font-mono text-sm text-mp-accent">{option.flag}</code>
+                    <code className="font-mono text-sm text-mp-accent-strong">{option.flag}</code>
                     <span className="text-sm text-mp-text-primary">{option.label}</span>
                 </label>
             ) : (
                 <label htmlFor={id} className="flex flex-wrap items-center gap-3">
-                    <code className="font-mono text-sm text-mp-accent">{option.flag.replace(/=$/, '')}</code>
+                    <code className="font-mono text-sm text-mp-accent-strong">{option.flag.replace(/=$/, '')}</code>
                     <span className="text-sm text-mp-text-primary">{option.label}</span>
                     {option.kind === 'list' ? (
                         <input

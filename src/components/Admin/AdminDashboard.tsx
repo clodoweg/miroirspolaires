@@ -173,7 +173,10 @@ export default function AdminDashboard() {
                                     {formatInteger(shop.stock)}
                                 </dd>
                             </dl>
-                            <a href="/admin/boutique/stock" className="text-sm text-mp-accent mouse:hover:underline">
+                            <a
+                                href="/admin/boutique/stock"
+                                className="text-sm text-mp-accent-strong mouse:hover:underline"
+                            >
                                 Stock & précommande
                             </a>
                         </Card>
@@ -210,7 +213,7 @@ export default function AdminDashboard() {
                                         >
                                             <a
                                                 href={entry.href}
-                                                className="truncate text-mp-text-heading mouse:hover:text-mp-accent"
+                                                className="truncate text-mp-text-heading mouse:hover:text-mp-accent-strong"
                                             >
                                                 {entry.title}
                                             </a>
@@ -233,7 +236,7 @@ export default function AdminDashboard() {
                         action={
                             <a
                                 href="/admin/qualite/performance"
-                                className="text-sm text-mp-accent mouse:hover:underline"
+                                className="text-sm text-mp-accent-strong mouse:hover:underline"
                             >
                                 Performance
                             </a>

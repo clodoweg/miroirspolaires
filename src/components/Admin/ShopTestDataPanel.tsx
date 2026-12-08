@@ -212,7 +212,7 @@ function ShopTestDataContent({ remote }: Props) {
 
             <p className="text-xs text-mp-text-muted">
                 Conseil : sauvegarde la base avant (
-                <a href="/admin/infra/sauvegardes" className="text-mp-accent hover:underline">
+                <a href="/admin/infra/sauvegardes" className="text-mp-accent-strong underline underline-offset-2">
                     Sauvegardes
                 </a>
                 ).

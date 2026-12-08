@@ -39,8 +39,8 @@ export default function CatalogueSnapshotsSection({ status, isDisabled, onGenera
         >
             <p className="text-sm text-mp-text-body">
                 Fichiers du dépôt, pas des tables Turso. Après une génération, committe{' '}
-                <code className="font-mono text-mp-accent">src/data/catalogues/</code> : la production ne les utilise
-                qu’une fois déployés.
+                <code className="font-mono text-mp-accent-strong">src/data/catalogues/</code> : la production ne les
+                utilise qu’une fois déployés.
             </p>
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
