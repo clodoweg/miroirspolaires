@@ -264,8 +264,10 @@ const searchButtonClass =
     /* Les styles généraux des éditeurs d'administration sont conservés pour assurer l'homogénéité des champs et des barres de défilement. */
 
     /* Form inputs shared by admin editors. */
+    /* POURQUOI normal-case, tracking-normal et font-normal : dans un <Field>, le champ héritait des petites
+       capitales et de l'espacement du libellé. */
     .admin-input {
-        @apply w-full rounded-md border border-mp-glass-border bg-mp-ui-black/40 px-2.5 py-2 text-sm text-mp-text-primary;
+        @apply w-full rounded-md border border-mp-glass-border bg-mp-ui-black/40 px-2.5 py-2 text-sm font-normal tracking-normal text-mp-text-primary normal-case;
     }
     .admin-input:focus {
         @apply border-mp-accent/50 outline-hidden;

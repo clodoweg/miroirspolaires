@@ -190,6 +190,40 @@ export function getContentReader(): ContentReader {
 }
 
 /**
+ * Lit un fichier binaire du dépôt (image versionnée), sur le disque ou sur la branche de contenu.
+ *
+ * POURQUOI à part de `ContentReader` : seules les vignettes des vidéos en ont besoin, et les lecteurs de
+ * test n'ont pas à l'implémenter.
+ *
+ * @param relativePath - Chemin relatif à la racine (séparateur `/`).
+ * @param options - `client` et `branch` pour lire une branche GitHub ; sans eux, le mode d'accès décide.
+ * @returns Le contenu, ou `null` si le fichier n'existe pas.
+ */
+export async function readRepositoryBinary(
+    relativePath: string,
+    options: { client?: GitHubAppClient; branch?: string; rootDirectory?: string } = {},
+): Promise<Buffer | null> {
+    const segments = splitSafeRelativePath(relativePath);
+    const remote = options.client ?? (getAdminAccessMode() === 'remote' ? getRemoteGitHubClient() : null);
+    if (!remote) {
+        try {
+            return await fs.readFile(safeResolve(options.rootDirectory ?? process.cwd(), ...segments));
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+            throw error;
+        }
+    }
+    const branch = options.branch ?? getRemoteAdminConfig().contentBranch;
+    const response = await remote.request(
+        `${remote.repoPath}/contents/${segments.map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(branch)}`,
+        { accept: 'application/vnd.github.raw+json' },
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw new GitHubApiError(response.status, `Lecture de ${relativePath} : ${response.status}`);
+    return Buffer.from(await response.arrayBuffer());
+}
+
+/**
  * Convertit un chemin absolu du projet en chemin relatif lisible par un `ContentReader`.
  *
  * @param absolutePath - Chemin sous `process.cwd()`.

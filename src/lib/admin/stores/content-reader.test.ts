@@ -9,6 +9,7 @@ import {
     createFsContentReader,
     createGitHubContentReader,
     getContentReader,
+    readRepositoryBinary,
     splitSafeRelativePath,
     toProjectRelativePath,
 } from './content-reader';
@@ -162,5 +163,37 @@ describe('getContentReader', () => {
         for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
         const reader = getContentReader();
         expect(getContentReader()).toBe(reader);
+    });
+});
+
+describe('readRepositoryBinary', () => {
+    it('lit un binaire sur le disque, null s’il manque', async () => {
+        const root = mkdtempSync(path.join(tmpdir(), 'mp-bin-'));
+        try {
+            mkdirSync(path.join(root, 'src/assets/videos'), { recursive: true });
+            writeFileSync(path.join(root, 'src/assets/videos/a.jpg'), Buffer.from([1, 2, 3]));
+            const bytes = await readRepositoryBinary('src/assets/videos/a.jpg', { rootDirectory: root });
+            expect(bytes && [...bytes]).toEqual([1, 2, 3]);
+            expect(await readRepositoryBinary('src/assets/videos/b.jpg', { rootDirectory: root })).toBeNull();
+        } finally {
+            rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('lit un binaire sur une branche GitHub', async () => {
+        const request = vi.fn(async (apiPath: string) =>
+            apiPath.includes('absent') ? new Response('', { status: 404 }) : new Response(new Uint8Array([9, 8])),
+        );
+        const client = { repoPath: '/repos/o/r', request } as unknown as GitHubAppClient;
+        const bytes = await readRepositoryBinary('src/assets/videos/a.jpg', { client, branch: 'dev' });
+        expect(bytes && [...bytes]).toEqual([9, 8]);
+        expect(request).toHaveBeenCalledWith('/repos/o/r/contents/src/assets/videos/a.jpg?ref=dev', {
+            accept: 'application/vnd.github.raw+json',
+        });
+        expect(await readRepositoryBinary('src/assets/videos/absent.jpg', { client, branch: 'dev' })).toBeNull();
+        const failing = { repoPath: '/repos/o/r', request: async () => new Response('', { status: 500 }) };
+        await expect(
+            readRepositoryBinary('a.jpg', { client: failing as unknown as GitHubAppClient, branch: 'dev' }),
+        ).rejects.toThrow('500');
     });
 });

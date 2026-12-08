@@ -1,0 +1,16 @@
+---
+import { isAdminGranted, isLocalAdmin } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import VideosPanel from "@/components/Admin/VideosPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+const remote = !isLocalAdmin(Astro.locals);
+---
+
+<AdminLayout title="Admin · Vidéos" description="Vidéos YouTube : fiche, texte et vignette." active="videos">
+    <VideosPanel client:only="react" remote={remote} />
+</AdminLayout>
