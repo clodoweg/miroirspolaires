@@ -43,6 +43,7 @@ vi.mock('lucide-react', () => ({
     Loader2: () => <div data-testid="loader2-icon" />,
     Sparkles: () => <div data-testid="sparkles-icon" />,
     Plus: () => <div data-testid="plus-icon" />,
+    PanelLeftClose: () => <div data-testid="panel-left-close-icon" />,
     FileText: () => <div data-testid="file-text-icon" />,
     BookOpen: () => <div data-testid="book-open-icon" />,
     Image: () => <div data-testid="image-icon" />,

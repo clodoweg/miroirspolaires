@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import PageHeader from './PageHeader';
+import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
 import PostList, { type PostListItem } from './PostList';
+import EditorHeader from './editor/EditorHeader';
+import { adminButtonClasses } from './ui/AdminButton';
 import ContentTableView from './editor/ContentTableView';
 import SegmentedTabs from './SegmentedTabs';
 import SaveBar, { type SyncState } from './SaveBar';
@@ -311,7 +312,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                 year: y,
                 slug: s,
             });
-            // POURQUOI : Force le retour en haut de la page lors du chargement de l'article pour réaligner parfaitement la sidebar et le PageHeader.
+            // POURQUOI : Force le retour en haut de la page lors du chargement de l'article pour réaligner parfaitement la sidebar et l'en-tête.
             window.scrollTo({ top: 0, behavior: 'instant' });
         },
         [dirty, confirm, toast, loadImages, offerDraftRestore],
@@ -334,7 +335,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
     // POURQUOI : Lors de la sélection d'un article, le panneau de droite grandit instantanément (chargement de la zone de texte de 60vh).
     // Cet effet asynchrone (macro-task setTimeout 0) garantit que la page est ramenée au sommet absolu (scroll 0)
     // APRES que React a fini de mettre à jour le DOM. Cela neutralise toute tentative du navigateur de restaurer le défilement
-    // et aligne parfaitement la sidebar avec le PageHeader.
+    // et aligne parfaitement la sidebar avec l'en-tête.
     useEffect(() => {
         if (activeKey) {
             const timer = setTimeout(() => {
@@ -910,59 +911,31 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                     />
                 ) : (
                     <>
-                        <PageHeader
-                            breadcrumb={[
-                                { label: 'Admin', href: '/admin' },
-                                { label: 'Blog', href: '/admin/blog' },
-                                { label: mode.kind === 'edit' ? `${mode.year}/${mode.slug}` : 'Nouveau brouillon' },
-                            ]}
+                        <EditorHeader
                             title={fm.title || (mode.kind === 'new' ? 'Nouveau brouillon' : 'Sans titre')}
-                            description={fm.description}
-                            actions={
-                                <button
-                                    type="button"
-                                    onClick={async () => {
-                                        if (
-                                            dirty &&
-                                            !(await confirm({
-                                                title: 'Modifications non sauvegardées',
-                                                message: 'Tu vas perdre tes changements en cours. Continuer ?',
-                                                tone: 'danger',
-                                                confirmLabel: 'Quitter sans sauvegarder',
-                                            }))
-                                        )
-                                            return;
-                                        setMode({ kind: 'idle' });
-                                        window.history.replaceState(null, '', window.location.pathname);
-                                    }}
-                                    className="rounded-md border border-mp-glass-border bg-mp-glass-solid px-3.5 py-2 text-xs font-semibold text-mp-text-secondary shadow-xs transition-all hover:border-mp-accent hover:bg-mp-accent/5 hover:text-mp-accent"
-                                >
-                                    ← Liste des articles
-                                </button>
+                            subtitle={
+                                mode.kind === 'edit'
+                                    ? `src/content/blog/${mode.year}/${mode.slug}.md`
+                                    : 'Brouillon non enregistré'
                             }
-                            meta={
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={previewArticle}
-                                        className="rounded-md border border-mp-accent/60 px-2.5 py-1 text-[11px] font-semibold text-mp-accent hover:bg-mp-accent/10"
-                                        title="Rendu avec les plugins du site, sans enregistrer"
-                                    >
-                                        Aperçu réel ↗
-                                    </button>
-                                    {mode.kind === 'edit' && (
-                                        <a
-                                            href={`/blog/${mode.slug}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="rounded-md border border-mp-glass-border px-2.5 py-1 text-[11px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent"
-                                            title="Ouvrir l'article sur le site"
-                                        >
-                                            Voir sur le site ↗
-                                        </a>
-                                    )}
-                                </>
-                            }
+                            backLabel="Liste des articles"
+                            onBack={async () => {
+                                if (
+                                    dirty &&
+                                    !(await confirm({
+                                        title: 'Modifications non sauvegardées',
+                                        message: 'Tu vas perdre tes changements en cours. Continuer ?',
+                                        tone: 'danger',
+                                        confirmLabel: 'Quitter sans sauvegarder',
+                                    }))
+                                )
+                                    return;
+                                setMode({ kind: 'idle' });
+                                window.history.replaceState(null, '', window.location.pathname);
+                            }}
+                            onPreview={previewArticle}
+                            previewHint="Rendu avec les plugins du site, sans enregistrer"
+                            siteHref={mode.kind === 'edit' ? `/blog/${mode.year}/${mode.slug}` : null}
                         />
 
                         <div className="flex flex-wrap items-center gap-3">
@@ -977,10 +950,11 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                             <button
                                 type="button"
                                 onClick={() => setSettingsOpen(true)}
-                                className="relative rounded-md border border-mp-glass-border px-3 py-1.5 text-xs font-medium text-mp-text-secondary transition-all hover:border-mp-accent hover:text-mp-accent"
+                                className={`relative ${adminButtonClasses('secondary')}`}
                                 title={settingsWarning ?? 'Titre, slug, date, catégories, couverture, SEO'}
                             >
-                                ⚙ Réglages
+                                <Settings className="h-4 w-4" aria-hidden="true" />
+                                Réglages
                                 {settingsWarning && (
                                     <span
                                         className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mp-accent"
