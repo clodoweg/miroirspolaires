@@ -45,7 +45,7 @@ export default function SegmentedTabs<T extends string>({
                         onClick={() => onChange(opt.value)}
                         className={`relative inline-flex items-center gap-1.5 rounded transition-colors ${padding} text-xs font-medium ${
                             isActive
-                                ? 'bg-mp-accent/15 text-mp-accent'
+                                ? 'bg-mp-accent/15 text-mp-accent-strong'
                                 : 'text-mp-text-secondary hover:text-mp-text-primary'
                         }`}
                     >
@@ -55,7 +55,7 @@ export default function SegmentedTabs<T extends string>({
                             <span
                                 className={`rounded-full px-1.5 py-px text-[10px] ${
                                     isActive
-                                        ? 'bg-mp-accent/25 text-mp-accent'
+                                        ? 'bg-mp-accent/25 text-mp-accent-strong'
                                         : 'bg-mp-glass-border/40 text-mp-text-muted'
                                 }`}
                             >

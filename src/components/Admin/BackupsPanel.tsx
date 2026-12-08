@@ -7,7 +7,7 @@
  * distant. La restauration reste en ligne de commande (`scripts/db/restore-db.mjs`) : elle est destructive.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle, Clock, HardDrive, Info, RefreshCw, Terminal } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { BackupStatus } from '@/lib/admin/backups';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
@@ -16,6 +16,14 @@ import RemoteJobHistory from './RemoteJobHistory';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { isJobActive, readErrorMessage, useRemoteJobs } from './useRemoteJobs';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import DataTable from './ui/DataTable';
+import EffectHint from './ui/EffectHint';
+import StatTile from './ui/StatTile';
+import StatusBadge from './ui/StatusBadge';
+import { formatBytes } from '@/lib/admin/format-bytes';
 
 const SCRIPT_ID = 'backup-db';
 const KIND_LABELS = { daily: 'Quotidienne', monthly: 'Complète', manual: 'Partielle' } as const;
@@ -37,9 +45,6 @@ async function requestBackupStatus(): Promise<{ status?: BackupStatus; error?: s
 
 const formatDate = (iso: string) =>
     new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Paris' });
-
-const formatSize = (bytes: number) =>
-    bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(bytes / 1024))} Ko`;
 
 /**
  * Âge lisible d'une sauvegarde.
@@ -122,81 +127,62 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
     };
 
     const isRunning = remote ? remoteJobs.hasActiveJob : false;
+    const isHealthy = Boolean(status?.configured) && !status?.isStale && !status?.isMonthlyMissing;
 
     return (
         <div className="flex flex-col gap-6 pb-12">
             <PageHeader
-                breadcrumb={[{ label: 'Admin', href: '/admin' }, { label: 'Sauvegardes' }]}
-                title="Sauvegardes de la base"
-                description="Copies de la base Turso dans le bucket R2 privé : chaque jour sans les étoiles variables (régénérables), et un export complet par mois. Deux passages planifiés par jour rattrapent ceux que GitHub n’a pas lancés."
+                page="backups"
+                meta={
+                    status?.configured && (
+                        <StatusBadge tone={isHealthy ? 'success' : 'warning'}>
+                            {isHealthy ? 'à jour' : 'à surveiller'}
+                        </StatusBadge>
+                    )
+                }
+                help={<BackupsHelp />}
                 actions={
-                    <button
-                        type="button"
+                    <AdminButton
                         onClick={() => {
                             setLoading(true);
                             void fetchStatus();
                         }}
                         disabled={loading}
-                        className="flex items-center gap-1.5 rounded-sm border border-mp-glass-border px-2.5 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-50"
                     >
-                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
                         Actualiser
-                    </button>
+                    </AdminButton>
                 }
             />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <div className="flex flex-col gap-6">
+                <div className="flex min-w-0 flex-col gap-6">
                     <StatusSection status={status} error={error} loading={loading} />
 
-                    <section className="rounded-lg border border-mp-glass-border bg-mp-glass-solid p-5">
-                        <h2 className="flex items-center gap-2 border-b border-mp-glass-border pb-3 text-sm font-semibold text-mp-text-primary">
-                            <HardDrive className="h-4 w-4 text-mp-accent" />
-                            Lancer une sauvegarde
-                        </h2>
-                        <p className="mt-3 text-xs leading-relaxed text-mp-text-secondary">
-                            {remote
-                                ? 'Le job tourne dans GitHub Actions avec le jeton du bucket des sauvegardes.'
-                                : 'Le script tourne sur cette machine : il lit R2_BACKUP_BUCKET_NAME et le jeton R2 du .env.'}
-                        </p>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                onClick={() => void launch(false)}
-                                disabled={isRunning}
-                                className="rounded-sm bg-mp-accent px-3 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50"
-                            >
-                                Sauvegarder maintenant
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => void launch(true)}
-                                disabled={isRunning}
-                                className="rounded-sm border border-mp-glass-border px-3 py-2 text-xs text-mp-text-primary hover:border-mp-accent hover:text-mp-accent disabled:opacity-50"
-                            >
-                                Export complet
-                            </button>
+                    <Card title="Lancer une sauvegarde">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="flex flex-col gap-1.5">
+                                <AdminButton variant="primary" onClick={() => void launch(false)} disabled={isRunning}>
+                                    Sauvegarder maintenant
+                                </AdminButton>
+                                <EffectHint
+                                    effects={[
+                                        remote ? 'job GitHub Actions' : 'script local',
+                                        'sans les étoiles variables',
+                                    ]}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <AdminButton onClick={() => void launch(true)} disabled={isRunning}>
+                                    Export complet
+                                </AdminButton>
+                                <EffectHint effects={['15 à 30 min', '≈ 1 % du quota Turso du mois']} />
+                            </div>
                         </div>
-                    </section>
-
-                    <section className="rounded-lg border border-mp-glass-border bg-mp-glass-solid p-5">
-                        <h2 className="flex items-center gap-2 border-b border-mp-glass-border pb-3 text-sm font-semibold text-mp-text-primary">
-                            <Info className="h-4 w-4 text-mp-accent" />
-                            Restaurer
-                        </h2>
-                        <p className="mt-3 text-xs leading-relaxed text-mp-text-secondary">
-                            La restauration efface les tables visées : elle se fait en ligne de commande, d’abord en
-                            simulation. Le script garde une copie de l’état actuel avant d’écrire.
-                        </p>
-                        <pre className="mt-3 overflow-x-auto rounded-sm bg-mp-ui-black/40 p-3 font-mono text-[11px] text-mp-text-primary">
-                            {
-                                'node scripts/db/restore-db.mjs --list\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --dry-run\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --tables=shop_orders --confirm'
-                            }
-                        </pre>
-                    </section>
+                    </Card>
                 </div>
 
-                <div className="flex flex-col gap-3 lg:sticky lg:top-16 lg:self-start">
+                <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-16 lg:self-start">
                     {remote ? (
                         remoteJobs.data ? (
                             <RemoteJobHistory
@@ -209,7 +195,7 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
                                 onCancel={(job) => void remoteJobs.cancel(job)}
                             />
                         ) : (
-                            <p className="text-xs text-mp-text-muted">
+                            <p className="text-sm text-mp-text-muted">
                                 {remoteJobs.loadError ?? 'Chargement des jobs…'}
                             </p>
                         )
@@ -223,15 +209,35 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
                             onClose={() => setLocalArgs(null)}
                         />
                     ) : (
-                        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-mp-glass-border bg-mp-glass-solid/40 p-10 text-center">
-                            <Terminal className="h-6 w-6 text-mp-accent" />
-                            <p className="mt-3 max-w-[260px] text-xs leading-relaxed text-mp-text-secondary">
-                                Lancez une sauvegarde pour suivre son journal ici.
-                            </p>
+                        <div className="rounded-lg border border-dashed border-mp-border p-8 text-center text-sm text-mp-text-muted">
+                            Le journal de la sauvegarde lancée s'affiche ici.
                         </div>
                     )}
                 </div>
             </div>
+        </div>
+    );
+}
+
+/** Mode d'emploi : planification et restauration (en ligne de commande, destructive). */
+function BackupsHelp() {
+    return (
+        <div className="flex flex-col gap-4 text-sm text-mp-text-body">
+            <p>
+                Copies de la base Turso dans le bucket R2 privé : chaque jour sans les étoiles variables (régénérables),
+                et un export complet par mois. Deux passages planifiés par jour rattrapent ceux que GitHub n’a pas
+                lancés.
+            </p>
+            <h3 className="font-sans text-sm font-semibold text-mp-text-heading">Restaurer</h3>
+            <p>
+                La restauration efface les tables visées : elle se fait en ligne de commande, d’abord en simulation. Le
+                script garde une copie de l’état actuel avant d’écrire.
+            </p>
+            <pre className="overflow-x-auto rounded-md border border-mp-border p-3 font-mono text-xs">
+                {
+                    'node scripts/db/restore-db.mjs --list\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --dry-run\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --tables=shop_orders --confirm'
+                }
+            </pre>
         </div>
     );
 }
@@ -247,86 +253,83 @@ function StatusSection({
 }) {
     if (error) {
         return (
-            <section className="rounded-lg border border-red-500/30 bg-red-500/5 p-5 text-xs text-red-400">
-                <p className="font-semibold">Bucket des sauvegardes illisible</p>
-                <p className="mt-1 font-mono">{error}</p>
-            </section>
+            <Callout tone="danger" title="Bucket des sauvegardes illisible">
+                <span className="font-mono text-xs">{error}</span>
+            </Callout>
         );
     }
     if (!status) {
-        return <p className="text-xs text-mp-text-muted">{loading ? 'Lecture du bucket…' : ''}</p>;
+        return <p className="text-sm text-mp-text-muted">{loading ? 'Lecture du bucket…' : ''}</p>;
     }
     if (!status.configured) {
         return (
-            <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-5 text-xs text-mp-text-secondary">
-                <p className="flex items-center gap-2 font-semibold text-mp-text-primary">
-                    <AlertTriangle className="h-4 w-4 text-amber-400" />
-                    Bucket des sauvegardes non configuré sur ce déploiement
-                </p>
-                <p className="mt-2">
-                    Variables absentes : <span className="font-mono">{status.missingVariables?.join(', ')}</span>.
-                </p>
-            </section>
+            <Callout tone="warning" title="Bucket des sauvegardes non configuré sur ce déploiement">
+                Variables absentes : <span className="font-mono text-xs">{status.missingVariables?.join(', ')}</span>.
+            </Callout>
         );
     }
 
     const backups = status.backups ?? [];
     const latest = status.latest ?? null;
-    const isHealthy = !status.isStale && !status.isMonthlyMissing;
     return (
-        <section className="rounded-lg border border-mp-glass-border bg-mp-glass-solid p-5">
-            <div
-                className={`flex items-start gap-3 rounded-md p-3 ${isHealthy ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}
-            >
-                {isHealthy ? (
-                    <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                ) : (
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                )}
-                <div className="text-xs text-mp-text-secondary">
-                    <p className="font-semibold text-mp-text-primary">
-                        {latest && status.latestAgeHours != null
-                            ? `Dernière sauvegarde ${formatAge(status.latestAgeHours)}`
-                            : 'Aucune sauvegarde'}
-                    </p>
-                    {status.isStale && <p className="mt-1">Les passages planifiés n’ont pas tourné récemment.</p>}
-                    <p className="mt-1">
-                        {status.latestMonthly
-                            ? `Dernier export complet : ${formatDate(status.latestMonthly.createdAt)}${status.isMonthlyMissing ? ' (aucun ce mois-ci)' : ''}`
-                            : 'Aucun export complet.'}
-                    </p>
-                </div>
+        <>
+            {status.isStale && (
+                <Callout tone="warning" title="Pas de sauvegarde récente">
+                    Les passages planifiés n’ont pas tourné récemment.
+                </Callout>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <StatTile
+                    label="Dernière sauvegarde"
+                    value={latest && status.latestAgeHours != null ? formatAge(status.latestAgeHours) : 'aucune'}
+                    hint={latest ? formatDate(latest.createdAt) : undefined}
+                />
+                <StatTile
+                    label="Dernier export complet"
+                    value={status.latestMonthly ? formatDate(status.latestMonthly.createdAt) : 'aucun'}
+                    hint={status.isMonthlyMissing ? 'aucun ce mois-ci' : undefined}
+                    highlight={status.isMonthlyMissing}
+                />
+                <StatTile
+                    label="Sauvegardes"
+                    value={backups.length.toLocaleString('fr-FR')}
+                    hint={formatBytes(status.totalBytes ?? 0)}
+                />
             </div>
-
-            <h2 className="mt-5 flex items-center gap-2 text-sm font-semibold text-mp-text-primary">
-                <Clock className="h-4 w-4 text-mp-accent" />
-                {backups.length} sauvegarde{backups.length > 1 ? 's' : ''}
-                <span className="font-normal text-mp-text-muted">· {formatSize(status.totalBytes ?? 0)}</span>
-            </h2>
-            <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                    <thead className="text-[11px] text-mp-text-muted uppercase">
-                        <tr>
-                            <th className="py-1.5 pr-3 font-medium">Date</th>
-                            <th className="py-1.5 pr-3 font-medium">Type</th>
-                            <th className="py-1.5 pr-3 text-right font-medium">Lignes</th>
-                            <th className="py-1.5 text-right font-medium">Taille</th>
-                        </tr>
-                    </thead>
-                    <tbody className="text-mp-text-secondary">
-                        {backups.map((backup) => (
-                            <tr key={backup.key} className="border-t border-mp-glass-border/50" title={backup.key}>
-                                <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(backup.createdAt)}</td>
-                                <td className="py-1.5 pr-3">{KIND_LABELS[backup.kind]}</td>
-                                <td className="py-1.5 pr-3 text-right font-mono">
+            <Card title="Sauvegardes du bucket">
+                <DataTable
+                    caption="Sauvegardes de la base"
+                    columns={[
+                        {
+                            id: 'date',
+                            header: 'Date',
+                            sortValue: (backup) => backup.createdAt,
+                            cell: (backup) => <span className="whitespace-nowrap">{formatDate(backup.createdAt)}</span>,
+                        },
+                        { id: 'kind', header: 'Type', cell: (backup) => KIND_LABELS[backup.kind] },
+                        {
+                            id: 'rows',
+                            header: 'Lignes',
+                            align: 'right',
+                            cell: (backup) => (
+                                <span className="font-mono text-xs">
                                     {backup.totalRows === null ? '—' : backup.totalRows.toLocaleString('fr-FR')}
-                                </td>
-                                <td className="py-1.5 text-right font-mono">{formatSize(backup.size)}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                                </span>
+                            ),
+                        },
+                        {
+                            id: 'size',
+                            header: 'Taille',
+                            align: 'right',
+                            sortValue: (backup) => backup.size,
+                            cell: (backup) => <span className="font-mono text-xs">{formatBytes(backup.size)}</span>,
+                        },
+                    ]}
+                    rows={backups}
+                    getRowId={(backup) => backup.key}
+                    empty={<p className="text-sm text-mp-text-muted">Aucune sauvegarde dans le bucket.</p>}
+                />
+            </Card>
+        </>
     );
 }

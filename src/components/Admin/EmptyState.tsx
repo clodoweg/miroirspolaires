@@ -22,7 +22,7 @@ export default function EmptyState({ icon, title, description, action, secondary
             className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-mp-glass-border/80 bg-mp-glass-solid/40 px-6 py-12 text-center ${className}`}
         >
             {icon && (
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-mp-glass-border bg-mp-bg-secondary text-mp-accent">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-mp-glass-border bg-mp-bg-secondary text-mp-accent-strong">
                     {icon}
                 </div>
             )}

@@ -21,48 +21,48 @@ if (!isAdminGranted(Astro.locals)) {
     active="shop-orders"
 >
     <ShopOrdersPanel client:only="react">
-        <AdminHelp summary="ce qu'il reste à envoyer ou à remettre">
+        <AdminHelp bare summary="ce qu'il reste à envoyer ou à remettre">
             <h3>D'où viennent les commandes</h3>
             <p>
                 Elles s'ajoutent toutes seules dès que le paiement Stripe est terminé (webhook Stripe, et en secours la
                 page de confirmation). Chaque vente retire les exemplaires du stock. Rien à saisir ici.
             </p>
             <p>
-                La bascule <strong>Ventes réelles / Paiements de test</strong> choisit les commandes affichées : les
-                paiements faits avec les clés de test n'apparaissent que du côté « test ».
+                La bascule <strong>Ventes réelles / Paiements de test</strong> de l'en-tête choisit les commandes
+                affichées : les paiements faits avec les clés de test n'apparaissent que du côté « test ».
             </p>
             <h3>Envoyer une commande Mondial Relay</h3>
             <ol>
-                <li>Préparez le colis pour le point relais indiqué sur la commande.</li>
-                <li>Créez l'étiquette sur votre espace Mondial Relay et déposez le colis.</li>
+                <li>Prépare le colis pour le point relais indiqué sur la commande.</li>
+                <li>Crée l'étiquette sur ton espace Mondial Relay et dépose le colis.</li>
                 <li>
-                    Collez le numéro de suivi puis <strong>Marquer envoyé</strong>. Le site n'envoie pas le numéro à
-                    l'acheteur : Mondial Relay le prévient si son e-mail figure sur l'étiquette, sinon écrivez-lui.
+                    Colle le numéro de suivi puis <strong>Marquer envoyée</strong>. Le site n'envoie pas le numéro à
+                    l'acheteur : Mondial Relay le prévient si son e-mail figure sur l'étiquette, sinon écris-lui.
                 </li>
             </ol>
-            <p>Une erreur dans le numéro ? Corrigez-le et cliquez sur « Mettre à jour ».</p>
+            <p>Une erreur dans le numéro ? Corrige-le et clique de nouveau sur « Marquer envoyée ».</p>
             <h3>Remise en main propre</h3>
             <p>
-                Contactez la personne (e-mail ou téléphone affichés), remettez le livre, puis{" "}
-                <strong>Marquer remis</strong>.
+                Contacte la personne (e-mail ou téléphone affichés), remets le livre, puis{" "}
+                <strong>Marquer remise</strong>.
             </p>
             <h3>Précommandes</h3>
             <p>
-                Pastille dorée avec le mois estimé. Elles restent « À envoyer » jusqu'à l'arrivée du tirage :
-                enregistrez d'abord l'arrivée dans <a href="/admin/boutique/stock">Stock &amp; précommande</a>, puis
-                envoyez-les.
+                Pastille « Précommande » avec le mois estimé. Elles restent « À envoyer » jusqu'à l'arrivée du tirage :
+                enregistre d'abord l'arrivée dans <a href="/admin/boutique/stock">Stock &amp; précommande</a>, puis
+                envoie-les.
             </p>
             <h3>Annuler ou rembourser</h3>
             <ul>
                 <li>
-                    <strong>Annuler</strong> remet les exemplaires en stock, mais ne rembourse pas : remboursez dans
+                    <strong>Annuler</strong> remet les exemplaires en stock, mais ne rembourse pas : rembourse dans
                     Stripe (Paiements › le paiement › Rembourser).
                 </li>
                 <li>
-                    À l'inverse, un remboursement fait dans Stripe n'annule pas la commande ici : cliquez aussi sur «
+                    À l'inverse, un remboursement fait dans Stripe n'annule pas la commande ici : clique aussi sur «
                     Annuler ».
                 </li>
-                <li>Un livre renvoyé après réception : enregistrez un « Retour » dans le stock.</li>
+                <li>Un livre renvoyé après réception : enregistre un « Retour » dans le stock.</li>
             </ul>
         </AdminHelp>
     </ShopOrdersPanel>

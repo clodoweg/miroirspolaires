@@ -15,6 +15,9 @@ import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import { useToast } from './Toast';
 import type { ShopTestDataCounts } from '@/lib/shop/test-data';
+import AdminButton from './ui/AdminButton';
+import EffectHint from './ui/EffectHint';
+import { notifyJobsChanged } from '@/lib/admin/activity-log';
 
 const NOTION_SCRIPT_ID = 'notion-archive-shop-orphans';
 const NOTION_LOCAL_COMMAND = 'npm run sync-notion -- --only=orders,pickups,stock --archive-orphans';
@@ -102,7 +105,8 @@ function ShopTestDataContent({ remote }: Props) {
             });
             const payload = (await response.json().catch(() => ({}))) as { error?: string };
             if (!response.ok) throw new Error(payload.error ?? `HTTP ${response.status}`);
-            toast.success('Archivage des fiches Notion lancé : son suivi est sur la page Scripts.');
+            notifyJobsChanged();
+            toast.success('Archivage des fiches Notion lancé : suis-le dans le centre d’activité.');
         } catch (error) {
             toast.error(String((error as Error).message ?? error), {
                 title: 'Données supprimées, mais archivage Notion non lancé',
@@ -159,7 +163,7 @@ function ShopTestDataContent({ remote }: Props) {
         : 0;
 
     return (
-        <section className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4">
+        <section className="flex flex-col gap-3 rounded-lg border border-mp-border bg-mp-bg-secondary p-4">
             <h2 className="font-sans text-base font-semibold text-mp-text-heading">Données de test</h2>
             <p className="text-sm text-mp-text-secondary">
                 Efface ce que les tests ont laissé dans la base : commandes, mouvements de stock, alertes et demandes de
@@ -190,25 +194,25 @@ function ShopTestDataContent({ remote }: Props) {
                 Réinitialiser aussi les réglages de précommande de test
             </label>
 
-            <div>
-                <button
-                    type="button"
+            <div className="flex flex-col items-start gap-2">
+                <AdminButton
+                    variant="danger"
                     disabled={busy || counts === null || total === 0}
                     onClick={() => void purge()}
-                    className="inline-flex min-h-touch items-center gap-2 rounded-md border border-mp-astro-red/50 px-4 text-sm font-semibold text-mp-astro-red disabled:opacity-50"
                 >
                     {busy ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                     ) : (
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                     )}
-                    Supprimer les données de test
-                </button>
+                    Supprimer les données de test…
+                </AdminButton>
+                <EffectHint effects={['Turso', 'mode test seulement', 'irréversible sans sauvegarde']} />
             </div>
 
             <p className="text-xs text-mp-text-muted">
-                Conseil : sauvegardez la base avant (
-                <a href="/admin/infra/sauvegardes" className="text-mp-accent hover:underline">
+                Conseil : sauvegarde la base avant (
+                <a href="/admin/infra/sauvegardes" className="text-mp-accent-strong underline underline-offset-2">
                     Sauvegardes
                 </a>
                 ).

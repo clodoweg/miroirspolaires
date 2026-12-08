@@ -39,7 +39,7 @@ export default function RawBlockView({ node, updateAttributes, deleteNode, selec
                         <button
                             type="button"
                             onClick={() => setIsEditing(!isEditing)}
-                            className={`rounded p-1 hover:bg-mp-accent/15 hover:text-mp-accent ${isEditing ? 'text-mp-accent' : ''}`}
+                            className={`rounded p-1 hover:bg-mp-accent/15 hover:text-mp-accent-strong ${isEditing ? 'text-mp-accent-strong' : ''}`}
                             title={isEditing ? "Voir l'aperçu" : 'Modifier le source'}
                             aria-label={isEditing ? "Voir l'aperçu" : 'Modifier le source'}
                         >
@@ -69,7 +69,7 @@ export default function RawBlockView({ node, updateAttributes, deleteNode, selec
                 ) : videoId ? (
                     // POURQUOI : pas de miniature distante (i.ytimg.com) pour ne dépendre ni du réseau ni de la CSP.
                     <div className="mx-auto flex aspect-video max-w-3xl flex-col items-center justify-center gap-2 rounded-md bg-mp-ui-black text-mp-text-muted">
-                        <span className="text-4xl text-mp-accent">▶</span>
+                        <span className="text-4xl text-mp-accent-strong">▶</span>
                         <span className="font-mono text-xs">youtube.com/embed/{videoId}</span>
                     </div>
                 ) : (

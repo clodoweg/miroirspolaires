@@ -1,10 +1,26 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Cloud, HardDrive, RefreshCw, CheckCircle, AlertTriangle, ArrowDown, ArrowUp } from 'lucide-react';
-import AdminProviders from './AdminProviders';
-import PageHeader from './PageHeader';
+/**
+ * Synchronisation entre `src/assets` et le bucket R2, dossier par dossier (`/admin/infra/r2`, en local seulement).
+ *
+ * Responsabilité : comparer le disque et le bucket (`/api/admin/r2/status`), lancer téléchargement, envoi ou miroir
+ * (`ScriptConsole`), et, depuis le tiroir d'un dossier, préchauffer ou purger son cache, ou le supprimer.
+ * Monté dans `R2InventoryPanel`, qui porte l'en-tête de la page et ses fournisseurs (toasts, confirmations).
+ *
+ * WARNING: destructif. « Vider sur R2 », « Supprimer en local » et le mode miroir (`mirror-r2`, `--delete-first`)
+ * effacent des fichiers ; chacun passe par une confirmation.
+ */
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, RotateCw, Trash2, Zap } from 'lucide-react';
+import { formatBytes } from '@/lib/admin/format-bytes';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import Drawer from './ui/Drawer';
+import EffectHint from './ui/EffectHint';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 
 interface CategoryStats {
     files: number;
@@ -28,21 +44,52 @@ interface R2StatusPayload {
     };
 }
 
-/**
- * Composant de tableau de bord principal pour la console de gestion Cloudflare R2 & Assets.
- * Enveloppe le panneau interactif dans les fournisseurs de contexte d'administration.
- *
- * @returns {JSX.Element} Le panneau R2 complet enveloppé de ses contextes.
- */
-export default function R2Panel() {
-    return (
-        <AdminProviders>
-            <R2PanelInner />
-        </AdminProviders>
-    );
+interface FolderRow {
+    folder: string;
+    local: CategoryStats;
+    r2: CategoryStats;
+    coherence: { label: string; tone: StatusTone; detail: string };
 }
 
-function R2PanelInner() {
+const EMPTY_STATS: CategoryStats = { files: 0, size: 0 };
+
+/**
+ * État d'un dossier, d'après les drapeaux calculés par `/api/admin/r2/status`.
+ *
+ * @param local - Statistiques locales du dossier.
+ * @returns Libellé, ton de la pastille et explication.
+ */
+export function describeCoherence(local: CategoryStats): FolderRow['coherence'] {
+    if (local.hasNewerLocal) {
+        return {
+            label: 'plus récent en local',
+            tone: 'pending',
+            detail: 'Des fichiers locaux sont plus récents ou absents de R2.',
+        };
+    }
+    if (local.hasMissingR2) {
+        return { label: 'manque sur R2', tone: 'warning', detail: 'Des fichiers locaux ne sont pas sur R2.' };
+    }
+    if (local.hasMissingLocal) {
+        return {
+            label: 'manque en local',
+            tone: 'warning',
+            detail: 'Des fichiers de R2 ne sont pas sur cette machine.',
+        };
+    }
+    if (local.isIdentical === false) {
+        return { label: 'écart', tone: 'warning', detail: 'Des tailles ou des noms de fichiers diffèrent.' };
+    }
+    return { label: 'conforme', tone: 'success', detail: 'Mêmes fichiers, mêmes tailles, des deux côtés.' };
+}
+
+/**
+ * Section de synchronisation locale.
+ *
+ * @param props.refreshKey - Incrémenté par le bouton « Actualiser » de la page pour relire l'état.
+ * @returns La carte de synchronisation et le tableau des dossiers.
+ */
+export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
     const toast = useToast();
     const confirm = useConfirm();
 
@@ -86,6 +133,8 @@ function R2PanelInner() {
         }
     }, []);
 
+    const [openFolder, setOpenFolder] = useState<string | null>(null);
+
     useEffect(() => {
         const saved = sessionStorage.getItem('script-console-r2');
         if (saved) {
@@ -101,15 +150,7 @@ function R2PanelInner() {
             }
         }
         fetchStatus();
-    }, [fetchStatus]);
-
-    const formatSize = (bytes: number): string => {
-        if (bytes === 0) return '0 B';
-        const k = 1024;
-        const sizes = ['B', 'KB', 'MB', 'GB'];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-    };
+    }, [fetchStatus, refreshKey]);
 
     const handleRunDownload = async () => {
         const folderLabel = `le dossier "${downloadFolder}"`;
@@ -125,7 +166,7 @@ function R2PanelInner() {
                         Cette action va rapatrier les fichiers depuis Cloudflare R2 vers votre stockage local pour{' '}
                         <strong>{folderLabel}</strong>.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/r2/download_r2_to_local.js {args.join(' ')}
                     </div>
                 </div>
@@ -152,8 +193,8 @@ function R2PanelInner() {
             : `node scripts/r2/upload_local_to_r2.js --incremental ${args.join(' ')}`;
 
         const warningMsg = uploadDeleteFirst
-            ? "⚠️ ATTENTION : L'option 'Delete first' videra préalablement les dossiers distants correspondants sur R2 avant de renvoyer le contenu local."
-            : 'Les fichiers locaux manquants ou modifiés seront envoyés vers R2 de manière incrémentale.';
+            ? 'Mode miroir : le dossier distant est vidé sur R2 avant de renvoyer tout le contenu local.'
+            : 'Seuls les fichiers absents de R2 sont envoyés ; rien n’est effacé.';
 
         const ok = await confirm({
             title: `Lancer l'envoi vers R2 ?`,
@@ -163,13 +204,14 @@ function R2PanelInner() {
                         Cette action va envoyer vos médias locaux vers Cloudflare R2 pour <strong>{folderLabel}</strong>
                         .
                     </p>
-                    <p className="text-xs font-semibold text-amber-400">{warningMsg}</p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{warningMsg}</p>
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ {commandPreview}
                     </div>
                 </div>
             ),
             confirmLabel: "Lancer l'envoi",
+            tone: uploadDeleteFirst ? 'danger' : 'default',
         });
 
         if (!ok) return;
@@ -214,15 +256,17 @@ function R2PanelInner() {
                         Cette action va supprimer définitivement TOUT le contenu du répertoire distant{' '}
                         <strong>"{folder}"</strong> dans le bucket Cloudflare R2.
                     </p>
-                    <p className="text-xs font-semibold text-red-400">
-                        ⚠️ Attention : Cette opération est irréversible et supprimera tous les fichiers associés sur R2.
+                    <p className="text-xs font-semibold text-mp-astro-red">
+                        Irréversible : tous les fichiers de ce dossier sur R2 seront supprimés.
                     </p>
                 </div>
             ),
-            confirmLabel: 'Supprimer du R2',
+            confirmLabel: 'Vider sur R2',
+            tone: 'danger',
         });
 
         if (!ok) return;
+        setOpenFolder(null);
 
         try {
             setLoading(true);
@@ -254,15 +298,17 @@ function R2PanelInner() {
                         Cette action va supprimer définitivement le répertoire local <strong>"{folder}"</strong> et ses
                         sous-dossiers de votre disque local.
                     </p>
-                    <p className="text-xs font-semibold text-red-400">
-                        ⚠️ Attention : Les fichiers locaux associés seront définitivement perdus.
+                    <p className="text-xs font-semibold text-mp-astro-red">
+                        Irréversible : les fichiers locaux de ce dossier seront définitivement perdus.
                     </p>
                 </div>
             ),
-            confirmLabel: 'Supprimer localement',
+            confirmLabel: 'Supprimer en local',
+            tone: 'danger',
         });
 
         if (!ok) return;
+        setOpenFolder(null);
 
         try {
             setLoading(true);
@@ -311,7 +357,7 @@ function R2PanelInner() {
                         Cette action va interroger systématiquement le CDN Cloudflare pour toutes les variantes d'images
                         sous le répertoire <strong>"{folder}"</strong> afin de remplir le cache.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/r2/warm-cache.mjs {folder}
                     </div>
                 </div>
@@ -320,6 +366,7 @@ function R2PanelInner() {
         });
 
         if (!ok) return;
+        setOpenFolder(null);
 
         setRunId('warm-cache');
         setRunArgs([folder]);
@@ -353,11 +400,10 @@ function R2PanelInner() {
                         Cette action va envoyer des requêtes de purge de cache au Worker d'images pour toutes les images
                         du répertoire local <strong>"{folder}"</strong>.
                     </p>
-                    <p className="text-xs font-semibold text-amber-400">
-                        ⚠️ Attention : Le premier chargement ultérieur de ces images sera ralenti le temps de
-                        reconstruire le cache.
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                        Le premier chargement de ces images sera ensuite plus lent, le temps de reconstruire le cache.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/r2/purge-cache.mjs {folder}
                     </div>
                 </div>
@@ -366,6 +412,7 @@ function R2PanelInner() {
         });
 
         if (!ok) return;
+        setOpenFolder(null);
 
         setRunId('purge-cache');
         setRunArgs([folder]);
@@ -373,506 +420,337 @@ function R2PanelInner() {
         setRunNonce((n) => n + 1);
     };
 
-    // Calculate dynamic sync completeness rate
-    const syncStatus = useMemo(() => {
-        if (!status) return null;
-        const keys = new Set([...Object.keys(status.local.categories), ...Object.keys(status.r2.categories)]);
-        const matches: Record<string, boolean> = {};
-        for (const key of keys) {
-            const loc = status.local.categories[key] || { files: 0, size: 0 };
-            const r2c = status.r2.categories[key] || { files: 0, size: 0 };
-            matches[key] = loc.files === r2c.files && loc.size === r2c.size;
-        }
-        const allMatch = Object.values(matches).every(Boolean);
-        return { matches, allMatch };
+    const rows = useMemo<FolderRow[]>(() => {
+        if (!status) return [];
+        const folders = new Set([...Object.keys(status.local.categories), ...Object.keys(status.r2.categories)]);
+        return [...folders].sort().map((folder) => {
+            const local = status.local.categories[folder] ?? EMPTY_STATS;
+            return {
+                folder,
+                local,
+                r2: status.r2.categories[folder] ?? EMPTY_STATS,
+                coherence: describeCoherence(local),
+            };
+        });
     }, [status]);
 
-    const categoriesKeys = useMemo(() => {
-        if (!status) return [];
-        const keys = new Set([...Object.keys(status.local.categories), ...Object.keys(status.r2.categories)]);
-        return Array.from(keys).sort();
-    }, [status]);
+    const misalignedCount = rows.filter((row) => row.coherence.tone !== 'success').length;
+    const openRow = rows.find((row) => row.folder === openFolder) ?? null;
+
+    const folderOptions = rows.map((row) => (
+        <option key={row.folder} value={row.folder}>
+            {row.folder.includes('/') ? `\u00A0\u00A0↳ ${row.folder}` : row.folder}
+        </option>
+    ));
+
+    const columns: DataTableColumn<FolderRow>[] = [
+        {
+            id: 'folder',
+            header: 'Dossier',
+            cell: (row) =>
+                row.folder.includes('/') ? (
+                    <span className="pl-4 font-mono text-xs text-mp-text-body">
+                        ↳ {row.folder.split('/').slice(1).join('/')}
+                    </span>
+                ) : (
+                    <span className="font-mono text-xs font-medium text-mp-text-heading">{row.folder}</span>
+                ),
+        },
+        {
+            id: 'local',
+            header: 'Local',
+            align: 'right',
+            sortValue: (row) => row.local.size,
+            cell: (row) => <SizeCell stats={row.local} />,
+        },
+        {
+            id: 'r2',
+            header: 'R2',
+            align: 'right',
+            sortValue: (row) => row.r2.size,
+            cell: (row) => <SizeCell stats={row.r2} />,
+        },
+        {
+            id: 'state',
+            header: 'État',
+            sortValue: (row) => row.coherence.label,
+            cell: (row) => (
+                <StatusBadge tone={row.coherence.tone} title={row.coherence.detail}>
+                    {row.coherence.label}
+                </StatusBadge>
+            ),
+        },
+    ];
 
     if (loading && !status) {
-        return (
-            <div className="flex h-64 items-center justify-center">
-                <span className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-mp-accent border-t-transparent" />
-            </div>
-        );
+        return <p className="text-sm text-mp-text-muted">Comparaison de src/assets et du bucket…</p>;
     }
 
     if (error || !status) {
         return (
-            <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-6 text-center text-red-400">
-                <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-red-500" />
-                <h3 className="mb-2 font-serif text-lg font-bold">Impossible de se connecter à Cloudflare R2</h3>
-                <p className="mb-4 text-xs">{error || 'Une erreur de communication est survenue.'}</p>
-                <button
-                    onClick={fetchStatus}
-                    className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90"
-                >
-                    Réessayer
-                </button>
-            </div>
+            <Callout
+                tone="danger"
+                title="Comparaison avec src/assets impossible"
+                action={<AdminButton onClick={() => void fetchStatus()}>Réessayer</AdminButton>}
+            >
+                {error || 'Réponse vide.'}
+            </Callout>
         );
     }
 
     return (
-        <div className="flex flex-col gap-6 pb-12">
-            <PageHeader
-                breadcrumb={[{ label: 'Admin', href: '/admin' }, { label: 'Cloudflare R2' }]}
-                title="Synchronisation & Stockage R2"
-                description="Visualisez l'alignement entre le stockage de médias locaux et le bucket Cloudflare R2, et pilotez les tâches de transfert."
-            />
+        <div className="flex flex-col gap-6">
+            <Card
+                title="Synchronisation avec src/assets"
+                action={
+                    <StatusBadge tone={misalignedCount === 0 ? 'success' : 'warning'}>
+                        {misalignedCount === 0
+                            ? 'tout est aligné'
+                            : `${misalignedCount} dossier${misalignedCount > 1 ? 's' : ''} à aligner`}
+                    </StatusBadge>
+                }
+            >
+                <p className="text-sm text-mp-text-muted">
+                    En local : {status.local.totalFiles.toLocaleString('fr-FR')} fichiers,{' '}
+                    {formatBytes(status.local.totalSize)}. Sur R2 : {status.r2.totalFiles.toLocaleString('fr-FR')}{' '}
+                    fichiers, {formatBytes(status.r2.totalSize)}.
+                </p>
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                    <fieldset className="flex flex-col gap-3 rounded-lg border border-mp-border p-4">
+                        <legend className="flex items-center gap-2 px-1 text-sm font-medium text-mp-text-heading">
+                            <ArrowDown className="h-4 w-4" aria-hidden />
+                            R2 vers src/assets
+                        </legend>
+                        <label htmlFor={`${fieldId}-download-folder`} className="text-sm text-mp-text-body">
+                            Dossier
+                        </label>
+                        <select
+                            id={`${fieldId}-download-folder`}
+                            value={downloadFolder}
+                            onChange={(e) => setDownloadFolder(e.target.value)}
+                            className="admin-input font-mono"
+                        >
+                            {folderOptions}
+                        </select>
+                        <Checkbox checked={downloadSkipRaw} onChange={setDownloadSkipRaw}>
+                            Sans les originaux RAW des astrophotos
+                        </Checkbox>
+                        <Checkbox checked={downloadForce} onChange={setDownloadForce}>
+                            Écraser les fichiers locaux existants
+                        </Checkbox>
+                        <div className="mt-auto flex flex-col gap-1.5">
+                            <AdminButton onClick={() => void handleRunDownload()} disabled={isRunning}>
+                                <ArrowDown className="h-4 w-4" aria-hidden />
+                                Télécharger
+                            </AdminButton>
+                            <EffectHint effects={['écrit dans src/assets', 'ne touche pas R2']} />
+                        </div>
+                    </fieldset>
+
+                    <fieldset className="flex flex-col gap-3 rounded-lg border border-mp-border p-4">
+                        <legend className="flex items-center gap-2 px-1 text-sm font-medium text-mp-text-heading">
+                            <ArrowUp className="h-4 w-4" aria-hidden />
+                            src/assets vers R2
+                        </legend>
+                        <label htmlFor={`${fieldId}-upload-folder`} className="text-sm text-mp-text-body">
+                            Dossier
+                        </label>
+                        <select
+                            id={`${fieldId}-upload-folder`}
+                            value={uploadFolder}
+                            onChange={(e) => setUploadFolder(e.target.value)}
+                            className="admin-input font-mono"
+                        >
+                            {folderOptions}
+                        </select>
+                        <div role="radiogroup" aria-label="Mode d'envoi" className="flex flex-col gap-2">
+                            <label className="grid cursor-pointer grid-cols-[auto_1fr] items-center gap-x-2 text-sm">
+                                <input
+                                    type="radio"
+                                    name={`${fieldId}-upload-mode`}
+                                    checked={!uploadDeleteFirst}
+                                    onChange={() => setUploadDeleteFirst(false)}
+                                    className="h-4 w-4 accent-mp-accent"
+                                />
+                                <span className="text-mp-text-heading">Fichiers manquants seulement</span>
+                                <span className="col-start-2 text-xs text-mp-text-muted">Recommandé.</span>
+                            </label>
+                            <label className="grid cursor-pointer grid-cols-[auto_1fr] items-center gap-x-2 text-sm">
+                                <input
+                                    type="radio"
+                                    name={`${fieldId}-upload-mode`}
+                                    checked={uploadDeleteFirst}
+                                    onChange={() => setUploadDeleteFirst(true)}
+                                    className="h-4 w-4 accent-mp-accent"
+                                />
+                                <span className="text-mp-text-heading">Miroir</span>
+                                <span className="col-start-2 text-xs text-mp-text-muted">
+                                    Vide le dossier sur R2, puis envoie tout le contenu local.
+                                </span>
+                            </label>
+                        </div>
+                        <Checkbox
+                            checked={uploadForce && !uploadDeleteFirst}
+                            onChange={setUploadForce}
+                            disabled={uploadDeleteFirst}
+                        >
+                            Renvoyer même les fichiers identiques
+                        </Checkbox>
+                        <div className="mt-auto flex flex-col gap-1.5">
+                            <AdminButton
+                                variant={uploadDeleteFirst ? 'danger' : 'secondary'}
+                                onClick={() => void handleRunUpload()}
+                                disabled={isRunning}
+                            >
+                                <ArrowUp className="h-4 w-4" aria-hidden />
+                                {uploadDeleteFirst ? 'Envoyer en miroir' : 'Envoyer'}
+                            </AdminButton>
+                            <EffectHint
+                                effects={
+                                    uploadDeleteFirst
+                                        ? ['R2 de production', 'efface le dossier distant d’abord']
+                                        : ['R2 de production', 'ajoute sans rien effacer']
+                                }
+                            />
+                        </div>
+                    </fieldset>
+                </div>
+            </Card>
 
             {runId && (
-                <div className="flex flex-col gap-3">
-                    {isRunning && (
-                        <div className="rounded-lg border border-mp-accent/20 bg-mp-accent/5 p-4 text-xs leading-relaxed text-mp-accent">
-                            <strong>Synchronisation en cours de traitement :</strong> Le script interagit avec
-                            Cloudflare R2. Ne fermez pas cette page. Les volumes locaux et distants seront
-                            automatiquement recalculés à la fin du processus.
-                        </div>
-                    )}
-                    <ScriptConsole
-                        runId={runId}
-                        args={runArgs}
-                        runNonce={runNonce}
-                        panelId="r2"
-                        onExit={handleExit}
-                        onClose={() => {
-                            setRunId(null);
-                            setRunArgs([]);
-                            sessionStorage.removeItem('script-console-r2');
-                        }}
-                    />
-                </div>
+                <ScriptConsole
+                    runId={runId}
+                    args={runArgs}
+                    runNonce={runNonce}
+                    panelId="r2"
+                    onExit={handleExit}
+                    onClose={() => {
+                        setRunId(null);
+                        setRunArgs([]);
+                        sessionStorage.removeItem('script-console-r2');
+                    }}
+                />
             )}
 
-            {/* Synthese Globale */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {/* Carte Local */}
-                <div className="flex items-center gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 p-5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400">
-                        <HardDrive className="h-5 w-5" />
-                    </div>
-                    <div>
-                        <span className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase">
-                            Stockage Local
-                        </span>
-                        <div className="mt-1 font-serif text-2xl font-bold text-mp-text-heading">
-                            {formatSize(status.local.totalSize)}
-                        </div>
-                        <p className="mt-0.5 text-[10px] text-mp-text-secondary">
-                            {status.local.totalFiles} fichiers dans src/assets
-                        </p>
-                    </div>
-                </div>
+            <Card title="Dossiers">
+                <DataTable
+                    caption="Dossiers de src/assets et du bucket R2"
+                    columns={columns}
+                    rows={rows}
+                    getRowId={(row) => row.folder}
+                    onRowSelect={(row) => setOpenFolder(row.folder)}
+                    selectedId={openFolder}
+                    rowLabel={(row) => `Ouvrir le dossier ${row.folder}`}
+                />
+            </Card>
 
-                {/* Carte R2 */}
-                <div className="flex items-center gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 p-5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-purple-400">
-                        <Cloud className="h-5 w-5" />
-                    </div>
-                    <div>
-                        <span className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase">
-                            Stockage Cloudflare R2
-                        </span>
-                        <div className="mt-1 font-serif text-2xl font-bold text-mp-text-heading">
-                            {formatSize(status.r2.totalSize)}
-                        </div>
-                        <p className="mt-0.5 text-[10px] text-mp-text-secondary">
-                            {status.r2.totalFiles} fichiers dans le bucket
-                        </p>
-                    </div>
-                </div>
-
-                {/* Alignement status */}
-                <div
-                    className={`flex items-center gap-4 rounded-xl border p-5 ${syncStatus?.allMatch ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-400' : 'border-amber-500/20 bg-amber-500/5 text-amber-400'}`}
-                >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
-                        {syncStatus?.allMatch ? (
-                            <CheckCircle className="h-5 w-5" />
-                        ) : (
-                            <AlertTriangle className="h-5 w-5" />
-                        )}
-                    </div>
-                    <div>
-                        <span className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase">
-                            Statut de Cohérence
-                        </span>
-                        <div className="mt-1 font-serif text-lg font-bold text-mp-text-heading">
-                            {syncStatus?.allMatch ? 'Entièrement Synchrone' : 'Désalignements Détectés'}
-                        </div>
-                        <p className="mt-0.5 text-[10px] text-mp-text-secondary">
-                            {syncStatus?.allMatch
-                                ? 'Tous les fichiers R2 et locaux coïncident.'
-                                : 'Certains volumes diffèrent.'}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Actions de Synchronisation */}
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {/* R2 -> Local (Download) */}
-                <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 p-5">
-                    <div className="flex items-center gap-2 border-b border-mp-glass-border/40 pb-2 font-serif text-base font-bold text-mp-text-heading">
-                        <ArrowDown className="h-5 w-5 text-blue-400" />
-                        Téléchargement : R2 ➔ Local
-                    </div>
-                    <p className="text-xs leading-relaxed text-mp-text-secondary">
-                        Rapatrie les médias stockés en ligne sur Cloudflare R2 vers votre stockage local `src/assets`.
-                        Pratique pour synchroniser un nouvel environnement de développement.
-                    </p>
-
-                    <div className="mt-2 flex flex-col gap-3.5">
-                        <div>
-                            <label
-                                htmlFor={`${fieldId}-download-folder`}
-                                className="mb-1.5 block font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                            >
-                                Répertoire Cible
-                            </label>
-                            <select
-                                id={`${fieldId}-download-folder`}
-                                value={downloadFolder}
-                                onChange={(e) => setDownloadFolder(e.target.value)}
-                                className="admin-input font-mono"
-                            >
-                                {categoriesKeys.map((cat) => {
-                                    const isSubDir = cat.includes('/');
-                                    const displayLabel = isSubDir ? `↳ /${cat}` : `Dossier /${cat}`;
-                                    const indent = isSubDir ? '\u00A0\u00A0\u00A0\u00A0' : '';
-                                    return (
-                                        <option key={cat} value={cat}>
-                                            {indent}
-                                            {displayLabel}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        </div>
-
-                        <div className="mt-1 flex flex-col gap-2">
-                            <label className="flex cursor-pointer items-center gap-2 select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={downloadForce}
-                                    onChange={(e) => setDownloadForce(e.target.checked)}
-                                    className="h-4 w-4 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent focus:ring-0"
-                                />
-                                <span className="text-xs text-mp-text-primary">
-                                    Écraser les fichiers locaux existants (`--force`)
-                                </span>
-                            </label>
-
-                            <label className="flex cursor-pointer items-center gap-2 select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={downloadSkipRaw}
-                                    onChange={(e) => setDownloadSkipRaw(e.target.checked)}
-                                    className="h-4 w-4 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent focus:ring-0"
-                                />
-                                <span className="text-xs text-mp-text-primary">
-                                    Exclure les originaux RAW astrophotos (`--skip-raw`)
-                                </span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        disabled={isRunning}
-                        onClick={handleRunDownload}
-                        className="mt-auto flex items-center justify-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent px-4 py-2.5 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50"
-                    >
-                        <RefreshCw className={`h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
-                        Lancer le téléchargement
-                    </button>
-                </div>
-
-                {/* Local -> R2 (Upload) */}
-                <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 p-5">
-                    <div className="flex items-center gap-2 border-b border-mp-glass-border/40 pb-2 font-serif text-base font-bold text-mp-text-heading">
-                        <ArrowUp className="h-5 w-5 text-purple-400" />
-                        Téléversement : Local ➔ R2
-                    </div>
-                    <p className="text-xs leading-relaxed text-mp-text-secondary">
-                        Envoie vos médias locaux de `src/assets` vers le stockage Cloudflare R2. Idéal après avoir
-                        rédigé de nouveaux articles ou inséré de nouvelles images astrophotos.
-                    </p>
-
-                    <div className="mt-2 flex flex-col gap-3.5">
-                        <div>
-                            <label
-                                htmlFor={`${fieldId}-upload-folder`}
-                                className="mb-1.5 block font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                            >
-                                Répertoire Cible
-                            </label>
-                            <select
-                                id={`${fieldId}-upload-folder`}
-                                value={uploadFolder}
-                                onChange={(e) => setUploadFolder(e.target.value)}
-                                className="admin-input font-mono"
-                            >
-                                {categoriesKeys.map((cat) => {
-                                    const isSubDir = cat.includes('/');
-                                    const displayLabel = isSubDir ? `↳ /${cat}` : `Dossier /${cat}`;
-                                    const indent = isSubDir ? '\u00A0\u00A0\u00A0\u00A0' : '';
-                                    return (
-                                        <option key={cat} value={cat}>
-                                            {indent}
-                                            {displayLabel}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        </div>
-
-                        <div>
-                            <span
-                                id={`${fieldId}-upload-mode`}
-                                className="mb-1.5 block font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                            >
-                                Mode de Transfert
-                            </span>
-                            <div
-                                role="radiogroup"
-                                aria-labelledby={`${fieldId}-upload-mode`}
-                                className="flex flex-col gap-2 rounded-lg border border-mp-glass-border bg-mp-ui-black/20 p-3"
-                            >
-                                <label className="flex cursor-pointer items-center gap-2.5 select-none">
-                                    <input
-                                        type="radio"
-                                        name="uploadMode"
-                                        checked={!uploadDeleteFirst}
-                                        aria-labelledby={`${fieldId}-incremental-title`}
-                                        aria-describedby={`${fieldId}-incremental-desc`}
-                                        onChange={() => setUploadDeleteFirst(false)}
-                                        className="h-4 w-4 border-mp-glass-border bg-mp-ui-black/60 text-mp-accent focus:ring-0"
-                                    />
-                                    <div className="text-xs">
-                                        <div
-                                            id={`${fieldId}-incremental-title`}
-                                            className="font-semibold text-mp-text-primary"
-                                        >
-                                            Mode Incrémentiel (--incremental)
-                                        </div>
-                                        <div
-                                            id={`${fieldId}-incremental-desc`}
-                                            className="text-[10px] text-mp-text-muted"
-                                        >
-                                            Détecte et téléverse uniquement les nouveaux fichiers locaux (recommandé).
-                                        </div>
-                                    </div>
-                                </label>
-
-                                <div className="my-1 h-px bg-mp-glass-border/30"></div>
-
-                                <label className="flex cursor-pointer items-center gap-2.5 select-none">
-                                    <input
-                                        type="radio"
-                                        name="uploadMode"
-                                        checked={uploadDeleteFirst}
-                                        aria-labelledby={`${fieldId}-full-title`}
-                                        aria-describedby={`${fieldId}-full-desc`}
-                                        onChange={() => setUploadDeleteFirst(true)}
-                                        className="h-4 w-4 border-mp-glass-border bg-mp-ui-black/60 text-mp-accent focus:ring-0"
-                                    />
-                                    <div className="text-xs">
-                                        <div id={`${fieldId}-full-title`} className="font-semibold text-amber-400">
-                                            Mode Complet (Effacement + Synchro)
-                                        </div>
-                                        <div id={`${fieldId}-full-desc`} className="text-[10px] text-mp-text-muted">
-                                            Vide les dossiers distants avant d'envoyer le contenu local.
-                                        </div>
-                                    </div>
-                                </label>
+            <Drawer
+                open={openRow !== null}
+                onClose={() => setOpenFolder(null)}
+                title={<span className="font-mono">{openRow?.folder}</span>}
+                subtitle={openRow && <StatusBadge tone={openRow.coherence.tone}>{openRow.coherence.label}</StatusBadge>}
+            >
+                {openRow && (
+                    <div className="flex flex-col gap-6">
+                        <p className="text-sm text-mp-text-body">{openRow.coherence.detail}</p>
+                        <dl className="grid grid-cols-2 gap-3 text-sm">
+                            <div className="rounded-lg border border-mp-border p-3">
+                                <dt className="text-xs text-mp-text-muted">Local</dt>
+                                <dd className="font-mono text-mp-text-heading">
+                                    {openRow.local.files.toLocaleString('fr-FR')} · {formatBytes(openRow.local.size)}
+                                </dd>
                             </div>
-                        </div>
+                            <div className="rounded-lg border border-mp-border p-3">
+                                <dt className="text-xs text-mp-text-muted">R2</dt>
+                                <dd className="font-mono text-mp-text-heading">
+                                    {openRow.r2.files.toLocaleString('fr-FR')} · {formatBytes(openRow.r2.size)}
+                                </dd>
+                            </div>
+                        </dl>
 
-                        <div className="mt-1 flex flex-col gap-2">
-                            <label
-                                className={`flex items-center gap-2 select-none ${uploadDeleteFirst ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'}`}
-                            >
-                                <input
-                                    type="checkbox"
-                                    checked={uploadForce && !uploadDeleteFirst}
-                                    onChange={(e) => setUploadForce(e.target.checked)}
-                                    disabled={uploadDeleteFirst}
-                                    className="h-4 w-4 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent focus:ring-0"
-                                />
-                                <span className="text-xs text-mp-text-primary">
-                                    Forcer l'envoi même si identique (`--force`)
-                                </span>
-                            </label>
-                        </div>
+                        <section className="flex flex-col gap-2">
+                            <h3 className="font-sans text-sm font-semibold text-mp-text-heading">Cache du worker</h3>
+                            <div className="flex flex-wrap gap-2">
+                                <AdminButton
+                                    onClick={() => void handleWarmFolder(openRow.folder)}
+                                    disabled={openRow.r2.files === 0 || isRunning}
+                                >
+                                    <Zap className="h-4 w-4" aria-hidden />
+                                    Préchauffer
+                                </AdminButton>
+                                <AdminButton
+                                    onClick={() => void handlePurgeFolder(openRow.folder)}
+                                    disabled={openRow.local.files === 0 || isRunning}
+                                >
+                                    <RotateCw className="h-4 w-4" aria-hidden />
+                                    Purger
+                                </AdminButton>
+                            </div>
+                        </section>
+
+                        <section className="flex flex-col gap-2 rounded-lg border border-mp-astro-red/40 p-4">
+                            <h3 className="font-sans text-sm font-semibold text-mp-astro-red">Suppression</h3>
+                            <div className="flex flex-wrap gap-2">
+                                <AdminButton
+                                    variant="danger"
+                                    onClick={() => void handleDeleteR2(openRow.folder)}
+                                    disabled={openRow.r2.files === 0 || isRunning}
+                                >
+                                    <Trash2 className="h-4 w-4" aria-hidden />
+                                    Vider sur R2
+                                </AdminButton>
+                                <AdminButton
+                                    variant="danger"
+                                    onClick={() => void handleDeleteLocal(openRow.folder)}
+                                    disabled={openRow.local.files === 0 || isRunning}
+                                >
+                                    <Trash2 className="h-4 w-4" aria-hidden />
+                                    Supprimer en local
+                                </AdminButton>
+                            </div>
+                            <EffectHint effects={['irréversible', 'R2 de production ou disque local']} />
+                        </section>
                     </div>
-
-                    <button
-                        type="button"
-                        disabled={isRunning}
-                        onClick={handleRunUpload}
-                        className="mt-auto flex items-center justify-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent px-4 py-2.5 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50"
-                    >
-                        <RefreshCw className={`h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
-                        Lancer le téléversement
-                    </button>
-                </div>
-            </div>
-
-            {/* Comparatif par dossiers */}
-            <section className="flex flex-col gap-3">
-                <h2 className="font-mono text-xs tracking-wider text-mp-text-muted uppercase">
-                    Inventaire Détaillé des Répertoires
-                </h2>
-                <div className="overflow-hidden rounded-lg border border-mp-glass-border bg-mp-glass-solid/20">
-                    <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-xs">
-                            <thead>
-                                <tr className="border-b border-mp-glass-border bg-mp-glass-solid text-left tracking-wider text-mp-text-muted uppercase">
-                                    <th className="w-1/4 px-4 py-3 font-medium">Dossier</th>
-                                    <th className="px-4 py-3 text-center font-medium">Fichiers (Local)</th>
-                                    <th className="px-4 py-3 text-center font-medium">Taille (Local)</th>
-                                    <th className="px-4 py-3 text-center font-medium">Fichiers (R2)</th>
-                                    <th className="px-4 py-3 text-center font-medium">Taille (R2)</th>
-                                    <th className="w-24 px-4 py-3 text-center font-medium">Cohérence</th>
-                                    <th className="w-[340px] px-4 py-3 text-center font-medium">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-mp-glass-border/40">
-                                {categoriesKeys.map((cat) => {
-                                    const loc = status.local.categories[cat] || {
-                                        files: 0,
-                                        size: 0,
-                                        hasNewerLocal: false,
-                                        hasMissingR2: false,
-                                        hasMissingLocal: false,
-                                        isIdentical: true,
-                                    };
-                                    const r2c = status.r2.categories[cat] || {
-                                        files: 0,
-                                        size: 0,
-                                        hasNewerLocal: false,
-                                        hasMissingR2: false,
-                                        hasMissingLocal: false,
-                                        isIdentical: true,
-                                    };
-
-                                    // Calcul dynamique des étiquettes de cohérence fine
-                                    let coherenceLabel = '🟢 Conforme';
-                                    let coherenceColorClass =
-                                        'bg-emerald-500/10 border-emerald-500/20 text-emerald-400';
-                                    let coherenceTooltip =
-                                        'Tous les fichiers sont strictement identiques en taille, quantité et horodatage.';
-
-                                    if (loc.hasNewerLocal) {
-                                        coherenceLabel = '🔵 Récents Local';
-                                        coherenceColorClass = 'bg-blue-500/10 border-blue-500/20 text-blue-400';
-                                        coherenceTooltip =
-                                            'Des fichiers locaux ont été modifiés plus récemment ou sont absents de R2.';
-                                    } else if (loc.hasMissingR2) {
-                                        coherenceLabel = '🟡 Manque R2';
-                                        coherenceColorClass = 'bg-amber-500/10 border-amber-500/20 text-amber-400';
-                                        coherenceTooltip = 'Des fichiers locaux ne sont pas présents sur R2.';
-                                    } else if (loc.hasMissingLocal) {
-                                        coherenceLabel = '🟣 Manque Local';
-                                        coherenceColorClass = 'bg-purple-500/10 border-purple-500/20 text-purple-400';
-                                        coherenceTooltip = 'Des fichiers R2 ne sont pas présents sur votre machine.';
-                                    } else if (!loc.isIdentical) {
-                                        coherenceLabel = '🟠 Écart';
-                                        coherenceColorClass = 'bg-orange-500/10 border-orange-500/20 text-orange-400';
-                                        coherenceTooltip =
-                                            'Des écarts de tailles ou de noms de fichiers ont été détectés.';
-                                    }
-
-                                    const isSubDir = cat.includes('/');
-                                    const displayLabel = isSubDir ? cat.split('/')[1] : cat;
-
-                                    return (
-                                        <tr
-                                            key={cat}
-                                            className={`transition-colors hover:bg-mp-accent/5 ${isSubDir ? 'bg-mp-ui-black/10' : 'bg-mp-ui-black/25 font-semibold'}`}
-                                        >
-                                            <td
-                                                className={`flex items-center gap-1.5 px-4 py-3 text-xs ${
-                                                    isSubDir
-                                                        ? 'pl-8 font-mono text-mp-text-secondary'
-                                                        : 'font-semibold text-mp-text-heading capitalize'
-                                                }`}
-                                            >
-                                                {isSubDir && (
-                                                    <span className="font-sans text-mp-text-muted/40">└──</span>
-                                                )}
-                                                {displayLabel}
-                                            </td>
-                                            <td className="px-4 py-3 text-center text-mp-text-primary">{loc.files}</td>
-                                            <td className="px-4 py-3 text-center text-mp-text-secondary">
-                                                {formatSize(loc.size)}
-                                            </td>
-                                            <td className="px-4 py-3 text-center text-mp-text-primary">{r2c.files}</td>
-                                            <td className="px-4 py-3 text-center text-mp-text-secondary">
-                                                {formatSize(r2c.size)}
-                                            </td>
-                                            <td className="px-4 py-3 text-center">
-                                                <span
-                                                    className={`inline-flex cursor-help items-center gap-1 rounded-sm border px-2 py-0.5 text-[10px] font-semibold transition-all ${coherenceColorClass}`}
-                                                    title={coherenceTooltip}
-                                                >
-                                                    {coherenceLabel}
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-3 text-center">
-                                                <div className="flex flex-nowrap items-center justify-center gap-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleWarmFolder(cat)}
-                                                        disabled={r2c.files === 0 || isRunning}
-                                                        className="rounded-sm border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold whitespace-nowrap text-emerald-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-300 disabled:pointer-events-none disabled:opacity-30"
-                                                        title="Préchauffer (Warm) le cache CDN pour ce répertoire"
-                                                    >
-                                                        Warm CDN
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handlePurgeFolder(cat)}
-                                                        disabled={loc.files === 0 || isRunning}
-                                                        className="rounded-sm border border-purple-500/40 bg-purple-500/10 px-2 py-1 text-[10px] font-semibold whitespace-nowrap text-purple-400 transition-colors hover:bg-purple-500/20 hover:text-purple-300 disabled:pointer-events-none disabled:opacity-30"
-                                                        title="Purger (Purge) le cache CDN pour ce répertoire"
-                                                    >
-                                                        Purge CDN
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDeleteR2(cat)}
-                                                        disabled={r2c.files === 0 || isRunning}
-                                                        className="rounded-sm border border-red-500/40 bg-red-500/10 px-2 py-1 text-[10px] font-semibold whitespace-nowrap text-red-400 transition-colors hover:bg-red-500/20 hover:text-red-300 disabled:pointer-events-none disabled:opacity-30"
-                                                        title="Supprimer le contenu de ce dossier sur R2"
-                                                    >
-                                                        Suppr R2
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDeleteLocal(cat)}
-                                                        disabled={loc.files === 0 || isRunning}
-                                                        className="rounded-sm border border-orange-500/40 bg-orange-500/10 px-2 py-1 text-[10px] font-semibold whitespace-nowrap text-orange-400 transition-colors hover:bg-orange-500/20 hover:text-orange-300 disabled:pointer-events-none disabled:opacity-30"
-                                                        title="Supprimer le dossier local et son contenu"
-                                                    >
-                                                        Suppr Local
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
+                )}
+            </Drawer>
         </div>
+    );
+}
+
+/** Nombre de fichiers et poids d'un dossier, d'un côté. */
+function SizeCell({ stats }: { stats: CategoryStats }) {
+    if (stats.files === 0) return <span className="text-mp-text-muted">—</span>;
+    return (
+        <span className="font-mono text-xs whitespace-nowrap text-mp-text-body">
+            {stats.files.toLocaleString('fr-FR')} · {formatBytes(stats.size)}
+        </span>
+    );
+}
+
+/** Case à cocher avec son libellé, cible de 48 px au tactile. */
+function Checkbox({
+    checked,
+    onChange,
+    disabled = false,
+    children,
+}: {
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+    disabled?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <label
+            className={`flex min-h-touch items-center gap-2 text-sm lg:min-h-0 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+        >
+            <input
+                type="checkbox"
+                checked={checked}
+                disabled={disabled}
+                onChange={(event) => onChange(event.target.checked)}
+                className="h-4 w-4 accent-mp-accent"
+            />
+            <span className="text-mp-text-body">{children}</span>
+        </label>
     );
 }

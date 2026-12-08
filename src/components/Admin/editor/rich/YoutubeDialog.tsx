@@ -78,7 +78,7 @@ export default function YoutubeDialog({ onInsert, onCancel }: YoutubeDialogProps
                     <button
                         type="submit"
                         disabled={!videoId}
-                        className="rounded-md bg-mp-accent px-3 py-2 text-xs font-semibold text-mp-bg disabled:opacity-40"
+                        className="rounded-md bg-mp-accent-strong px-3 py-2 text-xs font-semibold text-mp-bg disabled:opacity-40"
                     >
                         Insérer
                     </button>

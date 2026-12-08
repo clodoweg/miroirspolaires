@@ -42,7 +42,7 @@ describe('ReleasePanel', () => {
             Response.json(status({ number: 7, url: 'https://x', headSha: HEAD, mergeable: true, checks: 'pending' })),
         );
         render(<ReleasePanel />);
-        expect(await screen.findByText('CI en cours…')).toBeInTheDocument();
+        expect(await screen.findByText('CI en cours')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Mettre en production/ })).toBeDisabled();
     });
 

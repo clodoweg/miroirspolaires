@@ -38,8 +38,12 @@ export function useConfirm(): ConfirmContextValue['confirm'] {
 export function ConfirmProvider({ children }: { children: ReactNode }) {
     const [pending, setPending] = useState<PendingConfirm | null>(null);
     const confirmBtnRef = useRef<HTMLButtonElement>(null);
+    const returnFocusRef = useRef<HTMLElement | null>(null);
 
     const confirm = useCallback((opts: ConfirmOptions) => {
+        // POURQUOI : à la fermeture, le focus revient sur l'élément qui a ouvert la boîte (WCAG 2.4.3), sinon le
+        // clavier repart du début de la page.
+        returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         return new Promise<boolean>((resolve) => {
             setPending({ ...opts, resolve });
         });
@@ -50,6 +54,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             if (!pending) return;
             pending.resolve(value);
             setPending(null);
+            const returnTarget = returnFocusRef.current;
+            returnFocusRef.current = null;
+            if (returnTarget?.isConnected) setTimeout(() => returnTarget.focus(), 0);
         },
         [pending],
     );
@@ -120,7 +127,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
                                     pending.tone === 'danger'
                                         ? 'border border-mp-astro-red bg-mp-astro-red/15 text-mp-astro-red hover:bg-mp-astro-red/25'
-                                        : 'border border-mp-accent bg-mp-accent text-mp-ui-black hover:opacity-90'
+                                        : 'border border-mp-accent bg-mp-accent-strong text-mp-ui-black hover:opacity-90'
                                 }`}
                             >
                                 {pending.confirmLabel ?? 'Confirmer'}

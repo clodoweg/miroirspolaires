@@ -93,7 +93,7 @@ function WebImagesReminderInner({ scope }: { scope?: WebImageScope }) {
                         sous <strong>web/</strong> (les originaux ne sont pas touchés), puis met à jour{' '}
                         <strong>src/data/web-images.json</strong>.
                     </p>
-                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent">
+                    <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ node scripts/build/generate-web-images.mjs --upload {args.join(' ')}
                     </div>
                 </div>
@@ -134,10 +134,10 @@ function WebImagesReminderInner({ scope }: { scope?: WebImageScope }) {
             {pendingCount > 0 ? (
                 <div
                     role="status"
-                    className="flex flex-col gap-3 rounded-lg border border-mp-accent/30 bg-mp-accent/5 p-4 text-sm text-mp-text-body sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 rounded-lg border border-mp-accent/30 bg-mp-bg-secondary p-4 text-sm text-mp-text-body sm:flex-row sm:items-center sm:justify-between"
                 >
                     <div className="flex items-start gap-3">
-                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-mp-accent" aria-hidden="true" />
+                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-mp-accent-strong" aria-hidden="true" />
                         <div>
                             <p className="font-semibold text-mp-text-heading">
                                 {pendingCount} image{pendingCount > 1 ? 's' : ''} sans version web
@@ -160,7 +160,7 @@ function WebImagesReminderInner({ scope }: { scope?: WebImageScope }) {
                                 type="button"
                                 onClick={() => handleGenerate(pendingScope)}
                                 disabled={isRunning}
-                                className="inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent px-4 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50"
+                                className="inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent-strong px-4 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50"
                             >
                                 <RefreshCw
                                     className={`h-4 w-4 ${isRunning ? 'motion-safe:animate-spin' : ''}`}
@@ -177,7 +177,7 @@ function WebImagesReminderInner({ scope }: { scope?: WebImageScope }) {
                 </div>
             ) : (
                 <div className="flex items-center gap-2 text-xs text-mp-text-muted">
-                    <CheckCircle className="h-4 w-4 text-mp-accent" aria-hidden="true" />
+                    <CheckCircle className="h-4 w-4 text-mp-accent-strong" aria-hidden="true" />
                     Toutes les images ({totalCount}) ont leurs versions web.
                 </div>
             )}

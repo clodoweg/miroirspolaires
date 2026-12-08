@@ -68,11 +68,11 @@ describe('BackupsPanel', () => {
     it('affiche l’état et la liste du bucket', async () => {
         mockFetch(HEALTHY);
         render(<BackupsPanel />);
-        expect(await screen.findByText('Dernière sauvegarde il y a 2 h')).toBeInTheDocument();
-        expect(screen.getByText('2 sauvegardes')).toBeInTheDocument();
+        expect(await screen.findByText('il y a 2 h')).toBeInTheDocument();
+        expect(screen.getAllByRole('row')).toHaveLength(3);
         expect(screen.getByText('5 481 234')).toBeInTheDocument();
         expect(screen.getByText('Complète')).toBeInTheDocument();
-        expect(screen.getByText('180.0 Mo')).toBeInTheDocument();
+        expect(screen.getByText('180 Mo')).toBeInTheDocument();
     });
 
     it('signale le retard et l’export complet manquant', async () => {

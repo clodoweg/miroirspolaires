@@ -1,6 +1,5 @@
 ---
-import { getAdminNavItem, getNavItems } from "../config/navigation";
-import { getAdminAccessMode } from "../lib/admin/auth/config";
+import { getNavItems } from "../config/navigation";
 import DesktopNavGroup from "./navbar/DesktopNavGroup.astro";
 import MobileMenu from "./navbar/MobileMenu.astro";
 import ThemeToggle from "./UI/ThemeToggle.astro";
@@ -11,11 +10,8 @@ interface Props {
 
 const { showShadow = false } = Astro.props;
 
-// POURQUOI : le menu Admin n'apparaît qu'en `npm run dev` et sur la Preview de la branche de contenu
-// (`getAdminNavItem`), jamais en production.
-const itemsToRender = [...getNavItems()];
-const adminNavItem = getAdminNavItem(getAdminAccessMode());
-if (adminNavItem) itemsToRender.push(adminNavItem);
+// POURQUOI : pas de menu « Admin » ici, même en dev : l'admin a sa propre coque (`AdminLayout.astro`).
+const itemsToRender = getNavItems();
 ---
 
 <nav

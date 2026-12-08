@@ -34,6 +34,7 @@ Toujours passer par les classes `mp-*` ; l'opacité Tailwind fonctionne (`bg-mp-
 | `text-mp-text-muted` | `#64748B` | `#8A8A85` | Secondaire |
 | `text-mp-text-primary`, `text-mp-text-secondary`, `text-mp-text-link`, `text-mp-text-link-hover` | — | — | Variantes texte |
 | `text-mp-accent` / `bg-mp-accent` | `#9A6A15` | `#D4B483` | Or champagne : liens, CTA |
+| `text-mp-accent-strong` / `bg-mp-accent-strong` | `#83590F` | `#D4B483` | Or soutenu de l'admin : texte doré sur une teinte dorée, boutons principaux (4,5:1 en thème clair) |
 | `bg-mp-accent-light` | accent à 12 % | accent à 20 % | Badges |
 | `border-mp-border`, `border-mp-border-hover`, `border-mp-border-light` | — | — | Bordures neutres |
 | `border-mp-border-accent` | accent à 35 % | accent à 30 % | Bordures actives |

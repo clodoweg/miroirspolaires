@@ -33,8 +33,9 @@ describe('collectAdminTodos', () => {
             'src/data/lighthouse-results.json': JSON.stringify({ timestamp: '2026-09-01T00:00:00Z' }),
         });
         const release = async () => ({ ahead: 3, contentBranch: 'dev', pullRequest: null }) as unknown as ReleaseStatus;
-        const { todos, errors } = await collectAdminTodos(reader, { release, now: NOW });
+        const { todos, errors, seoScore } = await collectAdminTodos(reader, { release, now: NOW });
         expect(errors).toEqual([]);
+        expect(seoScore).toEqual(expect.any(Number));
         const titles = todos.map((todo) => `${todo.section} | ${todo.title}`);
         expect(titles).toEqual(
             expect.arrayContaining([
@@ -63,7 +64,8 @@ describe('collectAdminTodos', () => {
         const failingRelease = async () => {
             throw new Error('GitHub injoignable');
         };
-        const { todos, errors } = await collectAdminTodos(reader, { release: failingRelease, now: NOW });
+        const { todos, errors, seoScore } = await collectAdminTodos(reader, { release: failingRelease, now: NOW });
+        expect(seoScore).toBeNull();
         expect(errors).toEqual(
             expect.arrayContaining([expect.stringMatching(/^audit SEO :/), 'mise en production : GitHub injoignable']),
         );

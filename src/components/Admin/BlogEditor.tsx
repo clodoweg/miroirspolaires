@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-    Search,
-    Filter,
-    Plus,
-    Calendar,
-    FileText,
-    BookOpen,
-    Image,
-    Edit,
-    AlertCircle,
-    ChevronDown,
-    ChevronRight,
-} from 'lucide-react';
-import PageHeader from './PageHeader';
+import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
 import PostList, { type PostListItem } from './PostList';
+import EditorHeader from './editor/EditorHeader';
+import { adminButtonClasses } from './ui/AdminButton';
+import ContentTableView from './editor/ContentTableView';
 import SegmentedTabs from './SegmentedTabs';
 import SaveBar, { type SyncState } from './SaveBar';
 import DropZone from './DropZone';
@@ -21,7 +11,6 @@ import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
 import EditorSidebar from './editor/EditorSidebar';
 import Field from './editor/Field';
-import StatCard from './editor/StatCard';
 import { rewritePreviewSrc, slugifyTitle as slugify } from './editor/preview';
 import RichMarkdownEditor, { type RichMarkdownEditorHandle } from './editor/rich/RichMarkdownEditor';
 import type { UploadedImage } from './editor/rich/richEditorOptions';
@@ -323,7 +312,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                 year: y,
                 slug: s,
             });
-            // POURQUOI : Force le retour en haut de la page lors du chargement de l'article pour réaligner parfaitement la sidebar et le PageHeader.
+            // POURQUOI : Force le retour en haut de la page lors du chargement de l'article pour réaligner parfaitement la sidebar et l'en-tête.
             window.scrollTo({ top: 0, behavior: 'instant' });
         },
         [dirty, confirm, toast, loadImages, offerDraftRestore],
@@ -346,7 +335,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
     // POURQUOI : Lors de la sélection d'un article, le panneau de droite grandit instantanément (chargement de la zone de texte de 60vh).
     // Cet effet asynchrone (macro-task setTimeout 0) garantit que la page est ramenée au sommet absolu (scroll 0)
     // APRES que React a fini de mettre à jour le DOM. Cela neutralise toute tentative du navigateur de restaurer le défilement
-    // et aligne parfaitement la sidebar avec le PageHeader.
+    // et aligne parfaitement la sidebar avec l'en-tête.
     useEffect(() => {
         if (activeKey) {
             const timer = setTimeout(() => {
@@ -908,62 +897,45 @@ function BlogEditorInner({ remote = false }: EditorProps) {
 
             <div className="flex w-full min-w-0 flex-1 flex-col gap-5 pb-24">
                 {isIdle ? (
-                    <BlogTableView posts={posts} onSelect={openExisting} onCreate={openNew} />
+                    <ContentTableView
+                        scope="blog"
+                        rows={posts.map((post) => ({
+                            ...post,
+                            draft: post.draft === true,
+                            tags: post.categories ?? [],
+                        }))}
+                        onSelect={openExisting}
+                        onCreate={openNew}
+                        createLabel="Nouvel article"
+                        tagLabel="Catégorie"
+                    />
                 ) : (
                     <>
-                        <PageHeader
-                            breadcrumb={[
-                                { label: 'Admin', href: '/admin' },
-                                { label: 'Blog', href: '/admin/blog' },
-                                { label: mode.kind === 'edit' ? `${mode.year}/${mode.slug}` : 'Nouveau brouillon' },
-                            ]}
+                        <EditorHeader
                             title={fm.title || (mode.kind === 'new' ? 'Nouveau brouillon' : 'Sans titre')}
-                            description={fm.description}
-                            actions={
-                                <button
-                                    type="button"
-                                    onClick={async () => {
-                                        if (
-                                            dirty &&
-                                            !(await confirm({
-                                                title: 'Modifications non sauvegardées',
-                                                message: 'Tu vas perdre tes changements en cours. Continuer ?',
-                                                tone: 'danger',
-                                                confirmLabel: 'Quitter sans sauvegarder',
-                                            }))
-                                        )
-                                            return;
-                                        setMode({ kind: 'idle' });
-                                        window.history.replaceState(null, '', window.location.pathname);
-                                    }}
-                                    className="rounded-md border border-mp-glass-border bg-mp-glass-solid px-3.5 py-2 text-xs font-semibold text-mp-text-secondary shadow-xs transition-all hover:border-mp-accent hover:bg-mp-accent/5 hover:text-mp-accent"
-                                >
-                                    ← Liste des articles
-                                </button>
+                            subtitle={
+                                mode.kind === 'edit'
+                                    ? `src/content/blog/${mode.year}/${mode.slug}.md`
+                                    : 'Brouillon non enregistré'
                             }
-                            meta={
-                                <>
-                                    <button
-                                        type="button"
-                                        onClick={previewArticle}
-                                        className="rounded-md border border-mp-accent/60 px-2.5 py-1 text-[11px] font-semibold text-mp-accent hover:bg-mp-accent/10"
-                                        title="Rendu avec les plugins du site, sans enregistrer"
-                                    >
-                                        Aperçu réel ↗
-                                    </button>
-                                    {mode.kind === 'edit' && (
-                                        <a
-                                            href={`/blog/${mode.slug}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="rounded-md border border-mp-glass-border px-2.5 py-1 text-[11px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent"
-                                            title="Ouvrir l'article sur le site"
-                                        >
-                                            Voir sur le site ↗
-                                        </a>
-                                    )}
-                                </>
-                            }
+                            backLabel="Liste des articles"
+                            onBack={async () => {
+                                if (
+                                    dirty &&
+                                    !(await confirm({
+                                        title: 'Modifications non sauvegardées',
+                                        message: 'Tu vas perdre tes changements en cours. Continuer ?',
+                                        tone: 'danger',
+                                        confirmLabel: 'Quitter sans sauvegarder',
+                                    }))
+                                )
+                                    return;
+                                setMode({ kind: 'idle' });
+                                window.history.replaceState(null, '', window.location.pathname);
+                            }}
+                            onPreview={previewArticle}
+                            previewHint="Rendu avec les plugins du site, sans enregistrer"
+                            siteHref={mode.kind === 'edit' ? `/blog/${mode.year}/${mode.slug}` : null}
                         />
 
                         <div className="flex flex-wrap items-center gap-3">
@@ -978,13 +950,14 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                             <button
                                 type="button"
                                 onClick={() => setSettingsOpen(true)}
-                                className="relative rounded-md border border-mp-glass-border px-3 py-1.5 text-xs font-medium text-mp-text-secondary transition-all hover:border-mp-accent hover:text-mp-accent"
+                                className={`relative ${adminButtonClasses('secondary')}`}
                                 title={settingsWarning ?? 'Titre, slug, date, catégories, couverture, SEO'}
                             >
-                                ⚙ Réglages
+                                <Settings className="h-4 w-4" aria-hidden="true" />
+                                Réglages
                                 {settingsWarning && (
                                     <span
-                                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mp-accent"
+                                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mp-accent-strong"
                                         aria-label="Champs à compléter"
                                     />
                                 )}
@@ -995,8 +968,8 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                     onClick={() => setShowImageSidebar(!showImageSidebar)}
                                     className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-all ${
                                         showImageSidebar
-                                            ? 'border-mp-accent bg-mp-accent/15 text-mp-accent'
-                                            : 'border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent'
+                                            ? 'border-mp-accent bg-mp-accent/15 text-mp-accent-strong'
+                                            : 'border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
                                     }`}
                                 >
                                     {showImageSidebar ? 'Masquer la galerie' : 'Afficher la galerie'}
@@ -1173,7 +1146,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => insertImageMarkdown(img)}
-                                                                    className="flex-1 rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent"
+                                                                    className="flex-1 rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong"
                                                                 >
                                                                     Insérer
                                                                 </button>
@@ -1199,8 +1172,8 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                     onClick={() => handleSetCover(img)}
                                                                     className={`flex-1 rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
                                                                         isCover
-                                                                            ? 'border-mp-accent bg-mp-accent/15 font-semibold text-mp-accent'
-                                                                            : 'border-mp-glass-border hover:border-mp-accent hover:text-mp-accent'
+                                                                            ? 'border-mp-accent bg-mp-accent/15 font-semibold text-mp-accent-strong'
+                                                                            : 'border-mp-glass-border hover:border-mp-accent hover:text-mp-accent-strong'
                                                                     }`}
                                                                     title={
                                                                         isCover
@@ -1250,7 +1223,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                 type="button"
                                 onClick={() => syncR2(mode.year, mode.slug)}
                                 disabled={saving || syncState.kind === 'syncing'}
-                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent disabled:opacity-50"
+                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-50"
                             >
                                 Sync R2
                             </button>
@@ -1489,7 +1462,7 @@ function ImageSidebar({
                             <button
                                 type="button"
                                 onClick={expandAll}
-                                className="text-mp-accent hover:underline"
+                                className="text-mp-accent-strong hover:underline"
                                 title="Tout déplier"
                             >
                                 Déplier
@@ -1542,7 +1515,7 @@ function ImageSidebar({
                                 >
                                     <span className="flex items-center gap-2 truncate font-medium text-mp-text-primary">
                                         {isOpen ? (
-                                            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-mp-accent" />
+                                            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-mp-accent-strong" />
                                         ) : (
                                             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-mp-text-muted" />
                                         )}
@@ -1610,7 +1583,7 @@ function ImageSidebar({
                                                                 </span>
                                                             )}
                                                             {isCover && (
-                                                                <span className="rounded-sm bg-mp-accent px-1.5 py-0.5 text-[9px] font-bold text-mp-bg shadow-sm">
+                                                                <span className="rounded-sm bg-mp-accent-strong px-1.5 py-0.5 text-[9px] font-bold text-mp-bg shadow-sm">
                                                                     ★ Couverture
                                                                 </span>
                                                             )}
@@ -1647,7 +1620,7 @@ function ImageSidebar({
                                                             <button
                                                                 type="button"
                                                                 onClick={() => onInsert(img)}
-                                                                className="shrink-0 self-start rounded-sm bg-mp-accent/20 px-2 py-1 text-[10px] font-medium text-mp-accent transition-colors hover:bg-mp-accent hover:text-mp-bg"
+                                                                className="shrink-0 self-start rounded-sm bg-mp-accent/20 px-2 py-1 text-[10px] font-medium text-mp-accent-strong transition-colors hover:bg-mp-accent hover:text-mp-bg"
                                                                 title="Insérer comme image normale"
                                                             >
                                                                 Insérer
@@ -1687,8 +1660,8 @@ function ImageSidebar({
                                                                     onClick={() => onSetCover(img)}
                                                                     className={`shrink-0 self-start rounded px-2 py-1 text-[10px] font-medium transition-colors ${
                                                                         isCover
-                                                                            ? 'bg-mp-accent font-bold text-mp-bg shadow-sm'
-                                                                            : 'border border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent'
+                                                                            ? 'bg-mp-accent-strong font-bold text-mp-bg shadow-sm'
+                                                                            : 'border border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
                                                                     }`}
                                                                     title={
                                                                         isCover
@@ -1782,7 +1755,7 @@ function CategoriesEditor({
                     key={c}
                     type="button"
                     onClick={() => remove(c)}
-                    className="inline-flex items-center gap-1 rounded-full border border-mp-accent bg-mp-accent/15 px-2.5 py-0.5 text-xs text-mp-accent"
+                    className="inline-flex items-center gap-1 rounded-full border border-mp-accent bg-mp-accent/15 px-2.5 py-0.5 text-xs text-mp-accent-strong"
                     title="Cliquer pour retirer"
                 >
                     {c} <span aria-hidden>×</span>
@@ -1811,7 +1784,7 @@ function CategoriesEditor({
                                 onMouseEnter={() => setActiveIndex(index)}
                                 className={`w-full px-2.5 py-1 text-left text-xs transition-colors ${
                                     index === activeIndex
-                                        ? 'bg-mp-accent/15 text-mp-accent'
+                                        ? 'bg-mp-accent/15 text-mp-accent-strong'
                                         : 'text-mp-text-muted hover:bg-white/5 hover:text-mp-text-primary'
                                 }`}
                             >
@@ -1821,315 +1794,6 @@ function CategoriesEditor({
                     </div>
                 )}
             </div>
-        </div>
-    );
-}
-
-interface BlogTableViewProps {
-    posts: PostListEntry[];
-    onSelect: (year: string, slug: string) => void;
-    onCreate: () => void;
-}
-
-/**
- * Affiche la table de bord tabulaire complète pour gérer tous les articles de blog.
- *
- * POURQUOI : Remplace l'état d'attente (idle) par défaut par une interface riche, permettant
- * de rechercher, filtrer par catégorie et année, et de visualiser d'un coup d'œil l'état
- * de complétude de chaque article (images de couverture, dates de publication) en pleine largeur.
- *
- * OPTIONS & EXEMPLES :
- * - Option A : Laisser une simple liste de liens sans aucune recherche ni métadonnées. Très limité.
- * - Option B (retenue) : Rendu d'une table avec recherche plein texte, filtres par catégorie et année,
- *   et des indicateurs de complétude sous forme de badges or champagne.
- *   Exemple : Recherche 'Galaxie' filtrera instantanément les articles contenant ce mot dans le titre ou les catégories.
- *
- * @param props.posts - Liste des articles de blog chargés depuis l'API.
- * @param props.onSelect - Callback déclenché pour ouvrir un article existant en édition.
- * @param props.onCreate - Callback déclenché pour initialiser un nouveau brouillon d'article.
- * @returns Le composant React du tableau de bord d'administration du blog.
- */
-function BlogTableView({ posts, onSelect, onCreate }: BlogTableViewProps) {
-    const [search, setSearch] = useState('');
-    const [categoryFilter, setCategoryFilter] = useState('all');
-    const [yearFilter, setYearFilter] = useState('all');
-
-    // POURQUOI : Extrait dynamiquement la liste triée de toutes les catégories existantes
-    // pour alimenter le sélecteur de filtrage.
-    const uniqueCategories = useMemo(() => {
-        const set = new Set<string>();
-        posts.forEach((p) => {
-            if (Array.isArray(p.categories)) {
-                p.categories.forEach((c) => {
-                    if (c && c.trim()) set.add(c.trim());
-                });
-            }
-        });
-        return Array.from(set).sort();
-    }, [posts]);
-
-    // POURQUOI : Extrait dynamiquement la liste triée de toutes les années existantes.
-    const uniqueYears = useMemo(() => {
-        const set = new Set<string>();
-        posts.forEach((p) => {
-            if (p.year && /^\d{4}$/.test(p.year)) {
-                set.add(p.year);
-            }
-        });
-        return Array.from(set).sort((a, b) => b.localeCompare(a));
-    }, [posts]);
-
-    // Calculs de statistiques pour les cartes informatives
-    const totalCount = posts.length;
-    const yearsCount = uniqueYears.length;
-    const categoriesCount = uniqueCategories.length;
-    const postsWithCover = posts.filter((p) => p.image && p.image.trim().length > 0).length;
-
-    // POURQUOI : Filtrage combiné en temps réel (recherche texte + année + catégorie)
-    // pour offrir une réactivité parfaite (60 FPS) même avec des centaines d'entrées.
-    const filteredPosts = posts.filter((p) => {
-        const query = search.toLowerCase().trim();
-        const matchesSearch =
-            !query ||
-            p.title.toLowerCase().includes(query) ||
-            p.slug.toLowerCase().includes(query) ||
-            p.description.toLowerCase().includes(query) ||
-            (p.categories && p.categories.some((c) => c.toLowerCase().includes(query)));
-
-        if (!matchesSearch) return false;
-
-        if (categoryFilter !== 'all' && (!p.categories || !p.categories.includes(categoryFilter))) {
-            return false;
-        }
-
-        if (yearFilter !== 'all' && p.year !== yearFilter) {
-            return false;
-        }
-
-        return true;
-    });
-
-    return (
-        <div className="flex w-full flex-col gap-6 pb-12">
-            {/* Titre et Action Primaire */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-mp-glass-border/40 pb-5">
-                <div>
-                    <h1 className="font-serif text-2xl font-bold text-mp-text-heading">Gestion des Articles de Blog</h1>
-                    <p className="mt-1 text-xs text-mp-text-muted">
-                        Pilotez vos publications, modifiez les articles de blog et suivez l'illustration et la
-                        catégorisation du contenu.
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    onClick={onCreate}
-                    className="flex items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/10 hover:opacity-90"
-                >
-                    <Plus className="h-4 w-4 text-mp-ui-black" />
-                    <span>Nouveau brouillon</span>
-                </button>
-            </div>
-
-            {/* Cartes de Statistiques */}
-            <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                <StatCard label="Total Articles" value={totalCount} icon={FileText} />
-                <StatCard label="Années uniques" value={yearsCount} icon={Calendar} accentColor="emerald" />
-                <StatCard label="Catégories distinctes" value={categoriesCount} icon={BookOpen} accentColor="emerald" />
-                <StatCard
-                    label="Articles illustrés"
-                    value={postsWithCover}
-                    total={totalCount}
-                    icon={Image}
-                    showProgress
-                />
-            </section>
-
-            {/* Filtres & Recherche */}
-            <div className="flex flex-col items-stretch justify-between gap-3 rounded-xl border border-mp-glass-border bg-mp-glass-solid/20 p-3.5 sm:flex-row sm:items-center">
-                <div className="relative max-w-lg flex-1">
-                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-mp-text-muted" />
-                    <input
-                        type="text"
-                        placeholder="Rechercher par titre, description, catégorie, slug..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="admin-input w-full border-mp-glass-border bg-mp-ui-black/40 pl-9 text-xs focus:border-mp-accent"
-                    />
-                </div>
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2">
-                        <Filter className="h-3.5 w-3.5 shrink-0 text-mp-text-muted" />
-                        <select
-                            value={categoryFilter}
-                            onChange={(e) => setCategoryFilter(e.target.value)}
-                            className="admin-input min-w-[150px] border-mp-glass-border bg-mp-ui-black/40 text-xs"
-                        >
-                            <option value="all">Toutes les catégories ({categoriesCount})</option>
-                            {uniqueCategories.map((c) => (
-                                <option key={c} value={c}>
-                                    {c}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <select
-                            value={yearFilter}
-                            onChange={(e) => setYearFilter(e.target.value)}
-                            className="admin-input min-w-[120px] border-mp-glass-border bg-mp-ui-black/40 text-xs"
-                        >
-                            <option value="all">Toutes les années ({yearsCount})</option>
-                            {uniqueYears.map((y) => (
-                                <option key={y} value={y}>
-                                    {y}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            {/* Tableau Principal */}
-            <section className="overflow-hidden rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 shadow-lg">
-                <header className="flex items-center justify-between border-b border-mp-glass-border bg-mp-glass-solid/60 px-4 py-3">
-                    <h2 className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-mp-text-secondary uppercase">
-                        <span>Catalogue d'Articles</span>
-                        <span className="h-1.5 w-1.5 rounded-full bg-mp-text-muted" />
-                        <span className="text-mp-accent">
-                            {filteredPosts.length} / {posts.length} articles
-                        </span>
-                    </h2>
-                </header>
-                <div className="scrollbar-thin overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-xs">
-                        <thead className="bg-mp-glass-solid/20 text-[10px] tracking-wider text-mp-text-muted uppercase">
-                            <tr className="border-b border-mp-glass-border">
-                                <th className="w-[64px] px-4 py-3 text-center">Aperçu</th>
-                                <th className="px-4 py-3">Titre</th>
-                                <th className="w-[100px] px-4 py-3">Date</th>
-                                <th className="px-4 py-3">Description</th>
-                                <th className="px-4 py-3">Catégories</th>
-                                <th className="w-[64px] px-3 py-3 text-center">Cover</th>
-                                <th className="w-[120px] px-4 py-3 pr-6 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-mp-glass-border/40">
-                            {filteredPosts.map((p) => {
-                                const thumbSrc =
-                                    p.image && p.image.startsWith('/assets/blog/')
-                                        ? p.image.replace(/^\/assets\/blog\//, '/api/admin/images/')
-                                        : undefined;
-                                const hasCover = p.image && p.image.trim().length > 0;
-
-                                return (
-                                    <tr key={`${p.year}/${p.slug}`} className="transition-colors hover:bg-mp-accent/5">
-                                        <td className="px-4 py-3 text-center">
-                                            {thumbSrc ? (
-                                                <div className="mx-auto h-10 w-10 overflow-hidden rounded-sm border border-mp-glass-border bg-mp-ui-black/60">
-                                                    <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-                                                </div>
-                                            ) : (
-                                                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-sm border border-mp-glass-border/40 bg-mp-ui-black/20 font-mono text-[10px] text-mp-text-muted">
-                                                    N/A
-                                                </div>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div
-                                                role="button"
-                                                tabIndex={0}
-                                                className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-mp-text-primary transition-colors hover:text-mp-accent"
-                                                onClick={() => onSelect(p.year, p.slug)}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Enter' || e.key === ' ') {
-                                                        e.preventDefault();
-                                                        onSelect(p.year, p.slug);
-                                                    }
-                                                }}
-                                            >
-                                                <span>{p.title}</span>
-                                                {p.draft && (
-                                                    <span className="inline-flex shrink-0 items-center rounded-full border border-yellow-500/30 bg-yellow-500/10 px-1.5 py-0.5 text-[9px] font-medium text-yellow-500">
-                                                        Brouillon
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="mt-0.5 font-mono text-[10px] text-mp-text-muted">
-                                                {p.year} / {p.slug}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3 font-mono whitespace-nowrap text-mp-text-muted">
-                                            {p.date}
-                                        </td>
-                                        <td
-                                            className="max-w-sm truncate px-4 py-3 text-mp-text-secondary"
-                                            title={p.description}
-                                        >
-                                            {p.description}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex flex-wrap gap-1">
-                                                {p.categories && p.categories.length > 0 ? (
-                                                    p.categories.map((c) => (
-                                                        <span
-                                                            key={c}
-                                                            className="inline-flex items-center rounded-full border border-mp-accent/25 bg-mp-accent/10 px-2 py-0.5 text-[10px] font-medium text-mp-accent"
-                                                        >
-                                                            {c}
-                                                        </span>
-                                                    ))
-                                                ) : (
-                                                    <span className="text-[10px] text-mp-text-muted italic">
-                                                        Aucune
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="px-3 py-3 text-center">
-                                            <span
-                                                title={
-                                                    hasCover
-                                                        ? `Image de couverture définie`
-                                                        : `Pas d'image de couverture`
-                                                }
-                                                className={`inline-flex h-5 w-5 items-center justify-center rounded-full border transition-all ${
-                                                    hasCover
-                                                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                                                        : 'border-red-500/20 bg-red-500/10 text-red-400'
-                                                }`}
-                                            >
-                                                <span
-                                                    className={`h-1.5 w-1.5 rounded-full ${hasCover ? 'bg-emerald-400' : 'bg-red-400'}`}
-                                                />
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 pr-6 text-right">
-                                            <div className="flex items-center justify-end gap-3 font-semibold">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onSelect(p.year, p.slug)}
-                                                    className="inline-flex items-center gap-1 text-xs text-mp-accent transition-colors hover:text-mp-accent-hover"
-                                                >
-                                                    <Edit className="h-3.5 w-3.5" />
-                                                    <span>Éditer</span>
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                            {filteredPosts.length === 0 && (
-                                <tr>
-                                    <td colSpan={7} className="px-4 py-12 text-center text-xs text-mp-text-muted">
-                                        <AlertCircle className="mx-auto mb-2.5 h-8 w-8 text-mp-text-muted/60" />
-                                        Aucun article ne correspond aux critères de recherche ou de filtrage.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
         </div>
     );
 }

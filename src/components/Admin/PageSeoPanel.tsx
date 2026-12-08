@@ -8,7 +8,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
+import { RefreshCw } from 'lucide-react';
 import { useToast } from './Toast';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
 import {
     PAGE_SEO_LIMITS,
     PAGE_SEO_MAX_LENGTH,
@@ -112,19 +115,20 @@ function PageSeoContent({ children }: { children?: ReactNode }) {
     return (
         <div className="flex flex-col gap-6">
             <PageHeader
-                title="SEO des pages"
+                page="pages"
                 actions={
-                    <button
-                        type="button"
-                        onClick={() => void reload()}
-                        className="min-h-touch rounded-md border border-mp-glass-border px-3 text-sm text-mp-text-secondary hover:text-mp-text-primary"
-                    >
+                    <AdminButton onClick={() => void reload()}>
+                        <RefreshCw className="h-4 w-4" aria-hidden />
                         Actualiser
-                    </button>
+                    </AdminButton>
                 }
             />
             {children}
-            {loadError && <p className="text-mp-astro-red">{loadError}</p>}
+            {loadError && (
+                <Callout tone="danger" title="Chargement impossible">
+                    {loadError}
+                </Callout>
+            )}
             {!state && !loadError && <p className="text-sm text-mp-text-muted">Chargement…</p>}
             {state?.pages.map((page) => (
                 <PageSeoCard key={`${page.path}:${state.revision}`} page={page} onSave={save} />
@@ -163,10 +167,10 @@ function PageSeoCard({
     };
 
     return (
-        <section className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4">
+        <section className="flex flex-col gap-3 rounded-lg border border-mp-border bg-mp-bg-secondary p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-sans text-base font-semibold text-mp-text-heading">{page.label}</h2>
-                <a href={page.path} className="font-mono text-xs text-mp-accent hover:underline">
+                <a href={page.path} className="font-mono text-xs text-mp-accent-strong hover:underline">
                     {page.path}
                 </a>
             </div>
@@ -204,32 +208,22 @@ function PageSeoCard({
                 />
             </label>
 
-            <div className="rounded-lg bg-mp-surface p-3" aria-label="Aperçu dans Google">
-                <p className="truncate text-base text-mp-accent">{documentTitle}</p>
-                <p className="font-mono text-xs text-mp-text-muted">www.miroirspolaires.fr{page.path}</p>
+            <div role="group" className="rounded-lg bg-mp-surface p-3" aria-label="Aperçu dans Google">
+                <p className="truncate text-base text-mp-accent-strong">{documentTitle}</p>
+                <p className="font-mono text-xs text-mp-text-body">www.miroirspolaires.fr{page.path}</p>
                 <p className="line-clamp-2 text-sm text-mp-text-body">
                     {description.trim() || page.defaultDescription}
                 </p>
             </div>
 
             <div className="flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    disabled={busy || !isDirty}
-                    onClick={() => void submit(title, description)}
-                    className="min-h-touch rounded-md border border-mp-border-accent px-4 text-sm font-semibold text-mp-accent disabled:opacity-50"
-                >
+                <AdminButton disabled={busy || !isDirty} onClick={() => void submit(title, description)}>
                     Enregistrer
-                </button>
+                </AdminButton>
                 {isCustomised && (
-                    <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void submit('', '')}
-                        className="min-h-touch rounded-md border border-mp-glass-border px-4 text-sm text-mp-text-secondary hover:text-mp-text-primary disabled:opacity-50"
-                    >
+                    <AdminButton variant="ghost" disabled={busy} onClick={() => void submit('', '')}>
                         Revenir aux valeurs par défaut
-                    </button>
+                    </AdminButton>
                 )}
             </div>
         </section>

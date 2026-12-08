@@ -2,17 +2,25 @@
  * Tableau de bord des remises en main propre (`/admin/boutique`).
  *
  * Responsabilité : lister les demandes lues dans Turso (`GET /api/admin/shop/pickup-requests`), séparées entre
- * ventes réelles et paiements de test (`ShopModeToggle`), les filtrer par statut, et les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
+ * ventes réelles et paiements de test (`ShopModeToggle`), les filtrer par statut dans un tableau, et, depuis le tiroir de
+ * détail, les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
  * (`POST /api/admin/shop/pickup-requests/:id`). Signale aussi la configuration e-mail manquante.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
-import SegmentedTabs from './SegmentedTabs';
 import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
-import type { ShopMode } from '@/lib/shop/inventory';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import Drawer from './ui/Drawer';
+import EffectHint from './ui/EffectHint';
+import FilterTabs from './ui/FilterTabs';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
+import { formatDateTime, formatRelative } from '@/lib/admin/formats';
+import type { ShopMode } from '@/lib/shop/shop-mode';
 import type { PickupRequest, PickupRequestStatus } from '@/lib/shop/pickup-codes';
 
 type Filter = 'pending' | 'approved' | 'closed' | 'all';
@@ -25,20 +33,12 @@ interface EmailStatus {
     webhook: boolean;
 }
 
-const STATUS_LABELS: Record<PickupRequestStatus, string> = {
-    pending: 'En attente',
-    approved: 'Code envoyé',
-    used: 'Commandé',
-    rejected: 'Refusée',
-    revoked: 'Code révoqué',
-};
-
-const STATUS_CLASSES: Record<PickupRequestStatus, string> = {
-    pending: 'border-mp-accent/40 bg-mp-accent/15 text-mp-accent',
-    approved: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
-    used: 'border-mp-glass-border bg-mp-glass-border/30 text-mp-text-body',
-    rejected: 'border-mp-glass-border text-mp-text-muted',
-    revoked: 'border-mp-glass-border text-mp-text-muted',
+const STATUS: Record<PickupRequestStatus, { label: string; tone: StatusTone }> = {
+    pending: { label: 'En attente', tone: 'pending' },
+    approved: { label: 'Code envoyé', tone: 'success' },
+    used: { label: 'Commandé', tone: 'neutral' },
+    rejected: { label: 'Refusée', tone: 'muted' },
+    revoked: { label: 'Code révoqué', tone: 'muted' },
 };
 
 const FILTER_MATCHES: Record<Filter, (status: PickupRequestStatus) => boolean> = {
@@ -48,15 +48,7 @@ const FILTER_MATCHES: Record<Filter, (status: PickupRequestStatus) => boolean> =
     all: () => true,
 };
 
-const dateFormat = new Intl.DateTimeFormat('fr-FR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Europe/Paris',
-});
-
-type LoadResult =
-    | { requests: PickupRequest[]; email: EmailStatus | null; mode: ShopMode; environmentMode: ShopMode | null }
-    | { error: string };
+type LoadResult = { requests: PickupRequest[]; email: EmailStatus | null; mode: ShopMode } | { error: string };
 
 /**
  * @param mode - Mode demandé ; `null` au premier chargement, pour recevoir celui du déploiement.
@@ -68,7 +60,6 @@ async function fetchPickupRequests(mode: ShopMode | null): Promise<LoadResult> {
             requests?: PickupRequest[];
             email?: EmailStatus;
             mode?: ShopMode;
-            environmentMode?: ShopMode;
             error?: string;
         };
         if (!response.ok || !body.requests) return { error: body.error ?? `HTTP ${response.status}` };
@@ -76,7 +67,6 @@ async function fetchPickupRequests(mode: ShopMode | null): Promise<LoadResult> {
             requests: body.requests,
             email: body.email ?? null,
             mode: body.mode ?? mode ?? 'live',
-            environmentMode: body.environmentMode ?? null,
         };
     } catch (error) {
         return { error: String((error as Error).message ?? error) };
@@ -86,7 +76,7 @@ async function fetchPickupRequests(mode: ShopMode | null): Promise<LoadResult> {
 /**
  * Panneau des demandes, avec ses propres fournisseurs (îlot autonome).
  *
- * @param props.children - Mode d'emploi de la page, rendu sous le titre.
+ * @param props.children - Mode d'emploi de la page, ouvert dans un tiroir depuis l'en-tête.
  * @returns Le panneau.
  */
 export default function PickupRequestsPanel({ children }: { children?: ReactNode }) {
@@ -106,7 +96,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
     const [filter, setFilter] = useState<Filter>('pending');
     const [busyId, setBusyId] = useState<string | null>(null);
     const [mode, setMode] = useState<ShopMode | null>(null);
-    const [environmentMode, setEnvironmentMode] = useState<ShopMode | null>(null);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
 
     const applyResult = useCallback((result: LoadResult) => {
         if ('error' in result) {
@@ -116,7 +106,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
         setRequests(result.requests);
         setEmailStatus(result.email);
         setMode(result.mode);
-        setEnvironmentMode(result.environmentMode);
         setLoadError(null);
     }, []);
 
@@ -162,7 +151,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                 },
                 reject: {
                     title: `Refuser la demande de ${request.name} ?`,
-                    message: 'Aucun e-mail n’est envoyé : prévenez la personne vous-même si besoin.',
+                    message: 'Aucun e-mail ne part : préviens la personne toi-même si besoin.',
                     confirmLabel: 'Refuser',
                     tone: 'danger' as const,
                 },
@@ -198,7 +187,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         title: 'Code créé',
                     });
             } else {
-                toast.success(STATUS_LABELS[updated.status]);
+                toast.success(STATUS[updated.status].label);
             }
         } catch (error) {
             toast.error(String((error as Error).message ?? error), { title: 'Action impossible' });
@@ -210,162 +199,208 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
     const missingConfig = emailStatus
         ? [
               !emailStatus.apiKey && 'RESEND_API_KEY (aucun e-mail ne part)',
-              !emailStatus.notifyAddress && 'SHOP_NOTIFY_EMAIL (vous ne recevez pas les demandes)',
-              !emailStatus.sender && 'SHOP_EMAIL_FROM (expéditeur de test Resend, qui n’écrit qu’à votre adresse)',
+              !emailStatus.notifyAddress && 'SHOP_NOTIFY_EMAIL (tu ne reçois pas les demandes)',
+              !emailStatus.sender && 'SHOP_EMAIL_FROM (expéditeur de test Resend, qui n’écrit qu’à ton adresse)',
               !emailStatus.webhook && 'STRIPE_WEBHOOK_SECRET (les codes utilisés ne passent pas en « Commandé »)',
           ].filter((item): item is string => Boolean(item))
         : [];
 
+    const selected = (requests ?? []).find((request) => request.id === selectedId) ?? null;
+
+    const columns: DataTableColumn<PickupRequest>[] = [
+        {
+            id: 'name',
+            header: 'Nom',
+            cell: (request) => <span className="font-medium text-mp-text-heading">{request.name}</span>,
+            sortValue: (request) => request.name,
+            className: 'max-w-48 truncate',
+        },
+        {
+            id: 'status',
+            header: 'Statut',
+            cell: (request) => (
+                <StatusBadge tone={STATUS[request.status].tone}>{STATUS[request.status].label}</StatusBadge>
+            ),
+        },
+        {
+            id: 'message',
+            header: 'Message',
+            cell: (request) => <span className="text-mp-text-muted">{request.message}</span>,
+            className: 'max-w-md truncate',
+        },
+        {
+            id: 'date',
+            header: 'Reçue',
+            cell: (request) => (
+                <span title={formatDateTime(request.createdAt)}>{formatRelative(request.createdAt)}</span>
+            ),
+            sortValue: (request) => request.createdAt,
+            className: 'w-36 whitespace-nowrap',
+        },
+    ];
+
     return (
         <div className="flex flex-col gap-6">
             <PageHeader
-                title="Remises en main propre"
-                actions={
-                    <button
-                        type="button"
-                        onClick={reload}
-                        className="min-h-touch rounded-md border border-mp-glass-border px-3 text-sm text-mp-text-secondary hover:text-mp-text-primary"
-                    >
-                        Actualiser
-                    </button>
-                }
+                page="shop-pickup"
+                help={children}
+                meta={mode && <ShopModeToggle value={mode} onChange={changeMode} />}
+                actions={<AdminButton onClick={reload}>Actualiser</AdminButton>}
             />
-            {children}
-
-            {mode && <ShopModeToggle value={mode} environmentMode={environmentMode} onChange={changeMode} />}
 
             {missingConfig.length > 0 && (
-                <section className="rounded-xl border border-mp-accent/30 bg-mp-accent/5 p-4 text-sm text-mp-text-body">
-                    <p className="font-semibold text-mp-text-heading">Configuration incomplète sur ce déploiement</p>
-                    <ul className="mt-2 list-disc pl-5 text-mp-text-secondary">
+                <Callout tone="warning" title="Configuration e-mail incomplète sur ce déploiement">
+                    <ul className="list-disc pl-5">
                         {missingConfig.map((item) => (
-                            <li key={item}>{item}</li>
+                            <li key={item} className="list-item">
+                                {item}
+                            </li>
                         ))}
                     </ul>
-                    <p className="mt-2 text-xs text-mp-text-muted">
+                    <p className="mt-1 text-xs text-mp-text-muted">
                         Les e-mails partent de l’environnement qui traite l’action : production pour les demandes, admin
                         pour les codes. Voir docs/conception-boutique.md.
                     </p>
-                </section>
+                </Callout>
             )}
 
-            <SegmentedTabs<Filter>
+            {loadError && (
+                <Callout tone="danger" title="Demandes illisibles">
+                    {loadError}
+                </Callout>
+            )}
+
+            <FilterTabs<Filter>
+                label="Filtrer les demandes"
                 value={filter}
                 onChange={setFilter}
-                options={[
+                tabs={[
                     { value: 'pending', label: 'En attente', count: counts.pending },
                     { value: 'approved', label: 'Acceptées', count: counts.approved },
-                    { value: 'closed', label: 'Refusées / révoquées', count: counts.closed },
+                    { value: 'closed', label: 'Refusées ou révoquées', count: counts.closed },
                     { value: 'all', label: 'Toutes', count: counts.all },
                 ]}
             />
 
-            {loadError ? (
-                <p className="text-mp-astro-red">{loadError}</p>
-            ) : requests === null ? (
-                <p className="text-mp-text-muted">Chargement…</p>
-            ) : visible.length === 0 ? (
-                <p className="text-mp-text-muted">Aucune demande dans cette catégorie.</p>
+            {requests === null && !loadError ? (
+                <p className="text-sm text-mp-text-muted">Chargement…</p>
             ) : (
-                <ul className="flex flex-col gap-3">
-                    {visible.map((request) => (
-                        <li
-                            key={request.id}
-                            className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4 sm:flex-row sm:items-start sm:justify-between"
-                        >
-                            <div className="space-y-1 min-w-0 flex-1 text-sm">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-semibold text-mp-text-heading">{request.name}</span>
-                                    <span
-                                        className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_CLASSES[request.status]}`}
-                                    >
-                                        {STATUS_LABELS[request.status]}
-                                    </span>
-                                    <span className="text-xs text-mp-text-muted">
-                                        {dateFormat.format(new Date(request.createdAt))}
-                                    </span>
-                                </div>
-                                <p className="break-all text-mp-text-body">
-                                    <a href={`mailto:${request.email}`} className="text-mp-accent hover:underline">
-                                        {request.email}
-                                    </a>
-                                </p>
-                                {request.message && (
-                                    <p className="whitespace-pre-line text-mp-text-secondary">{request.message}</p>
-                                )}
-                                {request.code && (
-                                    <p className="text-xs text-mp-text-muted">
-                                        Code <span className="font-mono text-mp-text-body">{request.code}</span>
-                                        {request.expiresAt &&
-                                            request.status === 'approved' &&
-                                            `, valable jusqu’au ${dateFormat.format(new Date(request.expiresAt))}`}
-                                        {request.usedAt &&
-                                            `, utilisé le ${dateFormat.format(new Date(request.usedAt))}`}
-                                    </p>
-                                )}
-                            </div>
-                            <div className="flex shrink-0 flex-wrap gap-2">
-                                {request.status === 'pending' && (
-                                    <>
-                                        <ActionButton
-                                            label="Accepter"
-                                            primary
-                                            disabled={busyId !== null}
-                                            onClick={() => void runAction(request, 'approve')}
-                                        />
-                                        <ActionButton
-                                            label="Refuser"
-                                            disabled={busyId !== null}
-                                            onClick={() => void runAction(request, 'reject')}
-                                        />
-                                    </>
-                                )}
-                                {request.status === 'approved' && (
-                                    <>
-                                        <ActionButton
-                                            label="Renvoyer le code"
-                                            disabled={busyId !== null}
-                                            onClick={() => void runAction(request, 'resend')}
-                                        />
-                                        <ActionButton
-                                            label="Révoquer"
-                                            disabled={busyId !== null}
-                                            onClick={() => void runAction(request, 'revoke')}
-                                        />
-                                    </>
-                                )}
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+                requests && (
+                    <DataTable
+                        caption="Demandes de remise en main propre"
+                        columns={columns}
+                        rows={visible}
+                        getRowId={(request) => request.id}
+                        onRowSelect={(request) => setSelectedId(request.id)}
+                        selectedId={selectedId}
+                        rowLabel={(request) => `Ouvrir la demande de ${request.name}`}
+                        empty={<p className="text-sm text-mp-text-muted">Aucune demande dans cet onglet.</p>}
+                    />
+                )
             )}
+
+            <Drawer
+                open={selected !== null}
+                onClose={() => setSelectedId(null)}
+                title={selected?.name ?? ''}
+                subtitle={
+                    selected && (
+                        <StatusBadge tone={STATUS[selected.status].tone}>{STATUS[selected.status].label}</StatusBadge>
+                    )
+                }
+                footer={selected && renderRequestActions(selected)}
+            >
+                {selected && (
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                        <dt className="text-mp-text-muted">Reçue</dt>
+                        <dd>{formatDateTime(selected.createdAt)}</dd>
+                        <dt className="text-mp-text-muted">E-mail</dt>
+                        <dd className="min-w-0 break-all">
+                            <a href={`mailto:${selected.email}`} className="text-mp-accent-strong">
+                                {selected.email}
+                            </a>
+                        </dd>
+                        {selected.message && (
+                            <>
+                                <dt className="text-mp-text-muted">Message</dt>
+                                <dd className="whitespace-pre-line">{selected.message}</dd>
+                            </>
+                        )}
+                        {selected.code && (
+                            <>
+                                <dt className="text-mp-text-muted">Code</dt>
+                                <dd className="font-mono">{selected.code}</dd>
+                            </>
+                        )}
+                        {selected.expiresAt && selected.status === 'approved' && (
+                            <>
+                                <dt className="text-mp-text-muted">Valable jusqu’au</dt>
+                                <dd>{formatDateTime(selected.expiresAt)}</dd>
+                            </>
+                        )}
+                        {selected.usedAt && (
+                            <>
+                                <dt className="text-mp-text-muted">Utilisé le</dt>
+                                <dd>{formatDateTime(selected.usedAt)}</dd>
+                            </>
+                        )}
+                    </dl>
+                )}
+            </Drawer>
         </div>
     );
-}
 
-function ActionButton({
-    label,
-    onClick,
-    disabled,
-    primary = false,
-}: {
-    label: string;
-    onClick: () => void;
-    disabled: boolean;
-    primary?: boolean;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={disabled}
-            className={`min-h-touch rounded-md border px-4 text-sm font-semibold disabled:opacity-50 ${
-                primary
-                    ? 'border-mp-border-accent bg-mp-accent/15 text-mp-accent'
-                    : 'border-mp-glass-border text-mp-text-secondary hover:text-mp-text-primary'
-            }`}
-        >
-            {label}
-        </button>
-    );
+    function renderRequestActions(request: PickupRequest) {
+        if (request.status === 'pending') {
+            return (
+                <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-2">
+                        <AdminButton
+                            variant="primary"
+                            disabled={busyId !== null}
+                            onClick={() => void runAction(request, 'approve')}
+                        >
+                            Accepter et envoyer le code
+                        </AdminButton>
+                        <EffectHint effects={['Turso', 'e-mail à la personne', 'code valable 30 jours']} />
+                    </div>
+                    <div className="flex flex-col gap-2 border-t border-mp-border pt-4">
+                        <AdminButton
+                            variant="danger"
+                            disabled={busyId !== null}
+                            onClick={() => void runAction(request, 'reject')}
+                        >
+                            Refuser…
+                        </AdminButton>
+                        <EffectHint effects={['Turso', 'aucun e-mail']} />
+                    </div>
+                </div>
+            );
+        }
+        if (request.status === 'approved') {
+            return (
+                <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-2">
+                        <AdminButton disabled={busyId !== null} onClick={() => void runAction(request, 'resend')}>
+                            Renvoyer le code
+                        </AdminButton>
+                        <EffectHint effects={['e-mail à la personne']} />
+                    </div>
+                    <div className="flex flex-col gap-2 border-t border-mp-border pt-4">
+                        <AdminButton
+                            variant="danger"
+                            disabled={busyId !== null}
+                            onClick={() => void runAction(request, 'revoke')}
+                        >
+                            Révoquer le code…
+                        </AdminButton>
+                        <EffectHint
+                            effects={['Turso', 'le code ne sert plus', 'un paiement déjà ouvert reste payable']}
+                        />
+                    </div>
+                </div>
+            );
+        }
+        return null;
+    }
 }

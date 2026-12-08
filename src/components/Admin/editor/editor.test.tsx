@@ -5,15 +5,10 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import EditorSidebar from './EditorSidebar';
 import Field from './Field';
-import StatCard from './StatCard';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 import { withAdminProviders } from './withAdminProviders';
 import { useToast } from '../Toast';
 import { useConfirm } from '../ConfirmDialog';
-
-function Icon({ className }: { className?: string }) {
-    return <svg data-testid="icon" className={className} />;
-}
 
 describe('Field', () => {
     it('associe le libellé, l’indice et le contrôle', () => {
@@ -25,25 +20,6 @@ describe('Field', () => {
         expect(screen.getByLabelText(/Titre/)).toBeInstanceOf(HTMLInputElement);
         expect(screen.getByText('obligatoire')).toBeInTheDocument();
         expect(screen.getByText('Titre').closest('label')).toHaveClass('md:col-span-6');
-    });
-});
-
-describe('StatCard', () => {
-    it('affiche valeur, total et complétude incomplète en orange', () => {
-        render(<StatCard label="Couvertures" value={1} total={4} icon={Icon} showProgress />);
-        expect(screen.getByText('/ 4')).toBeInTheDocument();
-        expect(screen.getByText('25%')).toHaveClass('text-orange-400');
-    });
-
-    it('utilise la couleur émeraude quand la complétude est atteinte', () => {
-        render(<StatCard label="Pays" value={2} total={2} icon={Icon} showProgress accentColor="emerald" />);
-        expect(screen.getByText('100%')).toHaveClass('text-emerald-400');
-    });
-
-    it('masque la barre sans total', () => {
-        render(<StatCard label="Total" value={3} icon={Icon} showProgress />);
-        expect(screen.queryByText('Complétude')).toBeNull();
-        expect(screen.getByTestId('icon')).toBeInTheDocument();
     });
 });
 

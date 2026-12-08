@@ -14,6 +14,10 @@ describe('isAvailableRemotely', () => {
         ['GET', '/api/admin/content-gaps'],
         ['GET', '/api/admin/seo'],
         ['GET', '/api/admin/todo'],
+        ['GET', '/api/admin/dashboard'],
+        ['GET', '/api/admin/videos'],
+        ['GET', '/api/admin/videos/la-supernova-de-1054'],
+        ['GET', '/api/admin/videos/la-supernova-de-1054/thumbnail'],
         ['GET', '/api/admin/r2/inventory'],
         ['GET', '/api/admin/database/stats'],
         ['GET', '/api/admin/astrophotos/recent'],
@@ -23,6 +27,11 @@ describe('isAvailableRemotely', () => {
 
     it.each([
         ['POST', '/api/admin/posts'],
+        ['POST', '/api/admin/videos'],
+        ['PUT', '/api/admin/videos/la-supernova-de-1054'],
+        ['DELETE', '/api/admin/videos/la-supernova-de-1054'],
+        ['PUT', '/api/admin/videos/la-supernova-de-1054/thumbnail'],
+        ['POST', '/api/admin/videos/la-supernova-de-1054/thumbnail'],
         ['PUT', '/api/admin/posts/2026/aurores'],
         ['DELETE', '/api/admin/voyages/2011/islande'],
         ['PUT', '/api/admin/upstream'],
@@ -60,6 +69,9 @@ describe('isAvailableRemotely', () => {
         ['GET', '/api/admin/images/2026/aurores/a%20b.jpg'],
         ['POST', '/api/admin/preview'],
         ['POST', '/api/admin/astrophotos/upload'],
+        ['GET', '/api/admin/videos/../x'],
+        ['PATCH', '/api/admin/videos/a'],
+        ['GET', '/api/admin/videos/a/thumbnail/x'],
     ])('ferme %s %s', (method, pathname) => {
         expect(isAvailableRemotely(method, pathname)).toBe(false);
     });

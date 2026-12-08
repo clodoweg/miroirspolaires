@@ -13,6 +13,7 @@ export default defineConfig({
             '@': path.resolve(__dirname, './src'),
             'astro:content': path.resolve(__dirname, './src/test/mocks/astro-content.ts'),
             'astro:middleware': path.resolve(__dirname, './src/test/mocks/astro-middleware.ts'),
+            'astro:transitions/client': path.resolve(__dirname, './src/test/mocks/astro-transitions-client.ts'),
         },
         coverage: {
             provider: 'v8',

@@ -5,30 +5,22 @@
  * Responsabilité :
  * - Afficher l'état de santé du Cloudflare Worker CDN (latence, statut du Health Check).
  * - Superviser les variables de configuration critiques du CDN et de stockage R2.
- * - Expliquer visuellement les contraintes techniques du Worker (limites CPU, taille d'image, WebP).
+ * - Rappeler la politique du worker (limites CPU, taille d'image, JPEG) telle que l'API la renvoie (`cachePolicy`),
+ *   jamais écrite en dur.
  * - Offrir des boutons interactifs pour déclencher le préchauffage ou la purge complète du cache CDN.
  * - Streamer les logs des scripts en temps réel via la console intégrée ScriptConsole (local), ou lancer ces
  *   actions comme jobs GitHub Actions (`warm-cache-ci`, `purge-cache-ci`) et les suivre (admin distant).
  */
 
-import { useCallback, useEffect, useId, useState } from 'react';
-import {
-    Zap,
-    RotateCw,
-    Cpu,
-    Server,
-    Wifi,
-    AlertTriangle,
-    ShieldCheck,
-    Activity,
-    FileText,
-    Info,
-    CheckCircle,
-    XCircle,
-    RefreshCw,
-} from 'lucide-react';
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { RefreshCw, RotateCw, Zap } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import EffectHint from './ui/EffectHint';
+import StatusBadge from './ui/StatusBadge';
 import RemoteJobHistory from './RemoteJobHistory';
 import ScriptConsole from './ScriptConsole';
 import { useRemoteJobs } from './useRemoteJobs';
@@ -207,7 +199,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                         Cette opération va invalider de manière destructive toutes les versions optimisées d'images
                         stockées sur les serveurs Edge de Cloudflare pour <strong>{folderLabel}</strong>.
                     </p>
-                    <p className="text-sm font-semibold text-mp-accent">
+                    <p className="text-sm font-semibold text-mp-accent-strong">
                         Les requêtes suivantes subiront une augmentation temporaire de la latence (Cache Miss) le temps
                         que les images soient régénérées.
                     </p>
@@ -227,284 +219,154 @@ function CachePanelInner({ remote }: { remote: boolean }) {
         setRunNonce((n) => n + 1);
     };
 
+    const isBusy = activeScriptId !== null || remoteJobs.hasActiveJob;
+    const policy = status?.cachePolicy;
+
     return (
         <div className="flex flex-col gap-6 pb-12">
             <PageHeader
-                breadcrumb={[{ label: 'Admin', href: '/admin' }, { label: 'Cache CDN & Worker' }]}
-                title="Supervision du Cache CDN & Worker"
-                description="Contrôlez l'état de santé du CDN Cloudflare, préchauffez les variantes d'images pour optimiser l'INP / LCP des visiteurs, ou videz instantanément le cache."
+                page="cache"
+                meta={
+                    status &&
+                    (status.online ? (
+                        <StatusBadge tone="success" title="Health check direct sur le worker">
+                            worker en ligne · {status.pingTime} ms
+                        </StatusBadge>
+                    ) : (
+                        <StatusBadge tone="danger" title={status.errorMessage ?? undefined}>
+                            worker injoignable
+                        </StatusBadge>
+                    ))
+                }
+                actions={
+                    <AdminButton onClick={() => void fetchStatus()} disabled={loading}>
+                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
+                        Actualiser
+                    </AdminButton>
+                }
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.5fr)]">
-                {/* COLONNE GAUCHE : Statut, Configuration et Politiques */}
-                <div className="flex flex-col gap-6">
-                    {/* CARTE 1 : Diagnostic en direct */}
-                    <section className="rounded-lg border border-mp-glass-border bg-mp-glass-solid p-5">
-                        <div className="flex items-center justify-between border-b border-mp-glass-border pb-3">
-                            <h2 className="flex items-center gap-2 text-sm font-semibold text-mp-text-primary">
-                                <Activity className="h-4 w-4 text-mp-accent" />
-                                Diagnostic en direct
-                            </h2>
-                            <button
-                                onClick={fetchStatus}
-                                disabled={loading}
-                                className="rounded-sm p-1.5 text-mp-text-secondary hover:bg-mp-ui-black/60 hover:text-mp-accent disabled:opacity-50"
-                                title="Actualiser le statut"
-                            >
-                                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                            </button>
-                        </div>
+            {error && (
+                <Callout tone="danger" title="État du worker illisible">
+                    <span className="font-mono text-xs">{error}</span>
+                </Callout>
+            )}
 
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+                <div className="flex min-w-0 flex-col gap-6">
+                    <Card title="Actions">
+                        <label htmlFor={folderSelectId} className="text-sm text-mp-text-body">
+                            Dossier
+                        </label>
+                        <select
+                            id={folderSelectId}
+                            value={selectedFolder}
+                            onChange={(e) => setSelectedFolder(e.target.value)}
+                            className="admin-input font-mono"
+                        >
+                            {folders.map((folder) => (
+                                <option key={folder} value={folder}>
+                                    {folder.includes('/') ? `\u00A0\u00A0↳ ${folder}` : folder}
+                                </option>
+                            ))}
+                        </select>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="flex flex-col gap-1.5">
+                                <AdminButton
+                                    variant="primary"
+                                    onClick={handleWarmCdn}
+                                    disabled={!status?.online || isBusy}
+                                >
+                                    <Zap className="h-4 w-4" aria-hidden />
+                                    Préchauffer CDN
+                                </AdminButton>
+                                <EffectHint
+                                    effects={[
+                                        remote ? 'job GitHub Actions' : 'script local',
+                                        'demande chaque variante au worker',
+                                    ]}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <AdminButton
+                                    variant="danger"
+                                    onClick={() => void handlePurgeCache()}
+                                    disabled={!status?.online || !status?.purgeKeyConfigured || isBusy}
+                                >
+                                    <RotateCw className="h-4 w-4" aria-hidden />
+                                    Purger le cache
+                                </AdminButton>
+                                <EffectHint effects={['cache du worker', 'images plus lentes le temps de régénérer']} />
+                            </div>
+                        </div>
+                    </Card>
+
+                    <Card title="Configuration">
                         {loading && !status ? (
-                            <div className="py-8 text-center text-xs text-mp-text-muted">
-                                Analyse du CDN et ping en cours...
-                            </div>
-                        ) : error ? (
-                            <div className="mt-4 rounded-md border border-red-500/20 bg-red-500/5 p-4 text-xs text-red-400">
-                                <p className="font-semibold">Erreur de diagnostic :</p>
-                                <p className="mt-1 font-mono">{error}</p>
-                            </div>
+                            <p className="text-sm text-mp-text-muted">Lecture de la configuration…</p>
                         ) : status ? (
-                            <div className="space-y-4 mt-4">
-                                {/* État d'activité */}
-                                <div className="flex items-center justify-between rounded-lg bg-mp-ui-black/35 p-3">
-                                    <div className="flex items-center gap-3">
-                                        <div className="relative flex h-3 w-3">
-                                            {status.online ? (
-                                                <>
-                                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                                                    <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75"></span>
-                                                    <span className="relative inline-flex h-3 w-3 rounded-full bg-red-500"></span>
-                                                </>
-                                            )}
-                                        </div>
-                                        <div>
-                                            <div className="text-xs font-semibold text-mp-text-primary">
-                                                {status.online
-                                                    ? 'En ligne (Worker actif)'
-                                                    : 'Hors ligne ou injoignable'}
-                                            </div>
-                                            <div className="text-[10px] text-mp-text-muted">
-                                                Health Check direct sur le CDN
-                                            </div>
-                                        </div>
-                                    </div>
-                                    {status.online && (
-                                        <span className="rounded-sm bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-bold text-emerald-400">
-                                            {status.pingTime} ms
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Paramètres de configuration dans le .env */}
-                                <div className="space-y-2">
-                                    <h3 className="font-mono text-[11px] tracking-wider text-mp-text-muted uppercase">
-                                        Configuration Système (.env)
-                                    </h3>
-
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                        <div className="flex items-center justify-between rounded-sm bg-mp-ui-black/20 p-2.5">
-                                            <span className="flex items-center gap-1.5 text-xs text-mp-text-secondary">
-                                                <Server className="h-3.5 w-3.5" />
-                                                URL du Worker
-                                            </span>
-                                            <span
-                                                className="max-w-[140px] truncate rounded-sm bg-mp-ui-black/60 px-1.5 py-0.5 font-mono text-[10px] text-mp-text-primary"
-                                                title={status.workerUrl}
-                                            >
-                                                {status.workerUrl
-                                                    ? status.workerUrl.replace(/^https?:\/\//, '')
-                                                    : 'Non configurée'}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center justify-between rounded-sm bg-mp-ui-black/20 p-2.5">
-                                            <span className="flex items-center gap-1.5 text-xs text-mp-text-secondary">
-                                                <ShieldCheck className="h-3.5 w-3.5" />
-                                                Clé de Purge R2
-                                            </span>
-                                            {status.purgeKeyConfigured ? (
-                                                <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
-                                                    <CheckCircle className="h-3 w-3" /> Active
-                                                </span>
-                                            ) : (
-                                                <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-400">
-                                                    <AlertTriangle className="h-3 w-3" /> Absente
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        <div className="flex items-center justify-between rounded-sm bg-mp-ui-black/20 p-2.5">
-                                            <span className="flex items-center gap-1.5 text-xs text-mp-text-secondary">
-                                                <ShieldCheck className="h-3.5 w-3.5" />
-                                                Purge du CDN de R2 (images remplacées)
-                                            </span>
-                                            {status.cdnPurgeConfigured ? (
-                                                <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
-                                                    <CheckCircle className="h-3 w-3" /> Active
-                                                </span>
-                                            ) : (
-                                                <span
-                                                    className="flex items-center gap-1 text-[10px] font-semibold text-amber-400"
-                                                    title="CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN et PUBLIC_R2_URL"
-                                                >
-                                                    <AlertTriangle className="h-3 w-3" /> Non configurée
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center justify-between rounded-sm bg-mp-ui-black/20 p-2.5">
-                                        <span className="flex items-center gap-1.5 text-xs text-mp-text-secondary">
-                                            <Wifi className="h-3.5 w-3.5" />
-                                            Identifiants AWS/R2
-                                        </span>
-                                        {status.r2Configured ? (
-                                            <span className="flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
-                                                <CheckCircle className="h-3 w-3" /> Connectés
-                                            </span>
-                                        ) : (
-                                            <span className="flex items-center gap-1 text-[10px] font-semibold text-red-400">
-                                                <XCircle className="h-3 w-3" /> Manquants
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Boutons d'Action */}
-                                <div className="flex flex-col gap-4 border-t border-mp-glass-border pt-4">
-                                    <div>
-                                        <label
-                                            htmlFor={folderSelectId}
-                                            className="mb-1.5 block font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                        >
-                                            Répertoire à Purger / Préchauffer
-                                        </label>
-                                        <select
-                                            id={folderSelectId}
-                                            value={selectedFolder}
-                                            onChange={(e) => setSelectedFolder(e.target.value)}
-                                            className="admin-input font-mono"
-                                        >
-                                            {folders.map((cat) => {
-                                                const isSubDir = cat.includes('/');
-                                                const displayLabel = isSubDir ? `↳ /${cat}` : `Dossier /${cat}`;
-                                                const indent = isSubDir ? '\u00A0\u00A0\u00A0\u00A0' : '';
-                                                return (
-                                                    <option key={cat} value={cat}>
-                                                        {indent}
-                                                        {displayLabel}
-                                                    </option>
-                                                );
-                                            })}
-                                        </select>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <button
-                                            type="button"
-                                            onClick={handleWarmCdn}
-                                            disabled={
-                                                !status.online || activeScriptId !== null || remoteJobs.hasActiveJob
-                                            }
-                                            className="flex items-center justify-center gap-2 rounded-md border border-mp-accent bg-mp-accent px-3 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
-                                            <Zap className="h-3.5 w-3.5" />
-                                            Préchauffer CDN
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={handlePurgeCache}
-                                            disabled={
-                                                !status.online ||
-                                                !status.purgeKeyConfigured ||
-                                                activeScriptId !== null ||
-                                                remoteJobs.hasActiveJob
-                                            }
-                                            className="flex items-center justify-center gap-2 rounded-md border border-red-500/30 bg-red-950/15 px-3 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
-                                            <RotateCw className="h-3.5 w-3.5" />
-                                            Purger le cache
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            <dl className="divide-y divide-mp-border text-sm">
+                                <ConfigRow label="URL du worker">
+                                    <span className="truncate font-mono text-xs" title={status.workerUrl}>
+                                        {status.workerUrl ? status.workerUrl.replace(/^https?:\/\//, '') : '—'}
+                                    </span>
+                                </ConfigRow>
+                                <ConfigRow label="Clé de purge du worker">
+                                    <StatusBadge tone={status.purgeKeyConfigured ? 'success' : 'warning'}>
+                                        {status.purgeKeyConfigured ? 'présente' : 'absente'}
+                                    </StatusBadge>
+                                </ConfigRow>
+                                <ConfigRow label="Purge du CDN de R2 (images remplacées)">
+                                    <StatusBadge
+                                        tone={status.cdnPurgeConfigured ? 'success' : 'warning'}
+                                        title="CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN et PUBLIC_R2_URL"
+                                    >
+                                        {status.cdnPurgeConfigured ? 'configurée' : 'non configurée'}
+                                    </StatusBadge>
+                                </ConfigRow>
+                                <ConfigRow label="Identifiants R2">
+                                    <StatusBadge tone={status.r2Configured ? 'success' : 'danger'}>
+                                        {status.r2Configured ? 'présents' : 'manquants'}
+                                    </StatusBadge>
+                                </ConfigRow>
+                            </dl>
                         ) : null}
-                    </section>
+                    </Card>
 
-                    {/* CARTE 2 : Politiques de Redimensionnement (Aesthetics/Explications) */}
-                    <section className="rounded-lg border border-mp-glass-border bg-mp-glass-solid p-5">
-                        <h2 className="flex items-center gap-2 border-b border-mp-glass-border pb-3 text-sm font-semibold text-mp-text-primary">
-                            <Info className="h-4 w-4 text-mp-accent" />
-                            Politique d'Optimisation du CDN
-                        </h2>
-
-                        <div className="space-y-3.5 mt-4">
-                            {/* Règle 1 */}
-                            <div className="flex gap-3 rounded-sm bg-mp-ui-black/10 p-3">
-                                <Cpu className="mt-0.5 h-4 w-4 shrink-0 text-mp-accent" />
-                                <div>
-                                    <h4 className="text-xs font-semibold text-mp-text-primary">
-                                        Plan Workers Free & CPU Limit
-                                    </h4>
-                                    <p className="mt-1 text-[11px] leading-relaxed text-mp-text-secondary">
-                                        Le redimensionnement d'images à la volée est une opération lourde. Le plan
-                                        gratuit de Cloudflare impose un budget de **10ms de CPU** par requête.
-                                    </p>
-                                    <p className="mt-1.5 text-[10px] text-mp-text-muted">
-                                        <strong>Conséquence :</strong> Les requêtes dépassant cette limite lèvent une
-                                        erreur 503 temporaire. Le Worker est optimisé pour rester sous les 10ms.
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Règle 2 */}
-                            <div className="flex gap-3 rounded-sm bg-mp-ui-black/10 p-3">
-                                <Server className="mt-0.5 h-4 w-4 shrink-0 text-mp-accent" />
-                                <div>
-                                    <h4 className="text-xs font-semibold text-mp-text-primary">
-                                        Bypass Automatique (Images &gt; 500 Ko / 2.5 MP)
-                                    </h4>
-                                    <p className="mt-1 text-[11px] leading-relaxed text-mp-text-secondary">
-                                        Toute image source stockée sur R2 qui pèse plus de **500 Ko** ou dont la
-                                        définition dépasse **2.5 Mégapixels** contourne automatiquement le
-                                        redimensionnement.
-                                    </p>
-                                    <p className="mt-1.5 text-[10px] text-mp-text-muted">
-                                        <strong>Conséquence :</strong> Elle est servie directement depuis le stockage R2
-                                        sans traitement (l'image s'affiche toujours, mais en taille originale).
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Règle 3 */}
-                            <div className="flex gap-3 rounded-sm bg-mp-ui-black/10 p-3">
-                                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-mp-accent" />
-                                <div>
-                                    <h4 className="text-xs font-semibold text-mp-text-primary">
-                                        Contournement WebP vs JPEG
-                                    </h4>
-                                    <p className="mt-1 text-[11px] leading-relaxed text-mp-text-secondary">
-                                        La bibliothèque `@cf-wasm/photon` exporte du WebP *sans perte* (lossless), ce
-                                        qui gonfle le poids des photos par 5 par rapport au JPEG d'origine.
-                                    </p>
-                                    <p className="mt-1.5 text-[10px] text-mp-text-muted">
-                                        <strong>Conséquence :</strong> Le Worker force un rendu en JPEG compressé de
-                                        haute qualité pour les requêtes d'images afin de conserver un poids extrêmement
-                                        optimisé.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
+                    {policy && (
+                        <Card title="Politique du worker">
+                            <dl className="divide-y divide-mp-border text-sm">
+                                <ConfigRow label="Redimensionnement">
+                                    jusqu'à {formatNumber(policy.sizeLimitKb)} Ko et{' '}
+                                    {formatNumber(policy.megapixelLimit)} Mpx
+                                </ConfigRow>
+                                <ConfigRow label="Largeurs servies">
+                                    <span className="font-mono text-xs">
+                                        {policy.widths.map((width) => `${width}`).join(' · ')} px
+                                    </span>
+                                </ConfigRow>
+                                <ConfigRow label="Budget CPU">{policy.cpuLimitMs} ms par requête</ConfigRow>
+                            </dl>
+                            <ul className="flex flex-col gap-2 text-sm text-mp-text-body">
+                                <li className="list-item">
+                                    Au-delà de {formatNumber(policy.sizeLimitKb)} Ko ou{' '}
+                                    {formatNumber(policy.megapixelLimit)} Mpx, le worker sert l'original sans le
+                                    redimensionner (limite CPU du plan gratuit). Les listes utilisent donc les{' '}
+                                    <code className="font-mono text-xs">-thumb.jpg</code> ou les versions web.
+                                </li>
+                                <li className="list-item">
+                                    Sortie toujours en JPEG : Photon ne produit que du WebP sans perte, environ 5 fois
+                                    plus lourd.
+                                </li>
+                                <li className="list-item">
+                                    Cache : <span className="font-mono text-xs">{policy.cachingMaxAge}</span>
+                                </li>
+                            </ul>
+                        </Card>
+                    )}
                 </div>
 
-                {/* COLONNE DROITE : Console de Script Interactive */}
-                <div className="flex flex-col gap-3 lg:sticky lg:top-16 lg:self-start">
+                <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-16 lg:self-start">
                     {remote ? (
                         remoteJobs.data ? (
                             <RemoteJobHistory
@@ -519,7 +381,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                                 onCancel={(job) => void remoteJobs.cancel(job)}
                             />
                         ) : (
-                            <p className="text-xs text-mp-text-muted">
+                            <p className="text-sm text-mp-text-muted">
                                 {remoteJobs.loadError ?? 'Chargement des jobs…'}
                             </p>
                         )
@@ -527,25 +389,25 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                         <>
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="min-w-0">
-                                    <div className="font-mono text-[11px] tracking-wider text-mp-text-muted uppercase">
-                                        Console CDN · {activeScriptId === 'warm-cache' ? 'Préchauffage' : 'Purge'}
-                                    </div>
-                                    <div className="truncate font-mono text-[10px] text-mp-text-secondary">
-                                        $ node scripts/r2/
+                                    <p className="text-sm font-medium text-mp-text-heading">
+                                        {activeScriptId === 'warm-cache' ? 'Préchauffage' : 'Purge'} · {selectedFolder}
+                                    </p>
+                                    <p className="truncate font-mono text-xs text-mp-text-muted">
+                                        node scripts/r2/
                                         {activeScriptId === 'warm-cache' ? 'warm-cache.mjs' : 'purge-cache.mjs'}{' '}
                                         {selectedFolder}
-                                    </div>
+                                    </p>
                                 </div>
-                                <button
-                                    type="button"
+                                <AdminButton
+                                    variant="ghost"
                                     onClick={() => {
                                         setRunNonce((n) => n + 1);
-                                        toast.info("Relancement de l'action...", { title: 'Console réinitialisée' });
+                                        toast.info("Relancement de l'action…", { title: 'Console réinitialisée' });
                                     }}
-                                    className="rounded-sm border border-mp-glass-border px-2 py-1 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent"
                                 >
-                                    ↻ Réexécuter
-                                </button>
+                                    <RotateCw className="h-4 w-4" aria-hidden />
+                                    Relancer
+                                </AdminButton>
                             </div>
                             <ScriptConsole
                                 runId={activeScriptId}
@@ -559,19 +421,27 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                             />
                         </>
                     ) : (
-                        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-mp-glass-border bg-mp-glass-solid/40 p-12 text-center">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-mp-accent/10 text-mp-accent">
-                                <Zap className="h-6 w-6" />
-                            </div>
-                            <h3 className="mt-4 text-sm font-semibold text-mp-text-primary">Console CDN inactive</h3>
-                            <p className="mt-2 max-w-[280px] text-xs leading-relaxed text-mp-text-secondary">
-                                Lancez une action de préchauffage ou de purge pour visualiser les logs et le traitement
-                                du cache en direct.
-                            </p>
+                        <div className="rounded-lg border border-dashed border-mp-border p-8 text-center text-sm text-mp-text-muted">
+                            La sortie du préchauffage ou de la purge s'affiche ici.
                         </div>
                     )}
                 </div>
             </div>
+        </div>
+    );
+}
+
+/** Nombre au format français (1,8 ; 500). */
+function formatNumber(value: number): string {
+    return value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+}
+
+/** Ligne libellé / valeur des cartes Configuration et Politique. */
+function ConfigRow({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="flex items-center justify-between gap-3 py-2">
+            <dt className="text-mp-text-muted">{label}</dt>
+            <dd className="flex min-w-0 justify-end text-right text-mp-text-body">{children}</dd>
         </div>
     );
 }

@@ -1,25 +1,25 @@
-import { useCallback, useEffect, useId, useState } from 'react';
-import {
-    Search,
-    Filter,
-    BookOpen,
-    Database,
-    Globe,
-    Image,
-    FileText,
-    FileCode,
-    AlertCircle,
-    RefreshCw,
-    ExternalLink,
-    Edit,
-    X,
-} from 'lucide-react';
+/**
+ * Liste des astrophotos de l'admin : lecture du catalogue (CSV AstroBin) et de sa complétude.
+ *
+ * Responsabilité : filtrer par ce qui manque, afficher un tableau sans défilement horizontal et, au clic sur une
+ * ligne, un tiroir avec la liste de contrôle de la photo et ses actions (éditer la fiche, retraiter la photo,
+ * ouvrir AstroBin). Le CSV n'est jamais édité ici (voir `.claude/rules/admin-api.md`).
+ */
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { BookOpen, Database, FileText, Globe, RefreshCw, X } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import AstroAnnotationCell from './AstroAnnotationCell';
 import AstroRefreshButton from './AstroRefreshButton';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
+import PageHeader from './PageHeader';
 import { useToast } from './Toast';
 import { WEB_IMAGES_CHANGED_EVENT } from './WebImagesReminder';
+import AdminButton, { adminButtonClasses } from './ui/AdminButton';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import Drawer from './ui/Drawer';
+import EffectHint from './ui/EffectHint';
+import FilterTabs from './ui/FilterTabs';
+import StatusBadge from './ui/StatusBadge';
 import {
     ANNOTATION_FILTERS,
     matchesAnnotationFilter,
@@ -27,6 +27,16 @@ import {
     type AnnotationFilter,
     type AnnotationInfo,
 } from '@/lib/admin/annotation-source';
+import {
+    ASTRO_LIST_FILTERS,
+    getAstroChecks,
+    getMissingAstroChecks,
+    matchesAstroListFilter,
+    parseAstroListFilter,
+    type AstroListFilter,
+} from '@/lib/admin/astro-completeness';
+import { formatDate, formatInteger } from '@/lib/admin/formats';
+import { normalizeForSearch } from '@/lib/admin/command-palette';
 
 interface CsvPhoto {
     ID: string;
@@ -66,10 +76,6 @@ interface CsvPhoto {
     draft?: boolean;
 }
 
-function isAnnotationFilter(value: string): value is AnnotationFilter {
-    return value in ANNOTATION_FILTERS;
-}
-
 export default function AstroPhotosPanel({ remote = false }: { remote?: boolean }) {
     return (
         <AdminProviders>
@@ -78,20 +84,22 @@ export default function AstroPhotosPanel({ remote = false }: { remote?: boolean 
     );
 }
 
+type AnnotationOriginFilter = 'all' | AnnotationFilter;
+
 function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
     const toast = useToast();
     const [photos, setPhotos] = useState<CsvPhoto[]>([]);
     const [loading, setLoading] = useState(false);
-
-    // Selected photo for editing modal
-    const [selectedPhoto, setSelectedPhoto] = useState<CsvPhoto | null>(null);
-
-    // Filter states
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [editedPhoto, setEditedPhoto] = useState<CsvPhoto | null>(null);
     const [search, setSearch] = useState('');
     // POURQUOI : la liste « À faire » du tableau de bord ouvre la vue déjà filtrée (`?filtre=missing-wiki`).
-    const [statusFilter, setStatusFilter] = useState(() =>
-        typeof window === 'undefined' ? 'all' : (new URLSearchParams(window.location.search).get('filtre') ?? 'all'),
+    const [filter, setFilter] = useState<AstroListFilter>(() =>
+        typeof window === 'undefined'
+            ? 'all'
+            : parseAstroListFilter(new URLSearchParams(window.location.search).get('filtre')),
     );
+    const [annotationOrigin, setAnnotationOrigin] = useState<AnnotationOriginFilter>('all');
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -114,432 +122,262 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
         return () => window.removeEventListener(WEB_IMAGES_CHANGED_EVENT, reload);
     }, [load]);
 
-    // Calculate metadata statistics
-    const totalCount = photos.length;
-    const rawCount = photos.filter((p) => p.hasRaw).length;
-    const miniCount = photos.filter((p) => p.hasMini).length;
-    const altCount = photos.filter((p) => p.hasAlt).length;
-    const wikiCount = photos.filter((p) => p.hasWiki).length;
-    const detailsCount = photos.filter((p) => p.hasDetails).length;
-    const seoCount = photos.filter((p) => p.hasSeo).length;
-    const annotationCount = photos.filter((p) => p.hasAnnotation).length;
-    const annotationFilterCounts = Object.fromEntries(
-        (Object.keys(ANNOTATION_FILTERS) as AnnotationFilter[]).map((filter) => [
-            filter,
-            photos.filter((p) => matchesAnnotationFilter(p, filter)).length,
-        ]),
-    ) as Record<AnnotationFilter, number>;
-    const miroirsAnnotationCount = annotationFilterCounts['annotation-miroirs'];
+    const searched = useMemo(() => {
+        const query = normalizeForSearch(search.trim());
+        return photos.filter((photo) => {
+            if (annotationOrigin !== 'all' && !matchesAnnotationFilter(photo, annotationOrigin)) return false;
+            if (!query) return true;
+            return [photo.ID, photo.Title, photo.Type, photo.Constellation].some((field) =>
+                normalizeForSearch(field ?? '').includes(query),
+            );
+        });
+    }, [photos, search, annotationOrigin]);
+    const visible = searched.filter((photo) => matchesAstroListFilter(photo, filter));
+    const missingSeo = photos.filter((photo) => !photo.hasSeo).length;
+    const selected = photos.find((photo) => photo.ID === selectedId) ?? null;
 
-    // Filtered data calculation
-    const filteredPhotos = photos.filter((p) => {
-        // Search filter
-        const query = search.toLowerCase().trim();
-        const matchesSearch =
-            !query ||
-            p.ID.includes(query) ||
-            p.Title.toLowerCase().includes(query) ||
-            p.Type.toLowerCase().includes(query) ||
-            p.Constellation.toLowerCase().includes(query);
+    const tabs = ASTRO_LIST_FILTERS.map(({ id, label }) => ({
+        value: id,
+        label,
+        count: searched.filter((photo) => matchesAstroListFilter(photo, id)).length,
+    }));
 
-        if (!matchesSearch) return false;
-
-        // Status filters
-        if (statusFilter === 'missing-raw') return !p.hasRaw;
-        if (statusFilter === 'missing-mini') return !p.hasMini;
-        if (statusFilter === 'missing-annotation') return !p.hasAnnotation;
-        if (statusFilter === 'missing-alt') return !p.hasAlt;
-        if (statusFilter === 'missing-wiki') return !p.hasWiki;
-        if (statusFilter === 'missing-details') return !p.hasDetails;
-        if (statusFilter === 'missing-seo') return !p.hasSeo;
-        if (isAnnotationFilter(statusFilter)) return matchesAnnotationFilter(p, statusFilter);
-
-        return true;
-    });
-
-    const handleStatClick = (filterType: string) => {
-        setStatusFilter((prev) => (prev === filterType ? 'all' : filterType));
-    };
+    const columns: DataTableColumn<CsvPhoto>[] = [
+        {
+            id: 'title',
+            header: 'Photo',
+            sortValue: (photo) => photo.Title,
+            cell: (photo) => (
+                <div className="flex min-w-0 flex-col">
+                    <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-medium text-mp-text-heading">{photo.Title}</span>
+                        {photo.draft && <StatusBadge tone="muted">brouillon</StatusBadge>}
+                    </span>
+                    <span className="font-mono text-xs text-mp-text-muted">{photo.ID}</span>
+                </div>
+            ),
+            className: 'max-w-0 w-1/3',
+        },
+        {
+            id: 'type',
+            header: 'Type',
+            sortValue: (photo) => photo.Type,
+            cell: (photo) => <span className="line-clamp-2 text-mp-text-body">{photo.Type || '–'}</span>,
+            className: 'hidden md:table-cell',
+        },
+        {
+            id: 'constellation',
+            header: 'Constellation',
+            sortValue: (photo) => photo.Constellation,
+            cell: (photo) => <span className="text-mp-text-body">{photo.Constellation || '–'}</span>,
+            className: 'hidden lg:table-cell',
+        },
+        {
+            id: 'uploaded',
+            header: 'Envoyée',
+            sortValue: (photo) => photo.Uploaded,
+            cell: (photo) => (
+                <time dateTime={photo.Uploaded} className="whitespace-nowrap text-mp-text-muted">
+                    {formatDate(photo.Uploaded) || photo.Uploaded.slice(0, 10)}
+                </time>
+            ),
+        },
+        {
+            id: 'completeness',
+            header: 'Complétude',
+            sortValue: (photo) => getMissingAstroChecks(photo).length,
+            cell: (photo) => {
+                const missing = getMissingAstroChecks(photo);
+                return missing.length === 0 ? (
+                    <StatusBadge tone="success">complète</StatusBadge>
+                ) : (
+                    <span title={missing.map((check) => check.label).join(', ')}>
+                        <StatusBadge tone="warning">
+                            {missing.length === 1 ? missing[0].label : `${missing.length} manques`}
+                        </StatusBadge>
+                    </span>
+                );
+            },
+        },
+    ];
 
     return (
-        <div className="flex flex-col gap-5 pb-12">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 className="font-serif text-xl font-bold text-mp-text-heading">Gestion Astrophotographies</h1>
-                    <p className="mt-0.5 text-xs text-mp-text-muted">
-                        Pilotez le catalogue astronomique, modifiez les fiches de métadonnées et suivez la complétude du
-                        site.
-                    </p>
-                </div>
-                <a
-                    href="/admin/astrophotos/importer"
-                    className="flex min-h-touch items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/10 hover:opacity-90"
-                >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Importer depuis AstroBin
-                </a>
-            </div>
+        <div className="flex flex-col gap-5">
+            <PageHeader
+                page="astrophotos"
+                meta={<span className="font-mono">{formatInteger(photos.length)} photos</span>}
+                actions={
+                    <>
+                        <AdminButton variant="ghost" onClick={() => void load()} disabled={loading}>
+                            {loading ? 'Lecture…' : 'Actualiser'}
+                        </AdminButton>
+                        <a href="/admin/astrophotos/importer" className={adminButtonClasses('primary')}>
+                            Importer depuis AstroBin
+                        </a>
+                    </>
+                }
+            />
 
-            {/* Coverage Statistics Cards Grid */}
-            <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-9">
-                <PipelineStat
-                    label="Entrées CSV"
-                    value={totalCount}
-                    total={totalCount}
-                    icon={FileCode}
-                    active={statusFilter === 'all'}
-                    onClick={() => setStatusFilter('all')}
-                />
-                <PipelineStat
-                    label="Raws présents"
-                    value={rawCount}
-                    total={totalCount}
-                    icon={Image}
-                    active={statusFilter === 'missing-raw'}
-                    onClick={() => handleStatClick('missing-raw')}
-                    accentColor="emerald"
-                />
-                <PipelineStat
-                    label="Minis générés"
-                    value={miniCount}
-                    total={totalCount}
-                    icon={Image}
-                    active={statusFilter === 'missing-mini'}
-                    onClick={() => handleStatClick('missing-mini')}
-                    accentColor="emerald"
-                />
-                <PipelineStat
-                    label="Annotations"
-                    value={annotationCount}
-                    total={totalCount}
-                    icon={FileCode}
-                    active={statusFilter === 'missing-annotation'}
-                    onClick={() => handleStatClick('missing-annotation')}
-                    accentColor="emerald"
-                />
-                <PipelineStat
-                    label="Calques Miroirs"
-                    value={miroirsAnnotationCount}
-                    total={totalCount}
-                    icon={FileCode}
-                    active={statusFilter === 'annotation-not-miroirs'}
-                    onClick={() => handleStatClick('annotation-not-miroirs')}
-                    accentColor="emerald"
-                />
-                <PipelineStat
-                    label="Alts saisis"
-                    value={altCount}
-                    total={totalCount}
-                    icon={FileText}
-                    active={statusFilter === 'missing-alt'}
-                    onClick={() => handleStatClick('missing-alt')}
-                    accentColor="emerald"
-                />
-                <PipelineStat
-                    label="Wikis reliés"
-                    value={wikiCount}
-                    total={totalCount}
-                    icon={BookOpen}
-                    active={statusFilter === 'missing-wiki'}
-                    onClick={() => handleStatClick('missing-wiki')}
-                    accentColor="emerald"
-                />
-                <PipelineStat
-                    label="Fiches tech."
-                    value={detailsCount}
-                    total={totalCount}
-                    icon={Database}
-                    active={statusFilter === 'missing-details'}
-                    onClick={() => handleStatClick('missing-details')}
-                    accentColor="emerald"
-                />
-                <PipelineStat
-                    label="Descr. SEO"
-                    value={seoCount}
-                    total={totalCount}
-                    icon={Globe}
-                    active={statusFilter === 'missing-seo'}
-                    onClick={() => handleStatClick('missing-seo')}
-                    accentColor="emerald"
-                />
-            </section>
-
-            {!loading && seoCount < totalCount && (
+            {!loading && missingSeo > 0 && (
                 <ClaudeCodeNotice
-                    message={`${totalCount - seoCount} photo(s) sans description SEO`}
+                    message={`${missingSeo} photo(s) sans description SEO`}
                     commands={['/generate-seo astro']}
                 />
             )}
 
-            {/* Central Controls: Search & Fast Filter dropdown */}
-            <div className="flex flex-col items-stretch justify-between gap-3 rounded-xl border border-mp-glass-border bg-mp-glass-solid/20 p-3.5 sm:flex-row sm:items-center">
-                <div className="relative max-w-lg flex-1">
-                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-mp-text-muted" />
+            <div className="flex flex-col gap-3 md:flex-row md:items-end">
+                <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-mp-text-muted">
+                    Rechercher
                     <input
-                        type="text"
-                        placeholder="Rechercher par titre, ID, constellation, type..."
+                        type="search"
+                        placeholder="Titre, ID, type, constellation"
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="admin-input w-full border-mp-glass-border bg-mp-ui-black/40 pl-9 text-xs focus:border-mp-accent"
+                        onChange={(event) => setSearch(event.target.value)}
+                        className="admin-input min-h-touch lg:min-h-9"
                     />
-                </div>
-                <div className="flex items-center gap-2">
-                    <Filter className="h-3.5 w-3.5 shrink-0 text-mp-text-muted" />
+                </label>
+                <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
+                    Origine du calque
                     <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="admin-input min-w-[200px] border-mp-glass-border bg-mp-ui-black/40 text-xs"
+                        value={annotationOrigin}
+                        onChange={(event) => setAnnotationOrigin(event.target.value as AnnotationOriginFilter)}
+                        className="admin-input min-h-touch lg:min-h-9"
                     >
-                        <option value="all">Tout afficher ({totalCount})</option>
-                        <option value="missing-raw">⚠️ Raws manquants ({totalCount - rawCount})</option>
-                        <option value="missing-mini">🖼️ Minis manquants ({totalCount - miniCount})</option>
-                        <option value="missing-annotation">
-                            🎨 Annotations manquantes ({totalCount - annotationCount})
-                        </option>
-                        {(Object.keys(ANNOTATION_FILTERS) as AnnotationFilter[]).map((filter) => (
-                            <option key={filter} value={filter}>
-                                🎨 {ANNOTATION_FILTERS[filter]} ({annotationFilterCounts[filter]})
+                        <option value="all">Toutes</option>
+                        {(Object.keys(ANNOTATION_FILTERS) as AnnotationFilter[]).map((key) => (
+                            <option key={key} value={key}>
+                                {ANNOTATION_FILTERS[key]}
                             </option>
                         ))}
-                        <option value="missing-alt">✍️ Alts manquants ({totalCount - altCount})</option>
-                        <option value="missing-wiki">🌐 Wikis manquants ({totalCount - wikiCount})</option>
-                        <option value="missing-details">
-                            🔧 Fiches tech. manquantes ({totalCount - detailsCount})
-                        </option>
-                        <option value="missing-seo">🔍 SEO manquants ({totalCount - seoCount})</option>
                     </select>
-                </div>
+                </label>
             </div>
 
-            <section className="overflow-hidden rounded-xl border border-mp-glass-border bg-mp-glass-solid/40 shadow-lg">
-                <header className="flex items-center justify-between border-b border-mp-glass-border bg-mp-glass-solid/60 px-4 py-3">
-                    <h2 className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-mp-text-secondary uppercase">
-                        <span>Catalogue d'Astrophotographies</span>
-                        <span className="h-1.5 w-1.5 rounded-full bg-mp-text-muted" />
-                        <span className="text-mp-accent">
-                            {filteredPhotos.length} / {photos.length} photos
-                        </span>
-                    </h2>
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={load}
-                            disabled={loading}
-                            className="flex items-center gap-1.5 rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary transition-colors hover:border-mp-accent hover:text-mp-accent disabled:opacity-50"
-                        >
-                            <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
-                            {loading ? 'Rechargement…' : 'Rafraîchir'}
-                        </button>
-                    </div>
-                </header>
-                <div className="scrollbar-thin overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-xs">
-                        <thead className="bg-mp-glass-solid/20 text-[10px] tracking-wider text-mp-text-muted uppercase">
-                            <tr className="border-b border-mp-glass-border">
-                                <th className="px-4 py-3">ID</th>
-                                <th className="px-4 py-3">Titre</th>
-                                <th className="px-4 py-3">Type</th>
-                                <th className="px-4 py-3">Constellation</th>
-                                <th className="px-4 py-3">Téléversé</th>
-                                <th className="px-3 py-3 text-center">Raw</th>
-                                <th className="px-3 py-3 text-center">Mini</th>
-                                <th className="px-3 py-3">Annotation</th>
-                                <th className="px-3 py-3 text-center">Alt</th>
-                                <th className="px-3 py-3 text-center">Wiki</th>
-                                <th className="px-3 py-3 text-center">Tech</th>
-                                <th className="px-3 py-3 text-center">SEO</th>
-                                <th className="px-4 py-3 pr-6 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-mp-glass-border/40">
-                            {filteredPhotos.map((p) => (
-                                <tr key={p.ID} className="transition-colors hover:bg-mp-accent/5">
-                                    <td className="px-4 py-2.5 font-mono text-mp-text-muted">{p.ID}</td>
-                                    <td
-                                        className="max-w-xs cursor-pointer truncate px-4 py-2.5 font-semibold text-mp-text-primary transition-colors hover:text-mp-accent"
-                                        title="Cliquez pour éditer"
-                                        onClick={() => setSelectedPhoto(p)}
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <span className="truncate">{p.Title}</span>
-                                            {p.draft && (
-                                                <span className="inline-flex shrink-0 items-center rounded-full border border-yellow-500/30 bg-yellow-500/10 px-1.5 py-0.5 text-[9px] font-medium text-yellow-500">
-                                                    Brouillon
-                                                </span>
-                                            )}
-                                        </div>
-                                    </td>
-                                    <td
-                                        className="max-w-[120px] truncate px-4 py-2.5 text-mp-text-secondary"
-                                        title={p.Type}
-                                    >
-                                        {p.Type}
-                                    </td>
-                                    <td className="px-4 py-2.5 text-mp-text-secondary">{p.Constellation}</td>
-                                    <td className="px-4 py-2.5 font-mono text-mp-text-muted">
-                                        {p.Uploaded.slice(0, 10)}
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                        <StatusDot ok={p.hasRaw} title={p.rawPath} label="RAW" />
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                        <StatusDot ok={p.hasMini} title={p.miniPath} label="Mini" />
-                                    </td>
-                                    <td className="px-3 py-2.5">
-                                        <AstroAnnotationCell
-                                            hasAnnotation={p.hasAnnotation}
-                                            annotation={p.annotation}
-                                            annotationRun={p.annotationRun}
-                                            annotationRunCount={p.annotationRunCount}
-                                            annotationPath={p.annotationPath}
-                                        />
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                        <StatusDot ok={p.hasAlt} label="Alt text" />
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                        <StatusDot ok={p.hasWiki} label="Wikipédia" />
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                        <StatusDot ok={p.hasDetails} label="Fiche technique" />
-                                    </td>
-                                    <td className="px-3 py-2.5 text-center">
-                                        <StatusDot ok={p.hasSeo} label="Description SEO" />
-                                    </td>
-                                    <td className="px-4 py-2.5 pr-6">
-                                        <div className="flex items-center justify-end gap-3.5">
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedPhoto(p)}
-                                                className="inline-flex items-center gap-1 text-xs font-semibold text-mp-accent transition-colors hover:text-mp-accent-hover"
-                                                title="Éditer les métadonnées"
-                                            >
-                                                <Edit className="h-3 w-3 shrink-0" />
-                                                <span>Éditer</span>
-                                            </button>
-                                            {p.Url && (
-                                                <a
-                                                    href={p.Url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-1 text-mp-text-muted transition-colors hover:text-mp-accent"
-                                                    title="Ouvrir sur Astrobin"
-                                                >
-                                                    <ExternalLink className="h-3 w-3 shrink-0" />
-                                                </a>
-                                            )}
-                                            <AstroRefreshButton photoId={p.ID} title={p.Title} remote={remote} />
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                            {filteredPhotos.length === 0 && (
-                                <tr>
-                                    <td colSpan={13} className="px-4 py-12 text-center text-xs text-mp-text-muted">
-                                        <AlertCircle className="mx-auto mb-2.5 h-8 w-8 text-mp-text-muted/60" />
-                                        Aucun enregistrement ne correspond aux critères de recherche ou de filtrage.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+            <FilterTabs value={filter} onChange={setFilter} tabs={tabs} label="Filtrer les astrophotos" />
 
-            {/* Premium Metadata Editor Modal */}
-            {selectedPhoto && (
-                <MetadataEditorModal photo={selectedPhoto} onClose={() => setSelectedPhoto(null)} onSave={load} />
+            <DataTable
+                caption="Astrophotos du catalogue AstroBin"
+                columns={columns}
+                rows={visible}
+                getRowId={(photo) => photo.ID}
+                onRowSelect={(photo) => setSelectedId(photo.ID)}
+                selectedId={selectedId}
+                rowLabel={(photo) => `Ouvrir ${photo.Title}`}
+                empty={loading ? 'Lecture du catalogue…' : 'Aucune photo ne correspond.'}
+            />
+
+            <Drawer
+                open={selected !== null}
+                onClose={() => setSelectedId(null)}
+                title={selected?.Title ?? ''}
+                subtitle={selected ? `${selected.ID} · ${selected.Type || 'type inconnu'}` : undefined}
+                size="lg"
+                footer={selected ? renderPhotoActions(selected, remote, () => setEditedPhoto(selected)) : undefined}
+            >
+                {selected && <PhotoDetails photo={selected} />}
+            </Drawer>
+
+            {editedPhoto && (
+                <MetadataEditorModal photo={editedPhoto} onClose={() => setEditedPhoto(null)} onSave={load} />
             )}
         </div>
     );
 }
 
-function PipelineStat({
-    label,
-    value,
-    total,
-    icon: Icon,
-    active,
-    onClick,
-    accentColor = 'accent',
-}: {
-    label: string;
-    value: number;
-    total: number;
-    icon: React.ComponentType<any>;
-    active: boolean;
-    onClick: () => void;
-    accentColor?: 'accent' | 'emerald';
-}) {
-    const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
-
-    // POURQUOI : On applique des couleurs de barre de complétude dynamiques et haut de gamme.
-    // - Vert/Gold (100%) : complétude totale.
-    // - Orange (0% < complétude < 100%) : s'il manque des données (ex. annotations, miniatures).
-    // - Rouge (0%) : si aucune donnée n'est présente (value === 0).
-    let barBgClass: string;
-    let percentColorClass: string;
-
-    if (value === 0) {
-        barBgClass = 'bg-red-500';
-        percentColorClass = 'text-red-400 font-semibold';
-    } else if (value < total) {
-        barBgClass = 'bg-orange-500';
-        percentColorClass = 'text-orange-400 font-semibold';
-    } else {
-        barBgClass = active ? 'bg-mp-accent' : accentColor === 'emerald' ? 'bg-emerald-400' : 'bg-mp-accent';
-        percentColorClass = active ? 'text-mp-accent font-semibold' : 'text-emerald-400 font-semibold';
-    }
-
+// POURQUOI une fonction de rendu et non un composant : elle est rappelée à chaque rendu du panneau sans
+// démonter les boutons (dont l'état « lancement en cours » du retraitement).
+function renderPhotoActions(photo: CsvPhoto, remote: boolean, onEdit: () => void) {
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            className={`flex cursor-pointer flex-col rounded-xl border p-4 text-left transition-all duration-200 ${
-                active
-                    ? 'border-mp-accent bg-mp-accent/10 shadow-lg ring-1 shadow-mp-accent/5 ring-mp-accent/30'
-                    : 'border-mp-glass-border bg-mp-glass-solid/40 hover:border-mp-glass-hover-border hover:bg-mp-glass-solid/65'
-            }`}
-        >
-            <div className="flex w-full items-center justify-between gap-2">
-                <span className="truncate font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
-                    {label}
-                </span>
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-mp-accent' : 'text-mp-text-muted'}`} />
+        <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+                <AdminButton variant="primary" onClick={onEdit}>
+                    Éditer la fiche
+                </AdminButton>
+                <AstroRefreshButton photoId={photo.ID} title={photo.Title} remote={remote} />
+                {photo.Url && (
+                    <a href={photo.Url} className={adminButtonClasses('ghost')}>
+                        AstroBin<span aria-hidden="true">&nbsp;↗</span>
+                    </a>
+                )}
             </div>
-
-            <div className="mt-2 flex items-baseline gap-1.5">
-                <span className="font-serif text-2xl font-bold text-mp-text-heading">{value}</span>
-                <span className="text-[10px] text-mp-text-muted">/ {total}</span>
-            </div>
-
-            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-mp-ui-black/60">
-                <div
-                    className={`h-full transition-all duration-500 ${barBgClass}`}
-                    style={{ width: `${percentage}%` }}
-                />
-            </div>
-
-            <div className="mt-1 flex w-full items-center justify-between text-[10px] text-mp-text-muted">
-                <span>Complétude</span>
-                <span className={percentColorClass}>{percentage}%</span>
-            </div>
-        </button>
+            <EffectHint
+                effects={
+                    remote
+                        ? [
+                              'Retraiter : job GitHub Actions',
+                              'médias, calque, miniature, versions web',
+                              'commit sur dev',
+                          ]
+                        : ['Retraiter : ouvre l’importeur pré-rempli']
+                }
+            />
+        </div>
     );
 }
 
-function StatusDot({ ok, title, label }: { ok: boolean; title?: string; label?: string }) {
+function PhotoDetails({ photo }: { photo: CsvPhoto }) {
     return (
-        <span
-            title={title || (ok ? `${label} présent` : `${label} manquant`)}
-            className={`inline-flex h-5 w-5 items-center justify-center rounded-full border transition-all ${
-                ok
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                    : 'border-red-500/20 bg-red-500/10 text-red-400'
-            }`}
-        >
-            <span className={`h-1.5 w-1.5 rounded-full ${ok ? 'bg-emerald-400' : 'bg-red-400'}`} />
-        </span>
+        <div className="flex flex-col gap-6">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+                <dt className="text-mp-text-muted">Constellation</dt>
+                <dd className="text-mp-text-heading">{photo.Constellation || '–'}</dd>
+                <dt className="text-mp-text-muted">Envoyée sur AstroBin</dt>
+                <dd className="text-mp-text-heading">{formatDate(photo.Uploaded) || photo.Uploaded}</dd>
+                <dt className="text-mp-text-muted">Dossier</dt>
+                <dd className="font-mono text-mp-text-heading">{photo.year || '–'}</dd>
+                <dt className="text-mp-text-muted">Calque</dt>
+                <dd>
+                    <AstroAnnotationCell
+                        hasAnnotation={photo.hasAnnotation}
+                        annotation={photo.annotation}
+                        annotationRun={photo.annotationRun}
+                        annotationRunCount={photo.annotationRunCount}
+                        annotationPath={photo.annotationPath}
+                    />
+                </dd>
+            </dl>
+
+            <section aria-labelledby={`checks-${photo.ID}`} className="flex flex-col gap-2">
+                <h3 id={`checks-${photo.ID}`} className="font-sans text-sm font-semibold text-mp-text-heading">
+                    Liste de contrôle
+                </h3>
+                <ul className="flex flex-col divide-y divide-mp-border-light">
+                    {getAstroChecks(photo).map((check) => (
+                        <li key={check.id} className="flex items-start gap-3 py-2">
+                            <span className="w-20 shrink-0">
+                                <StatusBadge tone={check.ok ? 'success' : 'warning'}>
+                                    {check.ok ? 'ok' : 'manque'}
+                                </StatusBadge>
+                            </span>
+                            <div className="flex min-w-0 flex-col">
+                                <span className="text-sm text-mp-text-heading">{check.label}</span>
+                                {!check.ok && <span className="text-xs text-mp-text-muted">{check.fix}</span>}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+
+            {(photo.altText || photo.seoDesc || photo.wikiDesc) && (
+                <section aria-labelledby={`texts-${photo.ID}`} className="flex flex-col gap-3">
+                    <h3 id={`texts-${photo.ID}`} className="font-sans text-sm font-semibold text-mp-text-heading">
+                        Textes
+                    </h3>
+                    {photo.altText && <TextExcerpt label="Alt" text={photo.altText} />}
+                    {photo.seoDesc && <TextExcerpt label="Description SEO" text={photo.seoDesc} />}
+                    {photo.wikiDesc && <TextExcerpt label="Wikipedia" text={photo.wikiDesc} />}
+                </section>
+            )}
+        </div>
+    );
+}
+
+function TextExcerpt({ label, text }: { label: string; text: string }) {
+    return (
+        <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-mp-text-muted">{label}</span>
+            <p className="line-clamp-4 text-sm text-mp-text-body">{text}</p>
+        </div>
     );
 }
 
@@ -935,7 +773,7 @@ function MetadataEditorModal({ photo, onClose, onSave }: MetadataEditorModalProp
                         type="button"
                         onClick={handleSave}
                         disabled={saving}
-                        className="flex items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent px-5 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/15 transition-colors hover:opacity-90 disabled:opacity-50"
+                        className="flex items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent-strong px-5 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/15 transition-colors hover:opacity-90 disabled:opacity-50"
                     >
                         {saving ? (
                             <>
@@ -969,7 +807,7 @@ function TabButton({
             onClick={onClick}
             className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-all ${
                 active
-                    ? 'border-mp-accent bg-mp-accent/5 text-mp-accent'
+                    ? 'border-mp-accent bg-mp-accent/5 text-mp-accent-strong'
                     : 'border-transparent text-mp-text-muted hover:border-mp-glass-hover-border hover:text-mp-text-secondary'
             }`}
         >

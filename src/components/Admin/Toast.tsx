@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { recordActivity } from '@/lib/admin/activity-log';
 
 export type ToastTone = 'success' | 'error' | 'info';
 
@@ -67,6 +68,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 durationMs,
             };
             setToasts((prev) => [...prev, item]);
+            // POURQUOI : une erreur disparaît au bout de 6 s ; le centre d'activité la garde pour la relire.
+            if (tone === 'error') {
+                recordActivity({
+                    tone: 'error',
+                    title: input.title ?? 'Erreur',
+                    detail: input.message,
+                    href: window.location.pathname + window.location.search,
+                });
+            }
             if (durationMs > 0) {
                 const handle = setTimeout(() => dismiss(id), durationMs);
                 timers.current.set(id, handle);
@@ -133,7 +143,8 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
             : tone === 'error'
               ? 'border-mp-astro-red/50 bg-mp-astro-red/15 text-mp-text-primary'
               : 'border-mp-glass-border bg-mp-glass-solid text-mp-text-primary';
-    const dot = tone === 'success' ? 'bg-mp-accent' : tone === 'error' ? 'bg-mp-astro-red' : 'bg-mp-text-secondary';
+    const dot =
+        tone === 'success' ? 'bg-mp-accent-strong' : tone === 'error' ? 'bg-mp-astro-red' : 'bg-mp-text-secondary';
 
     return (
         <div

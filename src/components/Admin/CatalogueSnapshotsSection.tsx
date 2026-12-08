@@ -5,8 +5,15 @@
  * génération. Contrairement aux autres pipelines de la page, ces données sont des fichiers du dépôt,
  * pas des tables Turso : elles n'atteignent la production qu'après un commit.
  */
-
+import { Play } from 'lucide-react';
 import type { CatalogueSnapshotStatus } from '@/lib/admin/catalogue-snapshots';
+import { formatBytes } from '@/lib/admin/format-bytes';
+import { formatDate, formatInteger, formatRelative } from '@/lib/admin/formats';
+import AdminButton from './ui/AdminButton';
+import Card from './ui/Card';
+import EffectHint from './ui/EffectHint';
+import StatTile from './ui/StatTile';
+import StatusBadge from './ui/StatusBadge';
 
 interface Props {
     status: CatalogueSnapshotStatus;
@@ -14,81 +21,49 @@ interface Props {
     isDisabled: boolean;
     /** Lance la génération avec ces arguments. */
     onGenerate: (args: string[]) => void;
-    formatBytes: (bytes: number) => string;
-    formatDate: (date: string) => string;
 }
 
-export default function CatalogueSnapshotsSection({ status, isDisabled, onGenerate, formatBytes, formatDate }: Props) {
+export default function CatalogueSnapshotsSection({ status, isDisabled, onGenerate }: Props) {
     const hasMissingCatalogues = status.missing.length > 0;
 
     return (
-        <section className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div className="flex flex-col gap-1">
-                    <h2 className="font-serif text-lg font-light text-mp-text-primary">Catalogues du ciel profond</h2>
-                    <p className="max-w-2xl text-xs leading-relaxed text-mp-text-secondary">
-                        Fichiers du dépôt, pas des tables Turso. Après une génération, committez{' '}
-                        <code className="font-mono text-mp-accent">src/data/catalogues/</code> : la production ne les
-                        utilise qu'une fois déployés.
-                    </p>
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                    <button
-                        type="button"
-                        disabled={isDisabled || !hasMissingCatalogues}
-                        onClick={() => onGenerate(['--missing'])}
-                        className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50"
-                    >
-                        ▶ Générer les manquants
-                    </button>
-                    <button
-                        type="button"
-                        disabled={isDisabled}
-                        onClick={() => onGenerate([])}
-                        className="rounded-md border border-mp-glass-border px-4 py-2 text-xs font-semibold text-mp-text-primary hover:bg-mp-ui-black/20 disabled:opacity-50"
-                    >
-                        Tout régénérer
-                    </button>
-                </div>
+        <Card
+            title="Catalogues du ciel profond"
+            action={
+                hasMissingCatalogues ? (
+                    <StatusBadge tone="warning">{status.missing.length} sans instantané</StatusBadge>
+                ) : (
+                    <StatusBadge tone="success">tous servis par un instantané</StatusBadge>
+                )
+            }
+        >
+            <p className="text-sm text-mp-text-body">
+                Fichiers du dépôt, pas des tables Turso. Après une génération, committe{' '}
+                <code className="font-mono text-mp-accent-strong">src/data/catalogues/</code> : la production ne les
+                utilise qu’une fois déployés.
+            </p>
+
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatTile label="Générés" value={`${status.generatedCount} / ${status.totalCount}`} />
+                <StatTile label="Entrées" value={formatInteger(status.entryCount)} />
+                <StatTile label="Poids" value={formatBytes(status.sizeBytes)} />
+                <StatTile
+                    label="Dernière génération"
+                    value={status.lastGeneratedAt ? formatDate(status.lastGeneratedAt) : 'Jamais'}
+                    hint={status.lastGeneratedAt ? formatRelative(status.lastGeneratedAt) : undefined}
+                />
             </div>
 
-            <dl className="grid grid-cols-2 gap-4 border-t border-mp-glass-border/40 pt-4 md:grid-cols-4">
-                <div>
-                    <dt className="font-mono text-[10px] text-mp-text-muted uppercase">Générés</dt>
-                    <dd className="mt-1 font-serif text-2xl font-light text-mp-accent">
-                        {status.generatedCount} / {status.totalCount}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="font-mono text-[10px] text-mp-text-muted uppercase">Entrées</dt>
-                    <dd className="mt-1 font-serif text-2xl font-light text-mp-text-primary">
-                        {status.entryCount.toLocaleString('fr-FR')}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="font-mono text-[10px] text-mp-text-muted uppercase">Poids</dt>
-                    <dd className="mt-1 font-serif text-2xl font-light text-mp-text-primary">
-                        {formatBytes(status.sizeBytes)}
-                    </dd>
-                </div>
-                <div>
-                    <dt className="font-mono text-[10px] text-mp-text-muted uppercase">Dernière génération</dt>
-                    <dd className="mt-1 text-xs text-mp-text-primary">
-                        {status.lastGeneratedAt ? formatDate(status.lastGeneratedAt) : 'Jamais'}
-                    </dd>
-                </div>
-            </dl>
-
             {hasMissingCatalogues ? (
-                <div className="flex flex-col gap-2 border-t border-mp-glass-border/40 pt-4">
-                    <p className="text-xs text-mp-text-secondary">
+                <div className="flex flex-col gap-2">
+                    <p className="text-sm text-mp-text-body">
                         Encore servis en direct par les routes amont (CDS ou miroirs) :
                     </p>
                     <ul className="flex flex-wrap gap-1.5">
                         {status.missing.map((catalogue) => (
                             <li
                                 key={catalogue.slug}
-                                className="rounded-md border border-mp-glass-border/60 px-2 py-0.5 font-mono text-[10px] text-mp-text-secondary"
+                                className="rounded-md border border-mp-border px-2 py-0.5 font-mono text-xs text-mp-text-body"
                             >
                                 {catalogue.shortName}
                             </li>
@@ -96,11 +71,30 @@ export default function CatalogueSnapshotsSection({ status, isDisabled, onGenera
                     </ul>
                 </div>
             ) : (
-                <p className="border-t border-mp-glass-border/40 pt-4 text-xs text-mp-text-secondary">
-                    Tous les catalogues sont servis par leur instantané : le site ne dépend plus du CDS ni de ses
-                    miroirs pour ces listes.
+                <p className="text-sm text-mp-text-muted">
+                    Le site ne dépend plus du CDS ni de ses miroirs pour ces listes.
                 </p>
             )}
-        </section>
+
+            <div className="flex flex-wrap items-start gap-6 border-t border-mp-border pt-3">
+                <div className="flex flex-col items-start gap-1.5">
+                    <AdminButton
+                        variant={hasMissingCatalogues ? 'primary' : 'secondary'}
+                        disabled={isDisabled || !hasMissingCatalogues}
+                        onClick={() => onGenerate(['--missing'])}
+                    >
+                        <Play className="h-4 w-4" aria-hidden="true" />
+                        Générer les manquants
+                    </AdminButton>
+                    <EffectHint effects={['SIMBAD et VizieR', 'écrit src/data/catalogues/']} />
+                </div>
+                <div className="flex flex-col items-start gap-1.5">
+                    <AdminButton variant="ghost" disabled={isDisabled} onClick={() => onGenerate([])}>
+                        Tout régénérer
+                    </AdminButton>
+                    <EffectHint effects={['utile si une requête ou la normalisation a changé']} />
+                </div>
+            </div>
+        </Card>
     );
 }

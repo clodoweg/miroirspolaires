@@ -1,0 +1,76 @@
+/**
+ * Tiroir latéral de l'admin (détail d'une ligne, mode d'emploi).
+ *
+ * Responsabilité : panneau ancré à droite, modal, avec titre, contenu défilant et pied facultatif (actions).
+ *
+ * POURQUOI `<dialog>` natif et `showModal()` : piège de focus, touche Échap, retour du focus à l'élément d'origine et
+ * couche supérieure (au-dessus de la barre du haut) sans dépendance. Un clic sur le fond ferme aussi.
+ */
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+
+interface Props {
+    open: boolean;
+    onClose: () => void;
+    title: ReactNode;
+    /** Ligne sous le titre (statut, montant…). */
+    subtitle?: ReactNode;
+    children: ReactNode;
+    /** Actions collées en bas du tiroir. */
+    footer?: ReactNode;
+    /** Largeur : `md` pour un détail, `lg` pour un texte long. */
+    size?: 'md' | 'lg';
+}
+
+export default function Drawer({ open, onClose, title, subtitle, children, footer, size = 'md' }: Props) {
+    const dialogRef = useRef<HTMLDialogElement>(null);
+    const titleId = useId();
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        if (open && !dialog.open) dialog.showModal();
+        if (!open && dialog.open) dialog.close();
+    }, [open]);
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        // POURQUOI : un clic sur le fond atteint le <dialog> lui-même ; au clavier, Échap ferme (natif).
+        const onBackdropClick = (event: MouseEvent) => event.target === dialog && onClose();
+        dialog?.addEventListener('click', onBackdropClick);
+        return () => dialog?.removeEventListener('click', onBackdropClick);
+    }, [onClose]);
+
+    return (
+        // POURQUOI `m-0!` : placé dans un conteneur `space-y-*`, le <dialog> recevait une marge haute qui décalait
+        // le tiroir et rognait son pied.
+        <dialog
+            ref={dialogRef}
+            aria-labelledby={titleId}
+            onClose={onClose}
+            className={`fixed inset-y-0 right-0 left-auto m-0! h-full max-h-none w-full ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'} border-l border-mp-border-light bg-mp-bg-secondary p-0 text-mp-text-body shadow-2xl backdrop:bg-black/50`}
+        >
+            {open && (
+                <div className="flex h-full flex-col">
+                    <header className="flex items-start gap-3 border-b border-mp-border px-5 py-4">
+                        <div className="min-w-0 flex-1">
+                            <h2 id={titleId} className="font-sans text-base font-semibold text-mp-text-heading">
+                                {title}
+                            </h2>
+                            {subtitle && <div className="mt-1 text-sm text-mp-text-muted">{subtitle}</div>}
+                        </div>
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label="Fermer"
+                            className="inline-flex h-touch-icon w-touch-icon shrink-0 items-center justify-center rounded-md text-mp-text-muted lg:h-8 lg:w-8 mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-text-heading"
+                        >
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    </header>
+                    <div className="flex-1 overflow-y-auto px-5 py-4 text-sm">{children}</div>
+                    {footer && <footer className="border-t border-mp-border px-5 py-4">{footer}</footer>}
+                </div>
+            )}
+        </dialog>
+    );
+}

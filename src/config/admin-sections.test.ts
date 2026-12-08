@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import {
     ADMIN_PAGES,
     ADMIN_SECTIONS,
+    getAdminGroupTabs,
+    getAdminNavEntries,
     getAdminPage,
     getAdminPageTitle,
     getAdminSectionOf,
@@ -71,6 +73,52 @@ describe('registre des pages de l’admin', () => {
 
     it('lève une erreur pour un identifiant inconnu', () => {
         expect(() => getAdminPage('inconnu' as never)).toThrow();
+    });
+});
+
+describe('zones de l’admin', () => {
+    it('range les pages en Publications, Boutique, Qualité, Données astro et Système', () => {
+        expect(ADMIN_SECTIONS.map((section) => section.label)).toEqual([
+            'Publications',
+            'Boutique',
+            'Qualité',
+            'Données astro',
+            'Système',
+        ]);
+        expect(getAdminSectionOf('newsletter')?.id).toBe('publications');
+        expect(getAdminSectionOf('publication')?.id).toBe('systeme');
+    });
+
+    it('regroupe chaque groupe de pages en une seule entrée de la barre latérale', () => {
+        const publications = ADMIN_SECTIONS.find((section) => section.id === 'publications')!;
+        expect(getAdminNavEntries(publications).map((entry) => [entry.label, entry.href])).toEqual([
+            ['Astrophotos', '/admin/astrophotos'],
+            ['Blog', '/admin/blog'],
+            ['Voyages', '/admin/voyages'],
+            ['Vidéos', '/admin/videos'],
+            ['Pages du site', '/admin/pages'],
+            ['Newsletter', '/admin/publication/diffusion'],
+        ]);
+    });
+
+    it('garde les pages d’un groupe contiguës, pour des onglets dans l’ordre du registre', () => {
+        for (const section of ADMIN_SECTIONS) {
+            const groups = section.pages.map((page) => page.group).filter(Boolean);
+            const runs = groups.filter((group, index) => group !== groups[index - 1]);
+            expect(new Set(runs).size, section.id).toBe(runs.length);
+        }
+    });
+
+    it('donne en onglets les pages sœurs d’une page groupée, et aucun hors groupe', () => {
+        expect(getAdminGroupTabs('blog-images').map((page) => page.id)).toEqual(['blog', 'blog-images']);
+        expect(getAdminGroupTabs('db-comets').map((page) => page.label)).toEqual([
+            'Exoplanètes',
+            'Étoiles variables',
+            'Comètes',
+            'Astéroïdes',
+        ]);
+        expect(getAdminGroupTabs('upstream')).toEqual([]);
+        expect(getAdminGroupTabs('dashboard')).toEqual([]);
     });
 });
 

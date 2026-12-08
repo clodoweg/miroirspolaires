@@ -68,7 +68,7 @@ export default function SettingsDrawer({
                     </button>
                 </div>
                 {warning && (
-                    <p className="m-0 border-b border-mp-glass-border bg-mp-accent/10 px-5 py-2 text-xs text-mp-accent">
+                    <p className="m-0 border-b border-mp-glass-border bg-mp-accent/10 px-5 py-2 text-xs text-mp-accent-strong">
                         {warning}
                     </p>
                 )}

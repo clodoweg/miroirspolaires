@@ -2,53 +2,62 @@
  * Commandes de la boutique (`/admin/boutique/commandes`).
  *
  * Responsabilité : lister les commandes payées (`GET /api/admin/shop/orders`), enregistrées automatiquement au
- * paiement, les filtrer (à traiter, précommandes, terminées) et les faire avancer : point relais envoyé avec son
- * numéro de suivi, remise en main propre faite, annulation (`POST /api/admin/shop/orders/:id`). Une commande visée par
- * une demande de rétractation (`/boutique/retractation`) porte un badge daté.
+ * paiement, les filtrer (à traiter, précommandes, terminées) dans un tableau, et les faire avancer depuis le tiroir de
+ * détail : point relais envoyé avec son numéro de suivi, remise en main propre faite, annulation
+ * (`POST /api/admin/shop/orders/:id`). Une commande visée par une demande de rétractation (`/boutique/retractation`)
+ * porte un badge daté.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
-import SegmentedTabs from './SegmentedTabs';
 import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
-import type { OrderAction, OrderStatus, ShopMode, ShopOrder } from '@/lib/shop/inventory';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import Drawer from './ui/Drawer';
+import EffectHint from './ui/EffectHint';
+import FilterTabs from './ui/FilterTabs';
+import StatTile from './ui/StatTile';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
+import {
+    formatDateTime,
+    formatEuros,
+    formatInteger,
+    formatMonth,
+    formatRelative,
+    pluralize,
+} from '@/lib/admin/formats';
+import type { OrderAction, OrderStatus, ShopOrder } from '@/lib/shop/inventory';
+import type { ShopMode } from '@/lib/shop/shop-mode';
 
 type Filter = 'todo' | 'preorders' | 'done' | 'all';
 
 interface OrdersResponse {
     mode: ShopMode;
-    environmentMode: ShopMode;
     orders: ShopOrder[];
 }
 
-const STATUS_LABELS: Record<OrderStatus, string> = {
-    to_ship: 'À envoyer',
-    shipped: 'Envoyé',
-    to_hand: 'À remettre',
-    handed: 'Remis',
-    cancelled: 'Annulée',
+const STATUS: Record<OrderStatus, { label: string; tone: StatusTone }> = {
+    to_ship: { label: 'À envoyer', tone: 'pending' },
+    shipped: { label: 'Envoyée', tone: 'success' },
+    to_hand: { label: 'À remettre', tone: 'pending' },
+    handed: { label: 'Remise', tone: 'success' },
+    cancelled: { label: 'Annulée', tone: 'muted' },
 };
 
+const isOpen = (order: ShopOrder) => order.status === 'to_ship' || order.status === 'to_hand';
+
 const FILTERS: Record<Filter, (order: ShopOrder) => boolean> = {
-    todo: (order) => order.status === 'to_ship' || order.status === 'to_hand',
-    preorders: (order) => order.isPreorder && (order.status === 'to_ship' || order.status === 'to_hand'),
-    done: (order) => order.status === 'shipped' || order.status === 'handed' || order.status === 'cancelled',
+    todo: isOpen,
+    preorders: (order) => order.isPreorder && isOpen(order),
+    done: (order) => !isOpen(order),
     all: () => true,
 };
 
-const dateFormat = new Intl.DateTimeFormat('fr-FR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Europe/Paris',
-});
-const euros = (cents: number) => `${(cents / 100).toFixed(2)} €`;
-// POURQUOI local : importer `formatEstimatedMonth` d'`inventory.ts` tirerait le client Turso dans le bundle du navigateur.
-const formatMonth = (month: string) =>
-    new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-        new Date(`${month.slice(0, 7)}-01T00:00:00Z`),
-    );
+const carrierLabel = (order: ShopOrder) => (order.carrierType === 'relay' ? 'Point relais' : 'Main propre');
+const customerLabel = (order: ShopOrder) => order.customerName || order.customerEmail || 'Client';
 
 async function fetchOrders(mode: ShopMode | null): Promise<OrdersResponse | { error: string }> {
     try {
@@ -64,7 +73,7 @@ async function fetchOrders(mode: ShopMode | null): Promise<OrdersResponse | { er
 /**
  * Panneau des commandes, avec ses propres fournisseurs (îlot autonome).
  *
- * @param props.children - Mode d'emploi de la page, rendu sous le titre.
+ * @param props.children - Mode d'emploi de la page, ouvert dans un tiroir depuis l'en-tête.
  * @returns Le panneau.
  */
 export default function ShopOrdersPanel({ children }: { children?: ReactNode }) {
@@ -82,8 +91,9 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
     const [data, setData] = useState<OrdersResponse | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [filter, setFilter] = useState<Filter>('todo');
-    const [busyId, setBusyId] = useState<string | null>(null);
-    const [tracking, setTracking] = useState<Record<string, string>>({});
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [isBusy, setIsBusy] = useState(false);
+    const [tracking, setTracking] = useState('');
 
     const apply = useCallback((result: OrdersResponse | { error: string }) => {
         if ('error' in result) {
@@ -105,22 +115,35 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
         };
     }, [mode, apply]);
 
+    const orders = useMemo(() => data?.orders ?? [], [data]);
+    const visible = orders.filter(FILTERS[filter]);
+    const count = (key: Filter) => orders.filter(FILTERS[key]).length;
+    const selected = orders.find((order) => order.id === selectedId) ?? null;
+    const revenue = orders
+        .filter((order) => order.status !== 'cancelled')
+        .reduce((total, order) => total + order.amountTotal, 0);
+
+    const openOrder = (order: ShopOrder) => {
+        setTracking(order.trackingNumber);
+        setSelectedId(order.id);
+    };
+
     const run = async (order: ShopOrder, action: OrderAction) => {
         if (action === 'cancel') {
             const accepted = await confirm({
                 title: 'Annuler cette commande ?',
-                message: `${order.quantity} exemplaire(s) reviennent en stock. Le remboursement se fait à part, dans Stripe.`,
+                message: `${pluralize(order.quantity, 'exemplaire')} reviennent en stock. Le remboursement se fait à part, dans Stripe.`,
                 tone: 'danger',
                 confirmLabel: 'Annuler la commande',
             });
             if (!accepted) return;
         }
-        setBusyId(order.id);
+        setIsBusy(true);
         try {
             const response = await fetch(`/api/admin/shop/orders/${order.id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mode, action, trackingNumber: tracking[order.id] ?? order.trackingNumber }),
+                body: JSON.stringify({ mode, action, trackingNumber: tracking }),
             });
             const body = (await response.json().catch(() => ({}))) as { order?: ShopOrder; error?: string };
             if (!response.ok || !body.order) throw new Error(body.error ?? `HTTP ${response.status}`);
@@ -130,38 +153,85 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                     ? { ...current, orders: current.orders.map((item) => (item.id === updated.id ? updated : item)) }
                     : current,
             );
-            toast.success(STATUS_LABELS[updated.status]);
+            toast.success(STATUS[updated.status].label);
         } catch (error) {
             toast.error(String((error as Error).message ?? error), { title: 'Action impossible' });
         } finally {
-            setBusyId(null);
+            setIsBusy(false);
         }
     };
 
-    const orders = data?.orders ?? [];
-    const visible = orders.filter(FILTERS[filter]);
-    const count = (key: Filter) => orders.filter(FILTERS[key]).length;
+    const columns: DataTableColumn<ShopOrder>[] = [
+        {
+            id: 'customer',
+            header: 'Client',
+            cell: (order) => <span className="font-medium text-mp-text-heading">{customerLabel(order)}</span>,
+            sortValue: customerLabel,
+            className: 'max-w-56 truncate',
+        },
+        { id: 'carrier', header: 'Livraison', cell: carrierLabel },
+        {
+            id: 'status',
+            header: 'Statut',
+            cell: (order) => (
+                <span className="flex flex-wrap gap-1.5">
+                    <StatusBadge tone={STATUS[order.status].tone}>{STATUS[order.status].label}</StatusBadge>
+                    {order.isPreorder && isOpen(order) && (
+                        <StatusBadge tone="neutral">
+                            Précommande{order.preorderMonth ? ` · ${formatMonth(order.preorderMonth)}` : ''}
+                        </StatusBadge>
+                    )}
+                    {order.withdrawalRequestedAt && <StatusBadge tone="danger">Rétractation</StatusBadge>}
+                </span>
+            ),
+        },
+        { id: 'quantity', header: 'Ex.', cell: (order) => order.quantity, align: 'right', className: 'w-16' },
+        {
+            id: 'amount',
+            header: 'Montant',
+            cell: (order) => formatEuros(order.amountTotal),
+            sortValue: (order) => order.amountTotal,
+            align: 'right',
+            className: 'w-28',
+        },
+        {
+            id: 'date',
+            header: 'Date',
+            cell: (order) => <span title={formatDateTime(order.createdAt)}>{formatRelative(order.createdAt)}</span>,
+            sortValue: (order) => order.createdAt,
+            className: 'w-36 whitespace-nowrap',
+        },
+    ];
 
     return (
         <div className="flex flex-col gap-6">
             <PageHeader
-                title="Commandes"
-                actions={
-                    <button
-                        type="button"
-                        onClick={() => void fetchOrders(mode).then(apply)}
-                        className="min-h-touch rounded-md border border-mp-glass-border px-3 text-sm text-mp-text-secondary hover:text-mp-text-primary"
-                    >
-                        Actualiser
-                    </button>
-                }
+                page="shop-orders"
+                help={children}
+                meta={mode && <ShopModeToggle value={mode} onChange={setMode} />}
+                actions={<AdminButton onClick={() => void fetchOrders(mode).then(apply)}>Actualiser</AdminButton>}
             />
-            {children}
-            {mode && <ShopModeToggle value={mode} environmentMode={data?.environmentMode ?? null} onChange={setMode} />}
-            <SegmentedTabs<Filter>
+
+            {loadError && (
+                <Callout tone="danger" title="Commandes illisibles">
+                    {loadError}
+                </Callout>
+            )}
+
+            {data && (
+                <section aria-label="Chiffres" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                    <StatTile label="À traiter" value={formatInteger(count('todo'))} highlight={count('todo') > 0} />
+                    <StatTile label="Dont précommandes" value={formatInteger(count('preorders'))} />
+                    <StatTile label="Terminées" value={formatInteger(count('done'))} />
+                    <StatTile label="Encaissé" value={formatEuros(revenue)} hint="Hors commandes annulées" />
+                </section>
+            )}
+
+            <FilterTabs<Filter>
+                label="Filtrer les commandes"
                 value={filter}
                 onChange={setFilter}
-                options={[
+                tabs={[
                     { value: 'todo', label: 'À traiter', count: count('todo') },
                     { value: 'preorders', label: 'Précommandes', count: count('preorders') },
                     { value: 'done', label: 'Terminées', count: count('done') },
@@ -169,142 +239,147 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                 ]}
             />
 
-            {loadError ? (
-                <p className="text-mp-astro-red">{loadError}</p>
-            ) : !data ? (
-                <p className="text-mp-text-muted">Chargement…</p>
-            ) : visible.length === 0 ? (
-                <p className="text-mp-text-muted">Aucune commande dans cette catégorie.</p>
+            {!data && !loadError ? (
+                <p className="text-sm text-mp-text-muted">Chargement…</p>
             ) : (
-                <ul className="flex flex-col gap-3">
-                    {visible.map((order) => (
-                        <li
-                            key={order.id}
-                            className="flex flex-col gap-3 rounded-xl border border-mp-glass-border p-4 lg:flex-row lg:items-start lg:justify-between"
-                        >
-                            <div className="space-y-1 min-w-0 flex-1 text-sm">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-semibold text-mp-text-heading">
-                                        {order.customerName || order.customerEmail || 'Client'}
-                                    </span>
-                                    <span className="rounded-full border border-mp-glass-border px-2 py-0.5 text-[11px] text-mp-text-body">
-                                        {STATUS_LABELS[order.status]}
-                                    </span>
-                                    {order.isPreorder && (
-                                        <span className="rounded-full border border-mp-accent/40 bg-mp-accent/15 px-2 py-0.5 text-[11px] text-mp-accent">
-                                            Précommande
-                                            {order.preorderMonth ? ` · ${formatMonth(order.preorderMonth)}` : ''}
-                                        </span>
-                                    )}
-                                    {order.withdrawalRequestedAt && (
-                                        <span
-                                            className="rounded-full border border-mp-astro-red/40 bg-mp-astro-red/10 px-2 py-0.5 text-[11px] text-mp-astro-red"
-                                            title="Demande reçue par /boutique/retractation : remboursement au plus tard 14 jours après."
-                                        >
-                                            Rétractation demandée le{' '}
-                                            {dateFormat.format(new Date(order.withdrawalRequestedAt))}
-                                        </span>
-                                    )}
-                                    <span className="text-xs text-mp-text-muted">
-                                        {dateFormat.format(new Date(order.createdAt))}
-                                    </span>
-                                </div>
-                                <p className="text-mp-text-body">
-                                    {order.quantity} exemplaire{order.quantity > 1 ? 's' : ''} ·{' '}
-                                    {order.carrierType === 'relay' ? 'Mondial Relay' : 'Remise en main propre'} ·{' '}
-                                    {euros(order.amountTotal)}
-                                </p>
-                                {order.relay && <p className="text-mp-text-secondary">Point relais : {order.relay}</p>}
-                                <p className="break-all text-mp-text-secondary">
-                                    {order.customerEmail && (
-                                        <a
-                                            href={`mailto:${order.customerEmail}`}
-                                            className="text-mp-accent hover:underline"
-                                        >
-                                            {order.customerEmail}
-                                        </a>
-                                    )}
-                                    {order.customerPhone && ` · ${order.customerPhone}`}
-                                </p>
-                                {order.trackingNumber && (
-                                    <p className="text-xs text-mp-text-muted">
-                                        Suivi : <span className="font-mono">{order.trackingNumber}</span>
-                                    </p>
-                                )}
-                            </div>
-                            {order.status !== 'cancelled' && (
-                                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                    {order.carrierType === 'relay' && (
-                                        <>
-                                            <input
-                                                value={tracking[order.id] ?? order.trackingNumber}
-                                                placeholder="N° de suivi"
-                                                aria-label="Numéro de suivi Mondial Relay"
-                                                maxLength={60}
-                                                onChange={(event) =>
-                                                    setTracking((current) => ({
-                                                        ...current,
-                                                        [order.id]: event.target.value,
-                                                    }))
-                                                }
-                                                className="min-h-touch w-40 rounded-md border border-mp-glass-border bg-transparent px-3 font-mono text-sm text-mp-text-primary"
-                                            />
-                                            <ActionButton
-                                                label={order.status === 'shipped' ? 'Mettre à jour' : 'Marquer envoyé'}
-                                                primary={order.status === 'to_ship'}
-                                                disabled={busyId !== null}
-                                                onClick={() => void run(order, 'ship')}
-                                            />
-                                        </>
-                                    )}
-                                    {order.status === 'to_hand' && (
-                                        <ActionButton
-                                            label="Marquer remis"
-                                            primary
-                                            disabled={busyId !== null}
-                                            onClick={() => void run(order, 'hand')}
-                                        />
-                                    )}
-                                    {(order.status === 'to_ship' || order.status === 'to_hand') && (
-                                        <ActionButton
-                                            label="Annuler"
-                                            disabled={busyId !== null}
-                                            onClick={() => void run(order, 'cancel')}
-                                        />
-                                    )}
-                                </div>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                data && (
+                    <DataTable
+                        caption="Commandes"
+                        columns={columns}
+                        rows={visible}
+                        getRowId={(order) => order.id}
+                        onRowSelect={openOrder}
+                        selectedId={selectedId}
+                        rowLabel={(order) => `Ouvrir la commande de ${customerLabel(order)}`}
+                        empty={<p className="text-sm text-mp-text-muted">Aucune commande dans cet onglet.</p>}
+                    />
+                )
             )}
+
+            <Drawer
+                open={selected !== null}
+                onClose={() => setSelectedId(null)}
+                title={selected ? customerLabel(selected) : ''}
+                subtitle={
+                    selected && (
+                        <span className="flex flex-wrap items-center gap-2">
+                            <StatusBadge tone={STATUS[selected.status].tone}>
+                                {STATUS[selected.status].label}
+                            </StatusBadge>
+                            {carrierLabel(selected)} · {formatEuros(selected.amountTotal)}
+                        </span>
+                    )
+                }
+                footer={selected && isOpen(selected) && renderOrderActions(selected)}
+            >
+                {selected && <OrderDetails order={selected} />}
+            </Drawer>
         </div>
     );
+
+    // POURQUOI une fonction de rendu et non un composant : déclaré ici, un composant serait recréé à chaque rendu et
+    // le champ du numéro de suivi perdrait le focus à chaque frappe.
+    function renderOrderActions(order: ShopOrder) {
+        return (
+            <div className="flex flex-col gap-4">
+                {order.carrierType === 'relay' ? (
+                    <div className="flex flex-col gap-2">
+                        <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
+                            N° de suivi Mondial Relay
+                            <input
+                                value={tracking}
+                                maxLength={60}
+                                onChange={(event) => setTracking(event.target.value)}
+                                className="admin-input font-mono"
+                            />
+                        </label>
+                        <AdminButton variant="primary" disabled={isBusy} onClick={() => void run(order, 'ship')}>
+                            Marquer envoyée
+                        </AdminButton>
+                        <EffectHint effects={['Turso', 'aucun e-mail : Mondial Relay prévient l’acheteur']} />
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-2">
+                        <AdminButton variant="primary" disabled={isBusy} onClick={() => void run(order, 'hand')}>
+                            Marquer remise
+                        </AdminButton>
+                        <EffectHint effects={['Turso', 'aucun e-mail']} />
+                    </div>
+                )}
+                <div className="flex flex-col gap-2 border-t border-mp-border pt-4">
+                    <AdminButton variant="danger" disabled={isBusy} onClick={() => void run(order, 'cancel')}>
+                        Annuler la commande…
+                    </AdminButton>
+                    <EffectHint
+                        effects={[
+                            'Turso',
+                            `remet ${pluralize(order.quantity, 'exemplaire')} en stock`,
+                            'ne rembourse pas : à faire dans Stripe',
+                        ]}
+                    />
+                </div>
+            </div>
+        );
+    }
 }
 
-function ActionButton({
-    label,
-    onClick,
-    disabled,
-    primary = false,
-}: {
-    label: string;
-    onClick: () => void;
-    disabled: boolean;
-    primary?: boolean;
-}) {
+function OrderDetails({ order }: { order: ShopOrder }) {
+    const rows: [string, ReactNode][] = [
+        ['Commandée', formatDateTime(order.createdAt)],
+        ['Exemplaires', formatInteger(order.quantity)],
+        ['Livraison', order.carrierType === 'relay' ? 'Mondial Relay' : 'Remise en main propre'],
+        ...(order.relay ? ([['Point relais', order.relay]] as [string, ReactNode][]) : []),
+        ...(order.customerEmail
+            ? ([
+                  [
+                      'E-mail',
+                      <a key="email" href={`mailto:${order.customerEmail}`} className="break-all text-mp-accent-strong">
+                          {order.customerEmail}
+                      </a>,
+                  ],
+              ] as [string, ReactNode][])
+            : []),
+        ...(order.customerPhone ? ([['Téléphone', order.customerPhone]] as [string, ReactNode][]) : []),
+        ...(order.isPreorder
+            ? ([
+                  [
+                      'Précommande',
+                      order.preorderMonth ? `livraison estimée en ${formatMonth(order.preorderMonth)}` : 'oui',
+                  ],
+              ] as [string, ReactNode][])
+            : []),
+        ...(order.trackingNumber
+            ? ([
+                  [
+                      'Suivi',
+                      <span key="tracking" className="font-mono">
+                          {order.trackingNumber}
+                      </span>,
+                  ],
+              ] as [string, ReactNode][])
+            : []),
+        ...(order.statusChangedAt
+            ? ([['Dernier changement', formatDateTime(order.statusChangedAt)]] as [string, ReactNode][])
+            : []),
+    ];
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            disabled={disabled}
-            className={`min-h-touch rounded-md border px-4 text-sm font-semibold disabled:opacity-50 ${
-                primary
-                    ? 'border-mp-border-accent bg-mp-accent/15 text-mp-accent'
-                    : 'border-mp-glass-border text-mp-text-secondary hover:text-mp-text-primary'
-            }`}
-        >
-            {label}
-        </button>
+        <div className="flex flex-col gap-4">
+            {order.withdrawalRequestedAt && (
+                <Callout
+                    tone="danger"
+                    title={`Rétractation demandée le ${formatDateTime(order.withdrawalRequestedAt)}`}
+                >
+                    Rembourse au plus tard 14 jours après, dans Stripe, puis annule la commande ici.
+                </Callout>
+            )}
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                {rows.map(([label, value]) => (
+                    <div key={label} className="contents">
+                        <dt className="text-mp-text-muted">{label}</dt>
+                        <dd className="min-w-0 text-mp-text-body">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
     );
 }

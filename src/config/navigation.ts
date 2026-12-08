@@ -4,12 +4,10 @@
  * Defines the main site navigation items with labels, paths, and dropdowns.
  */
 
-import type { AdminAccessMode } from '../lib/admin/auth/config';
 import { BOOK_PAGE_PATH, isBoutiqueEnabled } from './shop';
-import { ADMIN_PAGES, isAdminPageAvailable } from './admin-sections';
 
 /** Icônes des menus (`src/components/navbar/NavIcon.astro`). */
-export type NavIconName = 'portfolio' | 'contenus' | 'boutique' | 'outils' | 'infos' | 'admin';
+export type NavIconName = 'portfolio' | 'contenus' | 'boutique' | 'outils' | 'infos';
 
 export interface NavItem {
     label: string;
@@ -87,27 +85,6 @@ const baseNavItems: NavItem[] = [
 export function getNavItems(): NavItem[] {
     const boutiqueActive = isBoutiqueEnabled();
     return baseNavItems.filter((item) => item.label !== 'Boutique' || boutiqueActive);
-}
-
-/**
- * Menu déroulant « Admin » de la barre de navigation.
- *
- * WARNING: ne jamais lier `/admin` depuis le site public. Le menu n'existe qu'en `npm run dev` (mode
- * `local`) et dans le build de la Preview de la branche de contenu (mode `remote`) ; la production et
- * les autres Previews (`disabled`) n'en ont pas.
- *
- * @param mode - Mode d'accès à l'admin (`getAdminAccessMode()`), évalué au build pour les pages prérendues.
- * @returns L'entrée de menu, ou `null` quand l'admin n'existe pas dans cet environnement.
- */
-export function getAdminNavItem(mode: AdminAccessMode): NavItem | null {
-    if (mode === 'disabled') return null;
-    // POURQUOI : quelques raccourcis seulement ; la navigation complète est la barre latérale de l'admin.
-    const entries = ADMIN_PAGES.filter((page) => page.inNavbar && isAdminPageAvailable(page, mode));
-    return {
-        label: 'Admin',
-        icon: 'admin',
-        children: entries.map((page) => ({ label: page.navbarLabel ?? page.group ?? page.label, href: page.href })),
-    };
 }
 
 /**

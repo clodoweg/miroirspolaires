@@ -1,106 +1,32 @@
-import { useEffect, useState, useMemo } from 'react';
+/**
+ * Pages « Données astro » : vue d'ensemble des tables Turso, une page par table et les instantanés de catalogues.
+ *
+ * Responsabilité : lire `/api/admin/database/stats` et lancer les scripts de mise à jour (console locale, ou job
+ * GitHub Actions sur l'admin distant). Le contenu des pages de tables est décrit dans `database/DatasetDetails.tsx`.
+ */
+import { useEffect, useState, useMemo, type ReactNode } from 'react';
+import { Play, RotateCw } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
 import ScriptConsole from './ScriptConsole';
 import CatalogueSnapshotsSection from './CatalogueSnapshotsSection';
-import type { CatalogueSnapshotStatus } from '@/lib/admin/catalogue-snapshots';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
 import RemoteJobHistory from './RemoteJobHistory';
 import { useRemoteJobs } from './useRemoteJobs';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import EffectHint from './ui/EffectHint';
+import StatTile from './ui/StatTile';
+import StatusBadge from './ui/StatusBadge';
+import DatasetDetails from './database/DatasetDetails';
+import type { ActiveTab, DBStats } from './database/types';
 import type { ScriptOptionValues } from '@/lib/admin/scripts';
-
-type ActiveTab = 'exoplanets' | 'variableStars' | 'comets' | 'asteroids';
-
-interface StatRange {
-    min: number;
-    max: number;
-    avg: number;
-}
-
-interface DBStats {
-    progress: {
-        currentBandIdx: number;
-        currentSliceIdx: number;
-        totalInserted: number;
-    } | null;
-    catalogueSnapshots: CatalogueSnapshotStatus;
-    exoplanets: {
-        exists: boolean;
-        sizeBytes: number;
-        mtime: string;
-        count: number;
-        confirmedCount: number;
-        candidateCount: number;
-        topConstellations: { name: string; count: number }[];
-        stats: {
-            distance: StatRange;
-            period: StatRange;
-            mass: StatRange;
-            radius: StatRange;
-            vMag: StatRange;
-        };
-        historicalCount: number;
-    };
-    variableStars: {
-        exists: boolean;
-        sizeBytes: number;
-        mtime: string;
-        maxMagLimit: number;
-        count: number;
-        typesDistribution: Record<string, number>;
-        topConstellations: { name: string; count: number }[];
-        stats: {
-            distance: StatRange;
-            period: StatRange;
-            vMagMin: StatRange;
-            vMagMax: StatRange;
-            amplitude: StatRange;
-        };
-    };
-    comets: {
-        exists: boolean;
-        sizeBytes: number;
-        mtime: string;
-        count: number;
-        periodicCount: number;
-        nonPeriodicCount: number;
-        stats: {
-            q: StatRange;
-            e: StatRange;
-            mag: StatRange;
-        };
-    };
-    asteroids: {
-        exists: boolean;
-        sizeBytes: number;
-        mtime: string;
-        count: number;
-        stats: {
-            a: StatRange;
-            e: StatRange;
-            h: StatRange;
-        };
-    };
-}
-
-const TYPE_LABELS: Record<string, string> = {
-    eclipsing: 'Binaires à éclipses',
-    cepheid: 'Céphéides',
-    mira: 'Miras / Longue période',
-    semiregular: 'Semi-régulières',
-    cataclysmique: 'Cataclysmiques / UG',
-    other: 'Autres / Non-classés',
-};
-
-const TYPE_COLORS: Record<string, string> = {
-    eclipsing: 'bg-amber-500',
-    cepheid: 'bg-emerald-500',
-    mira: 'bg-sky-500',
-    semiregular: 'bg-indigo-500',
-    cataclysmique: 'bg-red-500',
-    other: 'bg-gray-500',
-};
+import { getAdminPage, type AdminPageId } from '@/config/admin-sections';
+import { formatBytes } from '@/lib/admin/format-bytes';
+import { formatDate, formatDecimal, formatInteger, formatRelative } from '@/lib/admin/formats';
 
 /** Partie affichée : vue d'ensemble, un jeu de données ou les instantanés de catalogues. */
 export type DatabaseView = 'overview' | 'catalogues' | ActiveTab;
@@ -116,14 +42,77 @@ const DATABASE_JOB_IDS = [
     'update-asteroids',
 ];
 
-const VIEW_TITLES: Record<DatabaseView, string> = {
-    overview: 'Base de données',
-    catalogues: 'Catalogues du ciel profond',
-    exoplanets: 'Exoplanètes',
-    variableStars: 'Étoiles variables',
-    comets: 'Comètes',
-    asteroids: 'Astéroïdes',
+/** Page du registre de chaque vue : titre, description et lien. */
+const VIEW_PAGES: Record<DatabaseView, AdminPageId> = {
+    overview: 'database',
+    catalogues: 'db-catalogues',
+    exoplanets: 'db-exoplanets',
+    variableStars: 'db-variable-stars',
+    comets: 'db-comets',
+    asteroids: 'db-asteroids',
 };
+
+/** Tables mises à jour par une seule action. */
+const SIMPLE_UPDATES: Partial<Record<ActiveTab, { scriptId: string; label: string; source: string }>> = {
+    exoplanets: { scriptId: 'update-exoplanets', label: 'Exoplanètes', source: 'NASA Exoplanet Archive' },
+    comets: { scriptId: 'update-comets', label: 'Comètes', source: 'Minor Planet Center' },
+    asteroids: { scriptId: 'update-asteroids', label: 'Astéroïdes', source: 'Minor Planet Center' },
+};
+
+const DATASETS: ActiveTab[] = ['exoplanets', 'variableStars', 'comets', 'asteroids'];
+
+const DATASET_HINTS: Record<ActiveTab, (stats: DBStats) => string> = {
+    exoplanets: (stats) =>
+        `${formatInteger(stats.exoplanets.confirmedCount ?? 0)} confirmées · ${formatInteger(stats.exoplanets.candidateCount ?? 0)} candidates TESS`,
+    variableStars: (stats) => `VSX, magnitude ≤ ${formatDecimal(stats.variableStars.maxMagLimit, 1)}`,
+    comets: (stats) =>
+        `${formatInteger(stats.comets.periodicCount ?? 0)} périodiques · ${formatInteger(stats.comets.nonPeriodicCount ?? 0)} non périodiques`,
+    asteroids: () => 'Géocroiseurs, distants et inhabituels',
+};
+
+interface DatasetRow {
+    dataset: ActiveTab;
+    stats: DBStats;
+}
+
+const DATASET_COLUMNS: DataTableColumn<DatasetRow>[] = [
+    {
+        id: 'table',
+        header: 'Table',
+        cell: ({ dataset }) => {
+            const page = getAdminPage(VIEW_PAGES[dataset]);
+            return (
+                <a href={page.href} className="text-mp-text-heading underline-offset-2 mouse:hover:underline">
+                    {page.label}
+                </a>
+            );
+        },
+    },
+    {
+        id: 'count',
+        header: 'Entrées',
+        align: 'right',
+        sortValue: ({ dataset, stats }) => stats[dataset].count,
+        cell: ({ dataset, stats }) => formatInteger(stats[dataset].count),
+    },
+    {
+        id: 'size',
+        header: 'Taille estimée',
+        align: 'right',
+        sortValue: ({ dataset, stats }) => stats[dataset].sizeBytes,
+        cell: ({ dataset, stats }) => formatBytes(stats[dataset].sizeBytes),
+    },
+    {
+        id: 'mtime',
+        header: 'Dernière mise à jour',
+        sortValue: ({ dataset, stats }) => stats[dataset].mtime || '',
+        cell: ({ dataset, stats }) => {
+            const mtime = stats[dataset].mtime;
+            if (!mtime) return <span className="text-mp-text-muted">Jamais</span>;
+            return <span title={formatDate(mtime)}>{formatRelative(mtime)}</span>;
+        },
+    },
+];
 
 /**
  * Traduit les arguments des boutons en options d'un job distant (`options` de `SCRIPTS`).
@@ -255,114 +244,90 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
             toast.error('Ce script ne se lance pas depuis l’admin distant.', { title: 'Script indisponible' });
             return;
         }
-        const titleLabel = scriptId === 'update-variable-stars' ? `${label} (Mag ≤ ${maxMag})` : label;
+        const titleLabel = scriptId === 'update-variable-stars' ? `${label} (magnitude ≤ ${maxMag})` : label;
+        const remoteDuration = remote ? (
+            <p>Le script tourne dans GitHub Actions : un import complet peut durer plusieurs heures.</p>
+        ) : null;
+        const isFresh = extra.includes('--fresh');
 
-        let confirmTitle = `Lancer la mise à jour des ${titleLabel} ?`;
-        let confirmMessage = (
-            <div className="space-y-2 text-sm leading-relaxed text-mp-text-secondary">
-                <p>
-                    Ce script va interroger les services de données astronomiques distants (NASA Exoplanet Archive,
-                    AAVSO, VizieR TAP).
-                </p>
-                <p className="font-semibold text-mp-accent">
-                    L'opération peut prendre entre 30 secondes et 2 minutes selon la vitesse du réseau.
-                </p>
-            </div>
+        let confirmTitle = `Mettre à jour : ${titleLabel} ?`;
+        let confirmMessage: ReactNode = (
+            <p>
+                Le script interroge{' '}
+                {Object.values(SIMPLE_UPDATES).find((update) => update.scriptId === scriptId)?.source ??
+                    'les services distants'}{' '}
+                et met à jour la table dans Turso. Compte entre 30 secondes et 2 minutes.
+            </p>
         );
 
         if (scriptId === 'update-variable-stars') {
-            if (extra.includes('--fresh')) {
-                confirmTitle = `Lancer un nouvel import complet des ${titleLabel} ?`;
+            if (isFresh) {
+                confirmTitle = `Tout réimporter : ${titleLabel} ?`;
                 confirmMessage = (
-                    <div className="space-y-2 text-sm leading-relaxed text-mp-text-secondary">
-                        <p className="font-semibold text-mp-astro-red">
-                            ⚠️ Attention : Cette action va effacer l'intégralité du catalogue local d'étoiles variables
-                            et tout réimporter depuis zéro.
-                        </p>
-                        <p>
-                            Ce script va interroger le service VizieR TAP pour charger l'ensemble des données de
-                            pulsation.
-                        </p>
-                        {remote && (
-                            <p>Le script tourne dans GitHub Actions : un import complet peut durer plusieurs heures.</p>
-                        )}
-                    </div>
+                    <>
+                        <p>Efface toute la table des étoiles variables, puis la recharge depuis VizieR TAP.</p>
+                        {remoteDuration}
+                    </>
                 );
             } else if (extra.includes('--no-clean')) {
-                confirmTitle = `Remplir les trous des ${titleLabel} ?`;
+                confirmTitle = `Compléter la table : ${titleLabel} ?`;
                 confirmMessage = (
-                    <div className="space-y-2 text-sm leading-relaxed text-mp-text-secondary">
+                    <>
                         <p>
-                            Le script va reparcourir toutes les magnitudes et tranches d'Ascension Droite depuis le
-                            début pour insérer les étoiles manquantes.
+                            Reparcourt toutes les magnitudes et tranches d’ascension droite et ajoute les étoiles
+                            manquantes. Les étoiles déjà présentes restent.
                         </p>
-                        <p className="font-semibold text-mp-accent">
-                            Les données d'étoiles existantes dans la base ne seront PAS effacées.
-                        </p>
-                        {remote && (
-                            <p>Le script tourne dans GitHub Actions : un import complet peut durer plusieurs heures.</p>
-                        )}
-                    </div>
+                        {remoteDuration}
+                    </>
                 );
             } else {
-                confirmTitle = `Reprendre l'importation des ${titleLabel} ?`;
+                confirmTitle = `Reprendre l’import : ${titleLabel} ?`;
                 confirmMessage = (
-                    <div className="space-y-2 text-sm leading-relaxed text-mp-text-secondary">
-                        <p>
-                            L'importation va reprendre là où elle s'était arrêtée (Bande de magnitude et tranche RA
-                            sauvegardées) <strong>sans effacer</strong> les données déjà insérées.
-                        </p>
-                    </div>
+                    <p>
+                        Repart de la bande de magnitude et de la tranche d’ascension droite sauvegardées, sans effacer
+                        les étoiles déjà insérées.
+                    </p>
                 );
             }
         } else if (scriptId === 'update-catalogues') {
             const isMissingOnly = extra.includes('--missing');
             confirmTitle = isMissingOnly ? 'Générer les catalogues manquants ?' : 'Régénérer tous les catalogues ?';
             confirmMessage = (
-                <div className="space-y-2 text-sm leading-relaxed text-mp-text-secondary">
+                <>
                     <p>
                         {isMissingOnly
-                            ? 'Le script va télécharger depuis SIMBAD et VizieR les catalogues sans instantané.'
-                            : "Le script va retélécharger tous les catalogues depuis SIMBAD et VizieR. Ce n'est utile que si les requêtes ou la normalisation ont changé."}
+                            ? 'Le script télécharge depuis SIMBAD et VizieR les catalogues sans instantané.'
+                            : 'Le script retélécharge tous les catalogues depuis SIMBAD et VizieR. Utile seulement si les requêtes ou la normalisation ont changé.'}
                     </p>
                     <p>
-                        Un catalogue qui échoue ou revient tronqué garde son instantané actuel. Comptez quelques minutes
+                        Un catalogue qui échoue ou revient tronqué garde son instantané actuel. Compte quelques minutes
                         si le CDS ne répond pas.
                     </p>
-                </div>
+                </>
             );
         } else if (scriptId === 'check-variable-stars') {
-            confirmTitle = `Lancer l'audit des ${label} ?`;
+            confirmTitle = 'Auditer la table des étoiles variables ?';
             confirmMessage = (
-                <div className="space-y-2 text-sm leading-relaxed text-mp-text-secondary">
-                    <p>
-                        Ce script va comparer le nombre d'étoiles dans votre base locale avec les données en direct de
-                        VizieR TAP pour chaque magnitude.
-                    </p>
-                    <p>Il mesurera également le taux de couverture des données de distance Gaia DR3.</p>
-                </div>
+                <p>
+                    Compare, magnitude par magnitude, le nombre d’étoiles de la table avec VizieR TAP, puis mesure la
+                    part d’étoiles qui ont une distance Gaia DR3. Lecture seule.
+                </p>
             );
         } else if (scriptId === 'crossmatch-variable-stars') {
-            confirmTitle = `Lancer le cross-match Gaia des ${label} ?`;
+            confirmTitle = 'Lancer le cross-match Gaia ?';
             confirmMessage = (
-                <div className="space-y-2 text-sm leading-relaxed text-mp-text-secondary">
-                    <p>
-                        Ce script va effectuer une requête de cross-match spatial auprès du service CDS XMatch pour
-                        associer toutes les étoiles de votre base locale n'ayant pas encore de distance à leur parallaxe
-                        Gaia DR3.
-                    </p>
-                    <p className="font-semibold text-mp-accent">
-                        L'opération s'exécute par lots de 15 000 étoiles de manière incrémentielle. Elle peut être
-                        interrompue et reprise à tout moment.
-                    </p>
-                </div>
+                <p>
+                    Associe par CDS XMatch les étoiles sans distance à leur parallaxe Gaia DR3, par lots de 15 000. Tu
+                    peux l’interrompre et le reprendre à tout moment.
+                </p>
             );
         }
 
         const ok = await confirm({
             title: confirmTitle,
-            message: confirmMessage,
-            confirmLabel: extra.includes('--fresh') ? 'Effacer et démarrer' : 'Lancer la mise à jour',
+            message: <div className="space-y-2 text-sm leading-relaxed text-mp-text-body">{confirmMessage}</div>,
+            confirmLabel: isFresh ? 'Effacer et réimporter' : 'Lancer',
+            tone: isFresh ? 'danger' : 'default',
         });
         if (!ok) return;
 
@@ -391,7 +356,7 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
             // POURQUOI : même en échec, les catalogues déjà écrits comptent, l'état affiché doit les refléter.
             fetchStats();
             if (code === 0) {
-                toast.success('Pensez à committer src/data/catalogues/ pour que la production les utilise.', {
+                toast.success('Pense à committer src/data/catalogues/ pour que la production les utilise.', {
                     title: 'Instantanés générés',
                 });
             } else {
@@ -402,53 +367,151 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
             return;
         }
         if (code === 0) {
-            toast.success('La base de données a été mise à jour avec succès.', { title: 'Mise à jour réussie' });
+            toast.success('La table est à jour.', { title: 'Mise à jour réussie' });
             fetchStats();
         } else {
-            toast.error("Une erreur est survenue lors de l'exécution du script de synchronisation.", {
+            toast.error('Le script s’est arrêté en erreur. Détail dans la console.', {
                 title: 'Échec de la mise à jour',
             });
         }
     };
 
-    const formatBytes = (bytes: number): string => {
-        if (bytes === 0) return '0 Ko';
-        const k = 1024;
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
-        const sizes = ['Octets', 'Ko', 'Mo', 'Go'];
-        return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-    };
+    const page = VIEW_PAGES[view];
+    const isBusy = activeScript !== null;
+    const refreshButton = (
+        <AdminButton
+            variant="ghost"
+            onClick={() => {
+                setLoading(true);
+                void fetchStats();
+            }}
+        >
+            <RotateCw className="h-4 w-4" aria-hidden="true" />
+            Actualiser
+        </AdminButton>
+    );
 
-    const formatDate = (dateStr: string): string => {
-        if (!dateStr) return 'Jamais';
-        return new Date(dateStr).toLocaleDateString('fr-FR', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        });
-    };
-
-    if (loading) {
+    if (loading && !stats) {
         return (
-            <div className="flex h-64 items-center justify-center">
-                <span className="inline-block h-8 w-8 animate-spin rounded-full border-2 border-mp-accent border-t-transparent" />
+            <div className="flex flex-col gap-6 pb-12">
+                <PageHeader page={page} />
+                <p role="status" className="text-sm text-mp-text-muted">
+                    Chargement des statistiques…
+                </p>
             </div>
         );
     }
 
     if (!stats) {
         return (
-            <div className="py-12 text-center text-mp-text-muted">
-                Impossible de charger les statistiques de la base de données.
+            <div className="flex flex-col gap-6 pb-12">
+                <PageHeader page={page} />
+                <Callout tone="danger" title="Statistiques indisponibles" action={refreshButton}>
+                    La base Turso n’a pas répondu. Le détail est dans la notification d’erreur.
+                </Callout>
             </div>
         );
     }
 
+    const simpleUpdate = SIMPLE_UPDATES[activeTab];
+    const updateCard = simpleUpdate ? (
+        <Card title="Mise à jour">
+            <div className="flex flex-col items-start gap-1.5">
+                <AdminButton
+                    variant="primary"
+                    disabled={isBusy}
+                    onClick={() => runScript(simpleUpdate.scriptId, simpleUpdate.label)}
+                >
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    Relancer l’import
+                </AdminButton>
+                <EffectHint
+                    effects={[simpleUpdate.source, 'table Turso', remote ? 'GitHub Actions' : '30 s à 2 min']}
+                />
+            </div>
+        </Card>
+    ) : (
+        <Card title="Mise à jour">
+            <div className="flex items-center justify-between gap-3">
+                <label htmlFor="max-mag-input" className="text-sm text-mp-text-body">
+                    Magnitude maximale
+                </label>
+                <input
+                    id="max-mag-input"
+                    type="number"
+                    step="0.5"
+                    min="1"
+                    max="25"
+                    disabled={isBusy}
+                    value={maxMag}
+                    onChange={(e) => setMaxMag(parseFloat(e.target.value) || 25.0)}
+                    // POURQUOI : `.admin-input` est hors couche et l'emporte sur `w-20` ; `!` rétablit la largeur.
+                    className="admin-input w-20! text-right font-mono"
+                />
+            </div>
+            <div className="flex flex-col items-start gap-1.5">
+                <AdminButton
+                    variant="primary"
+                    disabled={isBusy}
+                    onClick={() => runScript('update-variable-stars', 'Étoiles variables', ['--no-clean'])}
+                >
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    Compléter la table
+                </AdminButton>
+                <EffectHint effects={['VizieR TAP', 'ajoute les étoiles manquantes', 'n’efface rien']} />
+            </div>
+            {/* POURQUOI : la reprise lit un fichier de progression local, absent de GitHub Actions. */}
+            {!remote && (
+                <div className="flex flex-col items-start gap-1.5">
+                    <AdminButton
+                        disabled={isBusy}
+                        onClick={() => runScript('update-variable-stars', 'Étoiles variables', [])}
+                    >
+                        Reprendre l’import
+                    </AdminButton>
+                    <EffectHint effects={['repart de la dernière tranche sauvegardée']} />
+                </div>
+            )}
+            <div className="flex flex-col items-start gap-1.5">
+                <AdminButton
+                    disabled={isBusy}
+                    onClick={() => runScript('crossmatch-variable-stars', 'Étoiles variables', [])}
+                >
+                    Cross-match Gaia
+                </AdminButton>
+                <EffectHint effects={['CDS XMatch', 'ajoute les distances manquantes']} />
+            </div>
+            <div className="flex flex-col items-start gap-1.5">
+                <AdminButton
+                    disabled={isBusy}
+                    onClick={() => runScript('check-variable-stars', 'Étoiles variables', [])}
+                >
+                    Auditer la table
+                </AdminButton>
+                <EffectHint effects={['VizieR TAP', 'lecture seule']} />
+            </div>
+            <div className="flex flex-col items-start gap-1.5 border-t border-mp-border pt-3">
+                <AdminButton
+                    variant="danger"
+                    disabled={isBusy}
+                    onClick={() => runScript('update-variable-stars', 'Étoiles variables', ['--fresh'])}
+                >
+                    Tout réimporter
+                </AdminButton>
+                <EffectHint effects={['efface la table', 'plusieurs heures']} />
+            </div>
+        </Card>
+    );
+
+    const showProgress = stats.progress && (view === 'overview' || view === 'variableStars');
+
     return (
         <div className="flex flex-col gap-6 pb-12">
-            <PageHeader title={VIEW_TITLES[view]} />
+            <PageHeader
+                page={page}
+                meta={remote ? <StatusBadge tone="neutral">scripts dans GitHub Actions</StatusBadge> : undefined}
+                actions={refreshButton}
+            />
 
             {remote && remoteJobs.data && (
                 <RemoteJobHistory
@@ -462,52 +525,43 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
                 />
             )}
 
-            {/* Indicateur de progression en arrière-plan */}
-            {stats.progress && (
-                <div className="flex flex-col gap-3 rounded-xl border border-mp-accent/30 bg-mp-accent/10 p-5">
-                    <div className="flex items-center justify-between font-mono text-xs font-semibold text-mp-accent">
-                        <span className="flex items-center gap-2">
-                            <span className="h-2 w-2 animate-ping rounded-full bg-mp-accent" />
-                            Importation en cours (Magnitudes 12 à 25)
-                        </span>
-                        <span>{stats.progress.totalInserted.toLocaleString('fr-FR')} étoiles insérées</span>
-                    </div>
-                    <div className="flex flex-col gap-1 text-xs leading-relaxed text-mp-text-secondary">
-                        <p>
-                            Bande de magnitude actuelle :{' '}
-                            <span className="font-mono font-semibold text-mp-accent">
-                                Bande #{stats.progress.currentBandIdx + 1}
-                            </span>{' '}
-                            (par tranches d'une magnitude).
-                        </p>
-                        <p>
-                            Tranche d'Ascension Droite en cours d'insertion :{' '}
-                            <span className="font-mono font-semibold text-mp-accent">
-                                {stats.progress.currentSliceIdx} / 24
-                            </span>{' '}
-                            (Slices RA de 15°).
-                        </p>
-                    </div>
-                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-mp-ui-black/50">
+            {showProgress && stats.progress && (
+                <Card
+                    title="Import des étoiles variables en cours"
+                    action={
+                        <StatusBadge tone="pending">
+                            {formatInteger(stats.progress.totalInserted)} étoiles insérées
+                        </StatusBadge>
+                    }
+                >
+                    <p className="text-sm text-mp-text-body">
+                        Bande de magnitude n° {stats.progress.currentBandIdx + 1}, tranche d’ascension droite{' '}
+                        {stats.progress.currentSliceIdx} sur 24 (tranches de 15°).
+                    </p>
+                    <div
+                        role="progressbar"
+                        aria-label="Tranches d’ascension droite traitées dans la bande en cours"
+                        aria-valuemin={0}
+                        aria-valuemax={24}
+                        aria-valuenow={stats.progress.currentSliceIdx}
+                        className="h-1.5 overflow-hidden rounded-full bg-mp-border"
+                    >
                         <div
-                            className="h-full rounded-full bg-mp-accent transition-all duration-500"
+                            className="h-full rounded-full bg-mp-accent-strong motion-safe:transition-all motion-safe:duration-500"
                             style={{ width: `${(stats.progress.currentSliceIdx / 24) * 100}%` }}
                         />
                     </div>
-                </div>
+                </Card>
             )}
 
-            {/* Console de script SSE intégrée */}
             {activeScript && (
-                <div className="flex flex-col gap-2 rounded-lg border border-mp-accent/20 bg-mp-accent/5 p-4">
-                    <div className="flex items-center justify-between text-xs text-mp-accent">
-                        <span className="font-semibold">
-                            {activeScript === 'update-catalogues'
-                                ? 'Génération des instantanés de catalogues'
-                                : 'Mise à jour en direct de la base de données'}
-                        </span>
-                        <span className="animate-pulse">Veuillez patienter...</span>
-                    </div>
+                <Card
+                    title={
+                        activeScript === 'update-catalogues'
+                            ? 'Génération des instantanés de catalogues'
+                            : 'Mise à jour de la base'
+                    }
+                >
                     <ScriptConsole
                         runId={activeScript}
                         args={scriptArgs}
@@ -519,1043 +573,45 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
                             sessionStorage.removeItem('script-console-database');
                         }}
                     />
-                </div>
+                </Card>
             )}
 
-            {/* KPI Cards Grid */}
             {view === 'overview' && (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    {/* Exoplanets Card */}
-                    <div className="rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 transition-colors hover:border-mp-accent/30">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <span className="font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
-                                    Catalogue Exoplanètes
-                                </span>
-                                <h3 className="mt-1 font-serif text-3xl font-light text-mp-accent">
-                                    {stats.exoplanets.count.toLocaleString()}
-                                </h3>
-                                <p className="mt-1 text-xs text-mp-text-secondary">
-                                    {stats.exoplanets.confirmedCount?.toLocaleString() || 0} confirmées ·{' '}
-                                    {stats.exoplanets.candidateCount?.toLocaleString() || 0} candidates TESS
-                                </p>
-                            </div>
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 text-mp-accent">
-                                <svg
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                >
-                                    <circle cx="12" cy="12" r="10" />
-                                    <circle cx="12" cy="12" r="4" />
-                                </svg>
-                            </div>
-                        </div>
-                        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-mp-glass-border/40 pt-4 font-mono text-xs">
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Taille estimée :</span>
-                                <span className="text-mp-text-primary">{formatBytes(stats.exoplanets.sizeBytes)}</span>
-                            </div>
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Dernier sync :</span>
-                                <span
-                                    className="block truncate text-mp-text-primary"
-                                    title={formatDate(stats.exoplanets.mtime)}
-                                >
-                                    {formatDate(stats.exoplanets.mtime)}
-                                </span>
-                            </div>
-                        </div>
+                <>
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        {DATASETS.map((dataset) => {
+                            const datasetPage = getAdminPage(VIEW_PAGES[dataset]);
+                            return (
+                                <StatTile
+                                    key={dataset}
+                                    label={datasetPage.label}
+                                    value={formatInteger(stats[dataset].count)}
+                                    hint={DATASET_HINTS[dataset](stats)}
+                                    href={datasetPage.href}
+                                />
+                            );
+                        })}
                     </div>
-
-                    {/* Variable Stars Card */}
-                    <div className="rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 transition-colors hover:border-mp-accent/30">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <span className="font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
-                                    Catalogue Étoiles Variables
-                                </span>
-                                <h3 className="mt-1 font-serif text-3xl font-light text-mp-accent">
-                                    {stats.variableStars.count.toLocaleString()}
-                                </h3>
-                                <p className="mt-1 text-xs text-mp-text-secondary">
-                                    Cibles VSX (magnitude ≤ {stats.variableStars.maxMagLimit.toFixed(1)})
-                                </p>
-                            </div>
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 text-mp-accent">
-                                <svg
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                >
-                                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                                </svg>
-                            </div>
-                        </div>
-                        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-mp-glass-border/40 pt-4 font-mono text-xs">
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Taille estimée :</span>
-                                <span className="text-mp-text-primary">
-                                    {formatBytes(stats.variableStars.sizeBytes)}
-                                </span>
-                            </div>
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Dernier sync :</span>
-                                <span
-                                    className="block truncate text-mp-text-primary"
-                                    title={formatDate(stats.variableStars.mtime)}
-                                >
-                                    {formatDate(stats.variableStars.mtime)}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Comets Card */}
-                    <div className="rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 transition-colors hover:border-mp-accent/30">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <span className="font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
-                                    Catalogue Comètes
-                                </span>
-                                <h3 className="mt-1 font-serif text-3xl font-light text-mp-accent">
-                                    {stats.comets.count.toLocaleString()}
-                                </h3>
-                                <p className="mt-1 text-xs text-mp-text-secondary">
-                                    {stats.comets.periodicCount?.toLocaleString() || 0} périodiques ·{' '}
-                                    {stats.comets.nonPeriodicCount?.toLocaleString() || 0} non-périodiques
-                                </p>
-                            </div>
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 text-mp-accent">
-                                <svg
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                >
-                                    <circle cx="12" cy="12" r="9" />
-                                    <path d="M18.36 5.64L12 12M12 12l-6.36 6.36M12 12l6.36 6.36M12 12L5.64 5.64" />
-                                </svg>
-                            </div>
-                        </div>
-                        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-mp-glass-border/40 pt-4 font-mono text-xs">
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Taille estimée :</span>
-                                <span className="text-mp-text-primary">{formatBytes(stats.comets.sizeBytes)}</span>
-                            </div>
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Dernier sync :</span>
-                                <span
-                                    className="block truncate text-mp-text-primary"
-                                    title={formatDate(stats.comets.mtime)}
-                                >
-                                    {formatDate(stats.comets.mtime)}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Asteroids Card */}
-                    <div className="rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 transition-colors hover:border-mp-accent/30">
-                        <div className="flex items-start justify-between">
-                            <div>
-                                <span className="font-mono text-[10px] tracking-wider text-mp-text-muted uppercase">
-                                    Catalogue Astéroïdes
-                                </span>
-                                <h3 className="mt-1 font-serif text-3xl font-light text-mp-accent">
-                                    {stats.asteroids.count.toLocaleString()}
-                                </h3>
-                                <p className="mt-1 text-xs text-mp-text-secondary">
-                                    Géocroiseurs (NEA), inhabituels et distants
-                                </p>
-                            </div>
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 text-mp-accent">
-                                <svg
-                                    width="20"
-                                    height="20"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                >
-                                    <circle cx="12" cy="12" r="10" />
-                                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-                                    <path d="M2 12h20" />
-                                </svg>
-                            </div>
-                        </div>
-                        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-mp-glass-border/40 pt-4 font-mono text-xs">
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Taille estimée :</span>
-                                <span className="text-mp-text-primary">{formatBytes(stats.asteroids.sizeBytes)}</span>
-                            </div>
-                            <div>
-                                <span className="block text-[10px] text-mp-text-muted">Dernier sync :</span>
-                                <span
-                                    className="block truncate text-mp-text-primary"
-                                    title={formatDate(stats.asteroids.mtime)}
-                                >
-                                    {formatDate(stats.asteroids.mtime)}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                    <Card title="Tables Turso">
+                        <DataTable
+                            columns={DATASET_COLUMNS}
+                            rows={DATASETS.map((dataset) => ({ dataset, stats }))}
+                            getRowId={(row) => row.dataset}
+                            caption="Tables Turso : entrées, taille et dernière mise à jour"
+                        />
+                    </Card>
+                </>
             )}
 
             {(view === 'overview' || view === 'catalogues') && (
                 <CatalogueSnapshotsSection
                     status={stats.catalogueSnapshots}
-                    isDisabled={activeScript !== null || remoteJobs.hasActiveJob}
+                    isDisabled={isBusy || remoteJobs.hasActiveJob}
                     onGenerate={(args) => runScript('update-catalogues', 'Catalogues', args)}
-                    formatBytes={formatBytes}
-                    formatDate={formatDate}
                 />
             )}
 
-            {/* Tab content area */}
-            {isDatasetView && (
-                <div>
-                    {activeTab === 'exoplanets' ? (
-                        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                            {/* Physical attributes table */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-2">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Valeurs Physiques Extrêmes
-                                </h4>
-                                <div className="scrollbar-thin overflow-x-auto">
-                                    <table className="w-full text-left text-xs">
-                                        <thead>
-                                            <tr className="border-b border-mp-glass-border/60 font-mono text-[10px] text-mp-text-muted uppercase">
-                                                <th className="pb-2">Paramètre physique</th>
-                                                <th className="pb-2 text-right">Minimum</th>
-                                                <th className="pb-2 text-right">Maximum</th>
-                                                <th className="pb-2 text-right">Moyenne</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-mp-glass-border/30">
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Distance (années-lumière)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.distance.min.toFixed(1)} al
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.distance.max.toLocaleString('fr-FR')} al
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.distance.avg.toFixed(1)} al
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Période Orbitale (jours)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.period.min.toFixed(4)} j
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.period.max.toLocaleString('fr-FR')} j
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.period.avg.toFixed(2)} j
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Masse relative (M<sub>Jup</sub>)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.mass.min.toFixed(4)} M<sub>J</sub>
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.mass.max.toFixed(2)} M<sub>J</sub>
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.mass.avg.toFixed(2)} M<sub>J</sub>
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Rayon relatif (R<sub>Jup</sub>)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.radius.min.toFixed(3)} R<sub>J</sub>
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.radius.max.toFixed(2)} R<sub>J</sub>
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.radius.avg.toFixed(2)} R<sub>J</sub>
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Magnitude de l'étoile hôte (V)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.vMag.min.toFixed(2)} V
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.vMag.max.toFixed(2)} V
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.exoplanets.stats.vMag.avg.toFixed(2)} V
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div className="mt-4 flex flex-col gap-3 border-t border-mp-glass-border/40 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <span className="text-xs text-mp-text-secondary">
-                                        Cibles historiques avec traduction de nom :{' '}
-                                        <strong className="text-mp-accent">{stats.exoplanets.historicalCount}</strong>{' '}
-                                        cibles.
-                                    </span>
-                                    <button
-                                        type="button"
-                                        disabled={activeScript !== null}
-                                        onClick={() => runScript('update-exoplanets', 'Exoplanètes')}
-                                        className="self-start rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50 sm:self-auto"
-                                    >
-                                        ▶ Relancer l'importation exoplanètes
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Top Constellations */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Top 5 Constellations
-                                </h4>
-                                <ul className="space-y-4">
-                                    {stats.exoplanets.topConstellations.map((constellation) => (
-                                        <li key={constellation.name} className="flex flex-col gap-1.5">
-                                            <div className="flex items-center justify-between font-mono text-xs">
-                                                <span className="text-mp-text-primary">{constellation.name}</span>
-                                                <span className="text-mp-text-muted">{constellation.count} cibles</span>
-                                            </div>
-                                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-mp-ui-black/50">
-                                                <div
-                                                    className="h-full rounded-full bg-mp-accent"
-                                                    style={{
-                                                        width: `${(constellation.count / stats.exoplanets.topConstellations[0].count) * 100}%`,
-                                                    }}
-                                                />
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-
-                            {/* Catalogues Sources */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-3">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Catalogues Sources &amp; Provenance
-                                </h4>
-                                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            NASA
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                NASA Exoplanet Archive
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Base de données de référence mondiale pour les exoplanètes confirmées.
-                                                Fournit les paramètres physiques des planètes, les magnitudes des
-                                                étoiles hôtes, les méthodes de découverte et les coordonnées
-                                                équatoriales (RA/Dec).
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Filtre : confirmées + candidats TESS
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            MP
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                Profils Historiques Miroirs Polaires
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Set de 16 planètes clés (ex: 51 Peg b, HD 189733 b) enrichies avec des
-                                                descriptions rédigées manuellement en français et des traductions des
-                                                dénominations astronomiques en noms d'usage conviviaux.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Fusion automatique par identification
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    ) : activeTab === 'variableStars' ? (
-                        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                            {/* Physical attributes table */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-2">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Valeurs Physiques Extrêmes
-                                </h4>
-                                <div className="scrollbar-thin overflow-x-auto">
-                                    <table className="w-full text-left text-xs">
-                                        <thead>
-                                            <tr className="border-b border-mp-glass-border/60 font-mono text-[10px] text-mp-text-muted uppercase">
-                                                <th className="pb-2">Paramètre physique</th>
-                                                <th className="pb-2 text-right">Minimum</th>
-                                                <th className="pb-2 text-right">Maximum</th>
-                                                <th className="pb-2 text-right">Moyenne</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-mp-glass-border/30">
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Distance (années-lumière)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.distance.min.toFixed(1)} al
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.distance.max.toLocaleString('fr-FR')} al
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.distance.avg.toFixed(1)} al
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Période de variabilité (jours)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.period.min.toFixed(4)} j
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.period.max.toLocaleString('fr-FR')} j
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.period.avg.toFixed(2)} j
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Éclat maximum (Magnitude max)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.vMagMin.min.toFixed(2)} V
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.vMagMin.max.toFixed(2)} V
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.vMagMin.avg.toFixed(2)} V
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Éclat minimum (Magnitude min)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.vMagMax.min.toFixed(2)} V
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.vMagMax.max.toFixed(2)} V
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.vMagMax.avg.toFixed(2)} V
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Amplitude de variation (Δm)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.amplitude.min.toFixed(2)} mag
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.amplitude.max.toFixed(2)} mag
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.variableStars.stats.amplitude.avg.toFixed(2)} mag
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div className="mt-4 flex flex-col gap-4 border-t border-mp-glass-border/40 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="flex items-center gap-3">
-                                        <label
-                                            htmlFor="max-mag-input"
-                                            className="text-xs whitespace-nowrap text-mp-text-secondary"
-                                        >
-                                            Magnitude maximale à importer :
-                                        </label>
-                                        <input
-                                            id="max-mag-input"
-                                            type="number"
-                                            step="0.5"
-                                            min="1"
-                                            max="25"
-                                            disabled={activeScript !== null}
-                                            value={maxMag}
-                                            onChange={(e) => setMaxMag(parseFloat(e.target.value) || 25.0)}
-                                            className="w-16 rounded-sm border border-mp-glass-border bg-mp-ui-black/60 px-2 py-1 text-center font-mono text-xs text-mp-text-primary focus:border-mp-accent focus:ring-0"
-                                        />
-                                    </div>
-                                    <div className="flex flex-wrap gap-2 self-start sm:self-auto">
-                                        <button
-                                            type="button"
-                                            disabled={activeScript !== null}
-                                            onClick={() =>
-                                                runScript('update-variable-stars', 'Étoiles Variables', ['--fresh'])
-                                            }
-                                            className="rounded-md border border-mp-astro-red/50 bg-mp-astro-red/10 px-4 py-2 text-xs font-semibold text-mp-astro-red hover:bg-mp-astro-red/20 disabled:opacity-50"
-                                        >
-                                            🗑️ Nouvel import complet (efface tout)
-                                        </button>
-                                        {/* POURQUOI : la reprise lit un fichier de progression local, absent de GitHub Actions. */}
-                                        {!remote && (
-                                            <button
-                                                type="button"
-                                                disabled={activeScript !== null}
-                                                onClick={() =>
-                                                    runScript('update-variable-stars', 'Étoiles Variables', [])
-                                                }
-                                                className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50"
-                                            >
-                                                🔁 Reprendre l'importation (en cours)
-                                            </button>
-                                        )}
-                                        <button
-                                            type="button"
-                                            disabled={activeScript !== null}
-                                            onClick={() =>
-                                                runScript('update-variable-stars', 'Étoiles Variables', ['--no-clean'])
-                                            }
-                                            className="rounded-md border border-mp-accent/60 bg-mp-accent/10 px-4 py-2 text-xs font-semibold text-mp-accent hover:bg-mp-accent/20 disabled:opacity-50"
-                                        >
-                                            🔄 Remplir les trous (sans effacer)
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={activeScript !== null}
-                                            onClick={() =>
-                                                runScript('crossmatch-variable-stars', 'Étoiles Variables', [])
-                                            }
-                                            className="rounded-md border border-mp-accent/60 bg-mp-accent/10 px-4 py-2 text-xs font-semibold text-mp-accent hover:bg-mp-accent/20 disabled:opacity-50"
-                                        >
-                                            📡 Lancer le cross-match Gaia
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={activeScript !== null}
-                                            onClick={() => runScript('check-variable-stars', 'Étoiles Variables', [])}
-                                            className="rounded-md border border-mp-glass-border bg-mp-glass-solid px-4 py-2 text-xs font-semibold text-mp-text-primary hover:border-mp-accent/30 disabled:opacity-50"
-                                        >
-                                            🔍 Auditer la base d'étoiles
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Types breakdown & top constellations */}
-                            <div className="flex flex-col gap-6">
-                                {/* Variable star types distribution */}
-                                <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5">
-                                    <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                        Distribution par Famille
-                                    </h4>
-                                    <ul className="space-y-4">
-                                        {Object.entries(stats.variableStars.typesDistribution)
-                                            .sort((a, b) => b[1] - a[1])
-                                            .map(([type, count]) => {
-                                                const pct =
-                                                    stats.variableStars.count > 0
-                                                        ? (count / stats.variableStars.count) * 100
-                                                        : 0;
-                                                return (
-                                                    <li key={type} className="flex flex-col gap-1.5">
-                                                        <div className="flex items-center justify-between font-mono text-xs">
-                                                            <span className="text-mp-text-primary">
-                                                                {TYPE_LABELS[type] || type}
-                                                            </span>
-                                                            <span className="text-mp-text-muted">
-                                                                {count} ({pct.toFixed(1)}%)
-                                                            </span>
-                                                        </div>
-                                                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-mp-ui-black/50">
-                                                            <div
-                                                                className={`h-full rounded-full ${TYPE_COLORS[type] || 'bg-mp-accent'}`}
-                                                                style={{ width: `${pct}%` }}
-                                                            />
-                                                        </div>
-                                                    </li>
-                                                );
-                                            })}
-                                    </ul>
-                                </div>
-
-                                {/* Top Constellations */}
-                                <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5">
-                                    <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                        Top 5 Constellations
-                                    </h4>
-                                    <ul className="space-y-4">
-                                        {stats.variableStars.topConstellations.map((constellation) => (
-                                            <li key={constellation.name} className="flex flex-col gap-1.5">
-                                                <div className="flex items-center justify-between font-mono text-xs">
-                                                    <span className="text-mp-text-primary">{constellation.name}</span>
-                                                    <span className="text-mp-text-muted">
-                                                        {constellation.count} cibles
-                                                    </span>
-                                                </div>
-                                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-mp-ui-black/50">
-                                                    <div
-                                                        className="h-full rounded-full bg-mp-accent"
-                                                        style={{
-                                                            width: `${(constellation.count / stats.variableStars.topConstellations[0].count) * 100}%`,
-                                                        }}
-                                                    />
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            </div>
-
-                            {/* Catalogues Sources */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-3">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Catalogues Sources &amp; Provenance
-                                </h4>
-                                <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            AAVSO
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                AAVSO VSX (catalogue B/vsx)
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Le catalogue VSX (International Variable Star Index) géré par l'AAVSO
-                                                fournit les types de variabilité (éclipses, céphéides, miras,
-                                                cataclysmiques), les amplitudes de magnitude, les époques et les
-                                                périodes de pulsation précises.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Filtre : mag ≤ 12.0 &amp; Période connue
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            Gaia
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                Gaia DR3 (catalogue I/355)
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Catalogue d'astrométrie de l'ESA. Le pipeline interroge le service CDS
-                                                XMatch pour associer chaque étoile variable à sa parallaxe Gaia DR3 et
-                                                calculer sa distance tridimensionnelle réelle en années-lumière.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Cross-match spatial (rayon = 3")
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            LC
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                ASAS-SN / ZTF / AAVSO LCG
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Relevés photométriques externes connectés dynamiquement dans
-                                                l'application. Les coordonnées RA/Dec et noms de cible génèrent des
-                                                passerelles vers les courbes de lumière de suivi réelles.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Génération de liens dynamiques
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    ) : activeTab === 'comets' ? (
-                        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                            {/* Physical attributes table */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-2">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Paramètres Orbitaux Extrêmes
-                                </h4>
-                                <div className="scrollbar-thin overflow-x-auto">
-                                    <table className="w-full text-left text-xs">
-                                        <thead>
-                                            <tr className="border-b border-mp-glass-border/60 font-mono text-[10px] text-mp-text-muted uppercase">
-                                                <th className="pb-2">Paramètre orbital</th>
-                                                <th className="pb-2 text-right">Minimum</th>
-                                                <th className="pb-2 text-right">Maximum</th>
-                                                <th className="pb-2 text-right">Moyenne</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-mp-glass-border/30">
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Distance au périhélie (q)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.q.min.toFixed(3)} UA
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.q.max.toFixed(2)} UA
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.q.avg.toFixed(2)} UA
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Excentricité (e)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.e.min.toFixed(4)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.e.max.toFixed(4)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.e.avg.toFixed(4)}
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Magnitude absolue (g)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.mag.min.toFixed(1)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.mag.max.toFixed(1)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.comets.stats.mag.avg.toFixed(1)}
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div className="mt-4 flex flex-col gap-4 border-t border-mp-glass-border/40 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <span className="text-xs text-mp-text-secondary">
-                                        Mis à jour depuis le Minor Planet Center pour garantir la précision des calculs.
-                                    </span>
-                                    <button
-                                        type="button"
-                                        disabled={activeScript !== null}
-                                        onClick={() => runScript('update-comets', 'Comètes')}
-                                        className="self-start rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50 sm:self-auto"
-                                    >
-                                        ▶ Relancer l'importation comètes
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Distribution periodic / non-periodic */}
-                            <div className="flex flex-col gap-6">
-                                <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5">
-                                    <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                        Classification
-                                    </h4>
-                                    <ul className="space-y-4">
-                                        <li className="flex flex-col gap-1.5">
-                                            <div className="flex items-center justify-between font-mono text-xs">
-                                                <span className="text-mp-text-primary">
-                                                    Comètes Périodiques (e &lt; 0.9)
-                                                </span>
-                                                <span className="text-mp-text-muted">
-                                                    {stats.comets.periodicCount} (
-                                                    {stats.comets.count > 0
-                                                        ? (
-                                                              (stats.comets.periodicCount / stats.comets.count) *
-                                                              100
-                                                          ).toFixed(1)
-                                                        : 0}
-                                                    %)
-                                                </span>
-                                            </div>
-                                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-mp-ui-black/50">
-                                                <div
-                                                    className="h-full rounded-full bg-mp-accent"
-                                                    style={{
-                                                        width: `${stats.comets.count > 0 ? (stats.comets.periodicCount / stats.comets.count) * 100 : 0}%`,
-                                                    }}
-                                                />
-                                            </div>
-                                        </li>
-                                        <li className="flex flex-col gap-1.5">
-                                            <div className="flex items-center justify-between font-mono text-xs">
-                                                <span className="text-mp-text-primary">
-                                                    Comètes Non-Périodiques (e ≥ 0.9)
-                                                </span>
-                                                <span className="text-mp-text-muted">
-                                                    {stats.comets.nonPeriodicCount} (
-                                                    {stats.comets.count > 0
-                                                        ? (
-                                                              (stats.comets.nonPeriodicCount / stats.comets.count) *
-                                                              100
-                                                          ).toFixed(1)
-                                                        : 0}
-                                                    %)
-                                                </span>
-                                            </div>
-                                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-mp-ui-black/50">
-                                                <div
-                                                    className="h-full rounded-full bg-amber-500"
-                                                    style={{
-                                                        width: `${stats.comets.count > 0 ? (stats.comets.nonPeriodicCount / stats.comets.count) * 100 : 0}%`,
-                                                    }}
-                                                />
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-
-                            {/* Catalogues Sources */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-3">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Catalogues Sources &amp; Provenance
-                                </h4>
-                                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            MPC
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                Minor Planet Center (IAU)
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Organisme officiel chargé de la collecte des données d'observation des
-                                                petites planètes et comètes. Le fichier CometEls.txt fournit les
-                                                éléments képlériens requis pour modéliser les orbites.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Format : 1-line orbital elements
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            JPL
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                JPL Small-Body Database (NASA)
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Base de données du Jet Propulsion Laboratory pour les corps mineurs du
-                                                système solaire, utilisée pour les liens de référence croisée de chaque
-                                                comète.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Passerelle dynamique de validation
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                            {/* Physical attributes table */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-2">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Paramètres Orbitaux Extrêmes
-                                </h4>
-                                <div className="scrollbar-thin overflow-x-auto">
-                                    <table className="w-full text-left text-xs">
-                                        <thead>
-                                            <tr className="border-b border-mp-glass-border/60 font-mono text-[10px] text-mp-text-muted uppercase">
-                                                <th className="pb-2">Paramètre orbital</th>
-                                                <th className="pb-2 text-right">Minimum</th>
-                                                <th className="pb-2 text-right">Maximum</th>
-                                                <th className="pb-2 text-right">Moyenne</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-mp-glass-border/30">
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Demi-grand axe (a)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.a.min.toFixed(3)} UA
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.a.max.toFixed(2)} UA
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.a.avg.toFixed(2)} UA
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Excentricité (e)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.e.min.toFixed(4)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.e.max.toFixed(4)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.e.avg.toFixed(4)}
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-mp-ui-black/10">
-                                                <td className="py-2.5 font-medium text-mp-text-primary">
-                                                    Magnitude absolue (H)
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.h.min.toFixed(1)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.h.max.toFixed(1)}
-                                                </td>
-                                                <td className="py-2.5 text-right font-mono">
-                                                    {stats.asteroids.stats.h.avg.toFixed(1)}
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div className="mt-4 flex flex-col gap-4 border-t border-mp-glass-border/40 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <span className="text-xs text-mp-text-secondary">
-                                        Mis à jour depuis le Minor Planet Center pour garantir la précision des
-                                        éphémérides de passage.
-                                    </span>
-                                    <button
-                                        type="button"
-                                        disabled={activeScript !== null}
-                                        onClick={() => runScript('update-asteroids', 'Astéroïdes')}
-                                        className="self-start rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50 sm:self-auto"
-                                    >
-                                        ▶ Relancer l'importation astéroïdes
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Description / Information */}
-                            <div className="flex flex-col gap-6">
-                                <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5">
-                                    <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                        Catalogue Élargi d'Astéroïdes
-                                    </h4>
-                                    <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                        Ce catalogue comprend les astéroïdes géocroiseurs (NEAs/NEOs), les objets
-                                        distants (Centaures et objets transneptuniens) ainsi que les orbites
-                                        inhabituelles référencés par le Minor Planet Center de l'IAU.
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Catalogues Sources */}
-                            <div className="flex flex-col gap-4 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5 lg:col-span-3">
-                                <h4 className="font-serif text-lg font-light text-mp-text-primary">
-                                    Catalogues Sources &amp; Provenance
-                                </h4>
-                                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            MPC
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                Minor Planet Center (IAU)
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                L'IAU Minor Planet Center est le centre mondial chargé de la désignation
-                                                et du calcul des orbites des planètes mineures. Le fichier PHA.txt
-                                                contient les éléments orbitaux de référence.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Format : 1-line orbital elements
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex gap-4 rounded-lg border border-mp-glass-border/30 bg-mp-ui-black/20 p-4">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-mp-accent/20 bg-mp-accent/10 font-serif text-sm font-semibold text-mp-accent">
-                                            JPL
-                                        </div>
-                                        <div className="flex flex-col gap-1.5">
-                                            <span className="font-mono text-xs font-semibold text-mp-text-primary">
-                                                JPL Small-Body Database (NASA)
-                                            </span>
-                                            <p className="text-xs leading-relaxed text-mp-text-secondary">
-                                                Le système de recherche de corps mineurs de la NASA/JPL sert à valider
-                                                et à lier les orbites des astéroïdes à des éphémérides et modèles 3D
-                                                interactifs externes.
-                                            </p>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                <span className="font-mono text-[10px] text-mp-text-muted">
-                                                    Passerelle dynamique de validation
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            )}
+            {isDatasetView && <DatasetDetails dataset={activeTab} stats={stats} updateCard={updateCard} />}
         </div>
     );
 }

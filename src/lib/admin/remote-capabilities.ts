@@ -14,7 +14,8 @@ interface RemoteRoute {
     pattern: RegExp;
 }
 
-const YEAR_SLUG = String.raw`\d{4}/[a-z0-9][a-z0-9-]*`;
+const SLUG = String.raw`[a-z0-9][a-z0-9-]*`;
+const YEAR_SLUG = String.raw`\d{4}/${SLUG}`;
 // POURQUOI : `sync` est exclu (synchronisation depuis le disque local) ; aligné sur `validateFilename`.
 const IMAGE_FILE = String.raw`(?!sync$)[A-Za-z0-9._~-]+`;
 
@@ -45,6 +46,16 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'GET', pattern: /^\/api\/admin\/content-gaps\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/seo\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/todo\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/dashboard\/?$/ },
+    // POURQUOI : vidéos lues et écrites par `videos-files.ts` (lecteur et écrivain de contenu, vignette par commit).
+    { method: 'GET', pattern: /^\/api\/admin\/videos\/?$/ },
+    { method: 'POST', pattern: /^\/api\/admin\/videos\/?$/ },
+    { method: 'GET', pattern: new RegExp(`^/api/admin/videos/${SLUG}/?$`) },
+    { method: 'PUT', pattern: new RegExp(`^/api/admin/videos/${SLUG}/?$`) },
+    { method: 'DELETE', pattern: new RegExp(`^/api/admin/videos/${SLUG}/?$`) },
+    { method: 'GET', pattern: new RegExp(`^/api/admin/videos/${SLUG}/thumbnail/?$`) },
+    { method: 'PUT', pattern: new RegExp(`^/api/admin/videos/${SLUG}/thumbnail/?$`) },
+    { method: 'POST', pattern: new RegExp(`^/api/admin/videos/${SLUG}/thumbnail/?$`) },
     { method: 'GET', pattern: /^\/api\/admin\/r2\/inventory\/?$/ },
     // POURQUOI ouvert à distance : lecture seule de la liste du bucket des sauvegardes (noms et tailles).
     { method: 'GET', pattern: /^\/api\/admin\/backups\/?$/ },

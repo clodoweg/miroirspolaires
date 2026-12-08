@@ -1,5 +1,5 @@
 /**
- * Tests du bouton « Reprendre la photo » de la liste des astrophotos : lien vers l'importeur en local, lancement
+ * Tests du bouton « Retraiter la photo » des astrophotos : lien vers l'importeur en local, lancement
  * direct du job `update-photos-ci --refresh-ids=<id>` à distance, après confirmation.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -28,7 +28,7 @@ afterEach(() => {
 describe('AstroRefreshButton', () => {
     it('renvoie vers l’importeur pré-rempli en local', () => {
         renderButton(false);
-        expect(screen.getByRole('link', { name: 'Reprendre la photo 334045 depuis AstroBin' })).toHaveAttribute(
+        expect(screen.getByRole('link', { name: 'Retraiter la photo' })).toHaveAttribute(
             'href',
             '/admin/astrophotos/importer?refresh=334045',
         );
@@ -38,8 +38,8 @@ describe('AstroRefreshButton', () => {
         const fetchMock = vi.fn(async () => Response.json({ id: 'job' }, { status: 201 }));
         vi.stubGlobal('fetch', fetchMock);
         renderButton(true);
-        fireEvent.click(screen.getByRole('button', { name: 'Reprendre la photo 334045 depuis AstroBin' }));
-        expect(await screen.findByText('Reprendre « Triplet du lion » ?')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Retraiter la photo' }));
+        expect(await screen.findByText('Retraiter « Triplet du lion » ?')).toBeInTheDocument();
         expect(fetchMock).not.toHaveBeenCalled();
         await confirmLaunch();
         await waitFor(() =>
@@ -60,7 +60,7 @@ describe('AstroRefreshButton', () => {
             vi.fn(async () => Response.json({ error: 'Un job est déjà en cours.' }, { status: 409 })),
         );
         renderButton(true);
-        fireEvent.click(screen.getByRole('button', { name: 'Reprendre la photo 334045 depuis AstroBin' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Retraiter la photo' }));
         await confirmLaunch();
         expect(await screen.findByText('Un job est déjà en cours.')).toBeInTheDocument();
     });

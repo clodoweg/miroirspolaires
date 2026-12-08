@@ -9,10 +9,16 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
 import { useToast } from './Toast';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import EffectHint from './ui/EffectHint';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
+import { formatDateTime } from '@/lib/admin/formats';
 import { CDS_DOWN_PRESET, type UpstreamPriorityFile, type UpstreamServiceId } from '@/config/upstream-routes';
 import type { ProbeResult, UpstreamServiceState } from '@/lib/admin/upstream-routes';
 
@@ -27,26 +33,23 @@ interface UpstreamState {
 
 const routeKey = (serviceId: string, routeId: string) => `${serviceId}:${routeId}`;
 
-/** Décrit un résultat de test, avec sa couleur d'état. */
-function describeTestState(state: RouteTestState | undefined): { label: string; className: string } {
-    if (!state) return { label: 'Non testée', className: 'text-mp-text-muted' };
-    if (state === 'pending') return { label: 'Test en cours…', className: 'text-mp-text-muted' };
+/** Décrit un résultat de test, avec le ton de sa pastille. */
+function describeTestState(state: RouteTestState | undefined): { label: string; tone: StatusTone } {
+    if (!state) return { label: 'Non testée', tone: 'muted' };
+    if (state === 'pending') return { label: 'Test en cours…', tone: 'pending' };
 
     const latency = `${state.latencyMs} ms`;
     switch (state.status) {
         case 'ok':
-            return { label: `OK, ${latency}`, className: 'text-emerald-700 dark:text-emerald-400' };
+            return { label: `OK, ${latency}`, tone: 'success' };
         case 'timeout':
-            return { label: `Expirée après ${latency}`, className: 'text-amber-700 dark:text-amber-400' };
+            return { label: `Expirée après ${latency}`, tone: 'warning' };
         case 'http-error':
-            return {
-                label: `Erreur HTTP ${state.httpStatus}, ${latency}`,
-                className: 'text-red-700 dark:text-red-400',
-            };
+            return { label: `Erreur HTTP ${state.httpStatus}, ${latency}`, tone: 'danger' };
         case 'invalid-response':
-            return { label: state.detail ?? 'Réponse invalide', className: 'text-red-700 dark:text-red-400' };
+            return { label: state.detail ?? 'Réponse invalide', tone: 'danger' };
         case 'network-error':
-            return { label: 'Injoignable', className: 'text-red-700 dark:text-red-400' };
+            return { label: 'Injoignable', tone: 'danger' };
     }
 }
 
@@ -141,12 +144,22 @@ function UpstreamRoutesPanelInner() {
         }
     }, []);
 
-    if (loadError) return <p className="text-sm text-red-700 dark:text-red-400">Chargement impossible : {loadError}</p>;
+    if (loadError) {
+        return (
+            <div className="flex flex-col gap-6">
+                <PageHeader page="upstream" />
+                <Callout tone="danger" title={`Chargement impossible : ${loadError}`} />
+            </div>
+        );
+    }
     if (!state) {
         return (
-            <p className="flex items-center gap-2 text-sm text-mp-text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" /> Chargement des routes…
-            </p>
+            <div className="flex flex-col gap-6">
+                <PageHeader page="upstream" />
+                <p role="status" className="text-sm text-mp-text-muted">
+                    Chargement des routes…
+                </p>
+            </div>
         );
     }
 
@@ -181,118 +194,117 @@ function UpstreamRoutesPanelInner() {
     return (
         <div className="flex flex-col gap-6">
             <PageHeader
-                title="Routes amont"
+                page="upstream"
+                meta={
+                    hasUncommittedChoice ? (
+                        <StatusBadge tone="warning">pas encore en production</StatusBadge>
+                    ) : undefined
+                }
                 actions={
-                    <>
-                        <button
-                            type="button"
-                            disabled={isAnyTestPending}
-                            onClick={testAllRoutes}
-                            className="rounded-md border border-mp-glass-border px-4 py-2 text-xs font-semibold text-mp-text-primary hover:bg-mp-ui-black/20 disabled:opacity-50"
-                        >
-                            Tester toutes les routes
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={() => savePriority({}, 'Ordre par défaut rétabli : CDS en premier.')}
-                            className="rounded-md border border-mp-glass-border px-4 py-2 text-xs font-semibold text-mp-text-primary hover:bg-mp-ui-black/20 disabled:opacity-50"
-                        >
-                            Ordre par défaut
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={() => savePriority(CDS_DOWN_PRESET, 'Préréglage appliqué : miroirs en premier.')}
-                            className="rounded-md border border-mp-accent bg-mp-accent px-4 py-2 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:opacity-50"
-                        >
-                            CDS indisponible : Harvard en premier
-                        </button>
-                    </>
+                    <AdminButton variant="primary" disabled={isAnyTestPending} onClick={testAllRoutes}>
+                        Tester toutes les routes
+                    </AdminButton>
                 }
             />
 
-            <div
-                role="status"
-                className={`rounded-xl border p-4 text-xs leading-relaxed ${
-                    hasUncommittedChoice
-                        ? 'border-amber-500/60 bg-amber-500/10 text-mp-text-primary'
-                        : 'border-mp-glass-border bg-mp-glass-solid text-mp-text-secondary'
-                }`}
-            >
-                <p className="font-semibold">
-                    {hasUncommittedChoice
-                        ? 'Choix enregistré, pas encore en production.'
-                        : 'La production lit la version déployée.'}
-                </p>
-                <p className="mt-1">
-                    Committez et déployez <code className="font-mono text-mp-accent">{PRIORITY_FILE}</code> pour
-                    appliquer un choix au site public. Ici, il ne s'applique qu'au serveur de dev et à{' '}
-                    <code className="font-mono text-mp-accent">npm run update-catalogues</code>.
-                </p>
-                <p className="mt-1 text-mp-text-muted">
-                    Dernière écriture : {state.updatedAt ? new Date(state.updatedAt).toLocaleString('fr-FR') : 'jamais'}
-                    .
-                </p>
+            <div role="status">
+                <Callout
+                    tone={hasUncommittedChoice ? 'warning' : 'info'}
+                    title={
+                        hasUncommittedChoice
+                            ? 'Choix enregistré, pas encore en production.'
+                            : 'La production lit la version déployée.'
+                    }
+                >
+                    <p>
+                        Committe et déploie <code className="font-mono text-mp-accent-strong">{PRIORITY_FILE}</code>{' '}
+                        pour appliquer un choix au site public. Ici, il ne s’applique qu’au serveur de dev et à{' '}
+                        <code className="font-mono text-mp-accent-strong">npm run update-catalogues</code>.
+                    </p>
+                    <p className="mt-1 text-xs text-mp-text-muted">
+                        Dernière écriture : {state.updatedAt ? formatDateTime(state.updatedAt) : 'jamais'}.
+                    </p>
+                </Callout>
             </div>
+
+            <Card title="Préréglages">
+                <div className="flex flex-wrap items-start gap-6">
+                    <div className="flex flex-col items-start gap-1.5">
+                        <AdminButton
+                            disabled={isSaving}
+                            onClick={() => savePriority(CDS_DOWN_PRESET, 'Préréglage appliqué : miroirs en premier.')}
+                        >
+                            CDS indisponible : Harvard en premier
+                        </AdminButton>
+                        <EffectHint effects={['miroirs en premier pour chaque service', `écrit ${PRIORITY_FILE}`]} />
+                    </div>
+                    <div className="flex flex-col items-start gap-1.5">
+                        <AdminButton
+                            variant="ghost"
+                            disabled={isSaving}
+                            onClick={() => savePriority({}, 'Ordre par défaut rétabli : CDS en premier.')}
+                        >
+                            Ordre par défaut
+                        </AdminButton>
+                        <EffectHint effects={['CDS en premier, toutes les routes actives']} />
+                    </div>
+                </div>
+            </Card>
 
             {services.map((service) => {
                 const hasActiveRoute = service.routes.some((route) => route.enabled);
+                const titleId = `upstream-${service.id}`;
                 return (
-                    <section
+                    <Card
                         key={service.id}
-                        aria-label={service.label}
-                        className="flex flex-col gap-3 rounded-xl border border-mp-glass-border bg-mp-glass-solid p-5"
+                        title={service.label}
+                        titleId={titleId}
+                        action={
+                            hasActiveRoute ? undefined : <StatusBadge tone="danger">aucune route active</StatusBadge>
+                        }
                     >
-                        <div>
-                            <h2 className="font-serif text-lg font-light text-mp-text-primary">{service.label}</h2>
-                            <p className="text-xs text-mp-text-secondary">{service.description}</p>
-                            {!hasActiveRoute && (
-                                <p className="mt-1 text-xs text-red-700 dark:text-red-400">
-                                    Aucune route active : ce service échouera immédiatement.
-                                </p>
-                            )}
-                        </div>
-                        <ol className="flex flex-col divide-y divide-mp-glass-border/40">
+                        <p className="-mt-2 text-sm text-mp-text-muted">{service.description}</p>
+                        {!hasActiveRoute && (
+                            <p className="text-sm text-mp-astro-red">
+                                Aucune route active : ce service échouera immédiatement.
+                            </p>
+                        )}
+                        <ol className="flex flex-col divide-y divide-mp-border rounded-lg border border-mp-border">
                             {service.routes.map((route, index) => {
-                                const testState = describeTestState(testStates[routeKey(service.id, route.id)]);
+                                const key = routeKey(service.id, route.id);
+                                const testState = describeTestState(testStates[key]);
                                 return (
                                     <li
                                         key={route.id}
-                                        className={`flex flex-col gap-2 py-3 md:flex-row md:items-center md:justify-between ${
-                                            route.enabled ? '' : 'opacity-60'
-                                        }`}
+                                        className="flex flex-col gap-2 px-3 py-2 md:flex-row md:items-center md:justify-between"
                                     >
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-sm text-mp-text-primary">
-                                                <span className="mr-2 font-mono text-xs text-mp-text-muted">
+                                        <div className={`min-w-0 flex-1 ${route.enabled ? '' : 'opacity-60'}`}>
+                                            <p className="flex flex-wrap items-center gap-2 text-sm text-mp-text-heading">
+                                                <span className="font-mono text-xs text-mp-text-muted">
                                                     {index + 1}.
                                                 </span>
                                                 {route.label}
                                                 {route.isInsecure && (
-                                                    <span className="ml-2 rounded-sm border border-amber-500/60 px-1.5 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-400">
-                                                        HTTP sans TLS
-                                                    </span>
+                                                    <StatusBadge tone="warning">HTTP sans TLS</StatusBadge>
                                                 )}
                                             </p>
-                                            <p className="truncate font-mono text-[10px] text-mp-text-muted">
+                                            <p className="truncate font-mono text-xs text-mp-text-muted">
                                                 {route.baseUrl}
                                             </p>
-                                            {route.note && (
-                                                <p className="text-xs text-mp-text-secondary">{route.note}</p>
-                                            )}
+                                            {route.note && <p className="text-xs text-mp-text-body">{route.note}</p>}
                                         </div>
-                                        <div className="flex shrink-0 flex-wrap items-center gap-3">
-                                            <span className={`text-xs ${testState.className}`}>{testState.label}</span>
-                                            <button
-                                                type="button"
-                                                disabled={testStates[routeKey(service.id, route.id)] === 'pending'}
+                                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                            <StatusBadge tone={testState.tone} title={testState.label}>
+                                                {testState.label}
+                                            </StatusBadge>
+                                            <AdminButton
+                                                variant="ghost"
+                                                disabled={testStates[key] === 'pending'}
                                                 onClick={() => testRoute(service.id, route.id)}
                                                 aria-label={`Tester ${route.label}`}
-                                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-primary hover:bg-mp-ui-black/20 disabled:opacity-50"
                                             >
                                                 Tester
-                                            </button>
+                                            </AdminButton>
                                             <button
                                                 type="button"
                                                 role="switch"
@@ -300,40 +312,42 @@ function UpstreamRoutesPanelInner() {
                                                 aria-label={`Activer ${route.label}`}
                                                 disabled={isSaving}
                                                 onClick={() => toggleRoute(service, route.id)}
-                                                className={`rounded-md border px-3 py-1.5 text-xs disabled:opacity-50 ${
+                                                className={`inline-flex min-h-touch items-center gap-2 rounded-md border px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-9 ${
                                                     route.enabled
-                                                        ? 'border-emerald-500/60 text-emerald-700 dark:text-emerald-400'
-                                                        : 'border-mp-glass-border text-mp-text-muted'
+                                                        ? 'border-mp-border-accent text-mp-text-heading'
+                                                        : 'border-mp-border text-mp-text-muted'
                                                 }`}
                                             >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className={`h-2 w-2 rounded-full ${route.enabled ? 'bg-mp-accent-strong' : 'border border-mp-text-muted'}`}
+                                                />
                                                 {route.enabled ? 'Active' : 'Inactive'}
                                             </button>
-                                            <div className="flex gap-1">
-                                                <button
-                                                    type="button"
-                                                    disabled={isSaving || index === 0}
-                                                    onClick={() => moveRoute(service, index, -1)}
-                                                    aria-label={`Monter ${route.label}`}
-                                                    className="rounded-md border border-mp-glass-border p-1.5 text-mp-text-primary hover:bg-mp-ui-black/20 disabled:opacity-30"
-                                                >
-                                                    <ChevronUp className="h-3.5 w-3.5" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={isSaving || index === service.routes.length - 1}
-                                                    onClick={() => moveRoute(service, index, 1)}
-                                                    aria-label={`Descendre ${route.label}`}
-                                                    className="rounded-md border border-mp-glass-border p-1.5 text-mp-text-primary hover:bg-mp-ui-black/20 disabled:opacity-30"
-                                                >
-                                                    <ChevronDown className="h-3.5 w-3.5" />
-                                                </button>
-                                            </div>
+                                            <AdminButton
+                                                variant="ghost"
+                                                className="px-2"
+                                                disabled={isSaving || index === 0}
+                                                onClick={() => moveRoute(service, index, -1)}
+                                                aria-label={`Monter ${route.label}`}
+                                            >
+                                                <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                                            </AdminButton>
+                                            <AdminButton
+                                                variant="ghost"
+                                                className="px-2"
+                                                disabled={isSaving || index === service.routes.length - 1}
+                                                onClick={() => moveRoute(service, index, 1)}
+                                                aria-label={`Descendre ${route.label}`}
+                                            >
+                                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                                            </AdminButton>
                                         </div>
                                     </li>
                                 );
                             })}
                         </ol>
-                    </section>
+                    </Card>
                 );
             })}
         </div>

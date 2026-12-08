@@ -194,7 +194,7 @@ export default function ImageGroupView({
                                 />
                             </button>
                             {sphere && (
-                                <span className="absolute top-2 left-2 rounded-full bg-mp-ui-black/70 px-2 py-0.5 text-[11px] font-semibold text-mp-accent">
+                                <span className="absolute top-2 left-2 rounded-full bg-mp-ui-black/70 px-2 py-0.5 text-[11px] font-semibold text-mp-accent-strong">
                                     🌐 360°
                                 </span>
                             )}
@@ -294,7 +294,7 @@ export default function ImageGroupView({
                         {options.onSetCover && (
                             <button
                                 type="button"
-                                className="rounded border border-mp-glass-border px-2 py-1 text-[11px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent"
+                                className="rounded border border-mp-glass-border px-2 py-1 text-[11px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
                                 onClick={() => options.onSetCover?.(editingItem.src)}
                             >
                                 Définir comme couverture
@@ -302,7 +302,7 @@ export default function ImageGroupView({
                         )}
                         <button
                             type="button"
-                            className="rounded bg-mp-accent px-2 py-1 text-[11px] font-semibold text-mp-bg"
+                            className="rounded bg-mp-accent-strong px-2 py-1 text-[11px] font-semibold text-mp-bg"
                             onClick={() => setEditingIndex(null)}
                         >
                             OK

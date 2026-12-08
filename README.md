@@ -111,7 +111,7 @@ Ils se lancent depuis la racine avec `node`, ou depuis `/admin/scripts` en déve
 - `scripts/r2/download_r2_to_local.js [préfixe] [-s|--skip-raw] [-f|--force]`
 - `scripts/r2/delete-dirs.mjs [préfixes…] [--dry-run]` : **sans préfixe, supprime `a-propos/`, `index/`, `observatoires/` et `videos/` du bucket**, sans confirmation. `--dry-run` liste ce qui serait supprimé.
 - `scripts/r2/purge-cache.mjs [dossier|all]`, `warm-cache.mjs [préfixe|all]` : purge et préchauffage du cache du worker.
-- Dans `/admin/scripts`, « Sync R2 » (`sync-r2`) est incrémental ; seule l'entrée `mirror-r2` (case « Delete first ») lance `--delete-first`.
+- Dans `/admin/scripts`, « Sync R2 » (`sync-r2`) est incrémental ; seule l'entrée `mirror-r2` (mode « Miroir » de `/admin/infra/r2`) lance `--delete-first`.
 - `scripts/seo/blog-metadata.js` (temps de lecture), `wiki-descriptions.js` et `astro-details.mjs` (Wikipédia). Ils écrivent dans `src/data/`. Les alts et descriptions SEO manquants s'écrivent via Claude Code : `/generate-alts` et `/generate-seo`.
 - `scripts/audit/lighthouse-runner.mjs [--target=local|prod]` : 17 pages, la **production par défaut**. Le résultat va dans `src/data/lighthouse-results.json`.
 - `scripts/audit/r2-coverage.js`, `seo-coverage.mjs` : rapports en lecture.

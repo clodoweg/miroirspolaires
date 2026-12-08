@@ -32,3 +32,4 @@ Suivre `docs/style-guide.md` (liste complète des classes et valeurs). Règles i
 - Les classes générées en JS par le plugin masonry doivent figurer dans le `@source inline(…)` de `src/styles/base.css` (ex-`safelist`).
 - Un `<style>` de composant qui utilise `@apply` doit commencer par `@reference "…/styles/base.css";`.
 - Les couleurs par défaut (`red-500`, `slate-700`…) et les interlignes de `text-xs`…`text-9xl` gardent les valeurs de Tailwind 3 (`src/styles/tailwind-v3-defaults.mjs`).
+- Admin (WCAG AA, contrôlé par axe dans les deux thèmes) : texte et remplissages dorés en `text-mp-accent-strong` / `bg-mp-accent-strong` (le doré du site tombe sous 4,5:1 sur une teinte en thème clair) ; pas de fond teinté (`bg-*/5`, `bg-*/10`) sous du texte `text-mp-text-muted` ; un état ne passe jamais par la couleur seule (`StatusBadge`, symbole ou libellé).

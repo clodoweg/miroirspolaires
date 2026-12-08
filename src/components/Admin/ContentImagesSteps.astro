@@ -58,7 +58,7 @@ const steps = remote ? remoteSteps : localSteps;
 <ol class:list={["mb-6 grid gap-3 md:grid-cols-2", remote ? "xl:grid-cols-3" : "xl:grid-cols-5"]}>
     {steps.map((step, index) => (
         <li class="flex flex-col items-start gap-1 rounded-xl border border-mp-glass-border p-4">
-            <span class="font-mono text-xs text-mp-accent">{index + 1}</span>
+            <span class="font-mono text-xs text-mp-accent-strong">{index + 1}</span>
             <span class="font-semibold text-mp-text-heading">{step.title}</span>
             <span class="text-sm text-mp-text-secondary">{step.detail}</span>
         </li>

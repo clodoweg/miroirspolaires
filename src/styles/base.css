@@ -157,6 +157,8 @@
     --color-mp-border-accent: rgba(154, 106, 21, 0.35);
 
     --color-mp-accent: #9a6a15;
+    /* POURQUOI : texte doré posé sur une teinte dorée (entrée active, pastille) : #9a6a15 y tombe sous 4,5:1. */
+    --color-mp-accent-strong: #83590f;
     --color-mp-brand: #9a6a15;
     --color-mp-accent-light: rgba(154, 106, 21, 0.12);
     --color-mp-accent-hover: rgba(154, 106, 21, 0.08);
@@ -195,6 +197,7 @@ html.dark {
     --color-mp-border-accent: rgba(212, 180, 131, 0.3);
 
     --color-mp-accent: #d4b483;
+    --color-mp-accent-strong: #d4b483;
     --color-mp-brand: #d4b483;
     --color-mp-accent-light: rgba(212, 180, 131, 0.2);
     --color-mp-accent-hover: rgba(212, 180, 131, 0.1);

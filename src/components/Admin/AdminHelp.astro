@@ -6,31 +6,43 @@
  * mémoire de l'utilisateur. Le contenu est passé en slot (titres `h3`, paragraphes, listes), mis en forme par `prose`.
  *
  * POURQUOI `<details>` : repliable sans JavaScript ; replié par défaut, il s'ouvre d'un clic sur « Mode d'emploi ».
+ * `bare` : seulement le texte, pour les panneaux qui le passent à `PageHeader` (prop `help`), qui l'ouvre dans un
+ * tiroir depuis le bouton « Mode d'emploi » de l'en-tête.
  */
 interface Props {
     /** Ouvert au chargement (replié par défaut). */
     open?: boolean;
     /** Résumé affiché à côté du titre, visible même replié. */
     summary?: string;
+    /** Texte seul, sans encadré repliable (affiché dans le tiroir de `PageHeader`). */
+    bare?: boolean;
 }
 
-const { open = false, summary } = Astro.props;
+const { open = false, summary, bare = false } = Astro.props;
+const proseClasses =
+    "prose prose-sm prose-slate max-w-none pt-1 [&_li]:list-item [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 prose-headings:mt-4 prose-headings:mb-1 prose-headings:font-sans prose-headings:text-sm prose-headings:font-semibold prose-headings:text-mp-text-heading prose-p:my-1 prose-p:text-mp-text-secondary prose-a:text-mp-accent-strong prose-strong:text-mp-text-heading prose-ol:my-1 prose-ul:my-1 prose-li:my-0.5 prose-li:text-mp-text-secondary prose-code:text-mp-text-heading";
 ---
 
-<details
-    open={open}
-    class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 px-4 py-1 text-sm text-mp-text-secondary open:pb-4"
->
-    <summary class="flex min-h-touch cursor-pointer list-none items-center gap-2 text-mp-text-heading">
-        <span class="font-mono text-mp-accent transition-transform group-open:rotate-90" aria-hidden="true">
-            ›
-        </span>
-        <span class="font-semibold">Mode d'emploi</span>
-        {summary && <span class="text-mp-text-secondary">· {summary}</span>}
-    </summary>
-    <!-- POURQUOI prose et [&_li] : base.css met les h3 en grand et les <li> en flex sans puce ; on rétablit ici une
-         mise en forme de texte courant (titres à l'échelle, listes à puces ou numérotées). -->
-    <div class="prose prose-sm prose-slate max-w-none pt-1 [&_li]:list-item [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 prose-headings:mt-4 prose-headings:mb-1 prose-headings:font-sans prose-headings:text-sm prose-headings:font-semibold prose-headings:text-mp-text-heading prose-p:my-1 prose-p:text-mp-text-secondary prose-a:text-mp-accent prose-strong:text-mp-text-heading prose-ol:my-1 prose-ul:my-1 prose-li:my-0.5 prose-li:text-mp-text-secondary prose-code:text-mp-text-heading">
+{bare ? (
+    <div class={proseClasses}>
         <slot />
     </div>
-</details>
+) : (
+    <details
+        open={open}
+        class="group rounded-xl border border-mp-border-accent bg-mp-accent/5 px-4 py-1 text-sm text-mp-text-secondary open:pb-4"
+    >
+        <summary class="flex min-h-touch cursor-pointer list-none items-center gap-2 text-mp-text-heading">
+            <span class="font-mono text-mp-accent-strong transition-transform group-open:rotate-90" aria-hidden="true">
+                ›
+            </span>
+            <span class="font-semibold">Mode d'emploi</span>
+            {summary && <span class="text-mp-text-secondary">· {summary}</span>}
+        </summary>
+        <!-- POURQUOI prose et [&_li] : base.css met les h3 en grand et les <li> en flex sans puce ; on rétablit ici une
+         mise en forme de texte courant (titres à l'échelle, listes à puces ou numérotées). -->
+        <div class={proseClasses}>
+            <slot />
+        </div>
+    </details>
+)}
