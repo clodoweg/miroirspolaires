@@ -1,0 +1,62 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+    collectDashboard: vi.fn(async (_sources: unknown) => ({ shop: null, content: null, lighthouse: null, errors: [] })),
+    resolveShopDatabase: vi.fn(async (): Promise<object | null> => null),
+    readText: vi.fn(async (_path: string) => 'contenu'),
+    listOrders: vi.fn(async () => []),
+    getStockSummary: vi.fn(async () => ({})),
+    listPickupRequests: vi.fn(async () => []),
+    listRestockAlerts: vi.fn(async () => []),
+}));
+vi.mock('@/lib/admin/dashboard', () => ({ collectDashboard: mocks.collectDashboard }));
+vi.mock('@/lib/admin/blog-files', () => ({ listPosts: vi.fn(async () => []) }));
+vi.mock('@/lib/admin/voyages-files', () => ({ listVoyages: vi.fn(async () => []) }));
+vi.mock('@/lib/admin/stores/content-reader', () => ({ getContentReader: () => ({ readText: mocks.readText }) }));
+vi.mock('@/lib/shop/inventory', () => ({
+    getShopMode: () => 'test',
+    getStockSummary: mocks.getStockSummary,
+    listOrders: mocks.listOrders,
+}));
+vi.mock('@/lib/shop/pickup-codes', () => ({ listPickupRequests: mocks.listPickupRequests }));
+vi.mock('@/lib/shop/restock-alerts', () => ({ listRestockAlerts: mocks.listRestockAlerts }));
+vi.mock('@/lib/shop/shop-database', () => ({ resolveShopDatabase: mocks.resolveShopDatabase }));
+vi.mock('@/lib/admin/shared', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/admin/shared')>()),
+    requireAdmin: () => null,
+}));
+
+import { GET } from './dashboard';
+
+type Sources = {
+    shopMode: string;
+    shop?: Record<string, () => Promise<unknown>>;
+    readText: (path: string) => Promise<string | null>;
+};
+
+afterEach(() => vi.clearAllMocks());
+
+describe('GET /api/admin/dashboard', () => {
+    it('omet la boutique sans base Turso', async () => {
+        const response = await GET({ locals: {} } as Parameters<typeof GET>[0]);
+        expect(response.status).toBe(200);
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+        const sources = mocks.collectDashboard.mock.calls[0][0] as Sources;
+        expect(sources.shopMode).toBe('test');
+        expect(sources.shop).toBeUndefined();
+        expect(await sources.readText('a.json')).toBe('contenu');
+        expect(mocks.readText).toHaveBeenCalledWith('a.json');
+    });
+
+    it('lit la boutique du mode courant quand Turso est configuré', async () => {
+        mocks.resolveShopDatabase.mockResolvedValueOnce({});
+        await GET({ locals: {} } as Parameters<typeof GET>[0]);
+        const sources = mocks.collectDashboard.mock.calls[0][0] as Sources;
+        await Promise.all(Object.values(sources.shop ?? {}).map((load) => load()));
+        expect(mocks.listOrders).toHaveBeenCalledWith('test', 500);
+        expect(mocks.getStockSummary).toHaveBeenCalledWith('test');
+        expect(mocks.listPickupRequests).toHaveBeenCalledWith('test', 200);
+        expect(mocks.listRestockAlerts).toHaveBeenCalledWith('test');
+    });
+});

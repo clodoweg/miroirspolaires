@@ -14,6 +14,7 @@ describe('isAvailableRemotely', () => {
         ['GET', '/api/admin/content-gaps'],
         ['GET', '/api/admin/seo'],
         ['GET', '/api/admin/todo'],
+        ['GET', '/api/admin/dashboard'],
         ['GET', '/api/admin/r2/inventory'],
         ['GET', '/api/admin/database/stats'],
         ['GET', '/api/admin/astrophotos/recent'],
