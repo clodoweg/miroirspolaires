@@ -1247,7 +1247,7 @@ function FrontmatterPanel({
                 <Field className="sm:col-span-6" label="Description courte (= SEO)">
                     <textarea
                         rows={2}
-                        className="admin-input"
+                        className="admin-input field-sizing-content min-h-16"
                         value={fm.description}
                         onChange={(e) => {
                             const val = e.target.value;
@@ -1263,7 +1263,7 @@ function FrontmatterPanel({
                     />
                 </Field>
                 <Field className="sm:col-span-3" label="Affichage cover" hint="Inclure dans la page de l'article">
-                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm text-mp-text-primary transition-all select-none hover:border-mp-accent/50">
+                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
                         <input
                             type="checkbox"
                             checked={fm.showImage !== false}
@@ -1273,7 +1273,7 @@ function FrontmatterPanel({
                     </label>
                 </Field>
                 <Field className="sm:col-span-3" label="Description photos" hint="Masquer les légendes sous les photos">
-                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm text-mp-text-primary transition-all select-none hover:border-mp-accent/50">
+                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
                         <input
                             type="checkbox"
                             checked={fm.hideImageCaptions === true}
@@ -1283,7 +1283,7 @@ function FrontmatterPanel({
                     </label>
                 </Field>
                 <Field className="sm:col-span-3" label="État de publication" hint="Brouillon caché du site public">
-                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm text-mp-text-primary transition-all select-none hover:border-mp-accent/50">
+                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
                         <input
                             type="checkbox"
                             checked={fm.draft === true}

@@ -830,7 +830,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                     <Field className="sm:col-span-6" label="Description">
                                         <textarea
                                             rows={2}
-                                            className="admin-input"
+                                            className="admin-input field-sizing-content min-h-16"
                                             value={fm.description ?? ''}
                                             onChange={(e) => {
                                                 setFm({ ...fm, description: e.target.value });
@@ -892,7 +892,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                         label="État de publication"
                                         hint="Brouillon caché du site public"
                                     >
-                                        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm text-mp-text-primary transition-all select-none hover:border-mp-accent/50">
+                                        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
                                             <input
                                                 type="checkbox"
                                                 checked={fm.draft === true}
