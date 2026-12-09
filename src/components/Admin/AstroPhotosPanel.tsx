@@ -2,8 +2,9 @@
  * Liste des astrophotos de l'admin : lecture du catalogue (CSV AstroBin) et de sa complétude.
  *
  * Responsabilité : filtrer par ce qui manque, afficher un tableau sans défilement horizontal et, au clic sur une
- * ligne, un tiroir avec la liste de contrôle de la photo et ses actions (éditer la fiche, retraiter la photo,
- * ouvrir AstroBin). « Éditer la fiche » remplace le détail par le formulaire dans ce même tiroir. Le CSV n'est jamais édité ici (voir `.claude/rules/admin-api.md`).
+ * ligne, un tiroir qui réunit tout sur une seule page : détail, liste de contrôle, formulaire de la fiche (alt,
+ * Wikipédia, fiche technique, SEO, brouillon) et actions (enregistrer, retraiter la photo, ouvrir AstroBin).
+ * Le CSV n'est jamais édité ici (voir `.claude/rules/admin-api.md`).
  */
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
@@ -93,7 +94,6 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
     const [photos, setPhotos] = useState<CsvPhoto[]>([]);
     const [loading, setLoading] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const editorFormId = useId();
     const [search, setSearch] = useState('');
@@ -139,11 +139,6 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
     const visible = searched.filter((photo) => matchesAstroListFilter(photo, filter));
     const missingSeo = photos.filter((photo) => !photo.hasSeo).length;
     const selected = photos.find((photo) => photo.ID === selectedId) ?? null;
-
-    const selectPhoto = (id: string | null) => {
-        setSelectedId(id);
-        setEditing(false);
-    };
 
     const tabs = ASTRO_LIST_FILTERS.map(({ id, label }) => ({
         value: id,
@@ -272,7 +267,7 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
                 columns={columns}
                 rows={visible}
                 getRowId={(photo) => photo.ID}
-                onRowSelect={(photo) => selectPhoto(photo.ID)}
+                onRowSelect={(photo) => setSelectedId(photo.ID)}
                 selectedId={selectedId}
                 rowLabel={(photo) => `Ouvrir ${photo.Title}`}
                 empty={loading ? 'Lecture du catalogue…' : 'Aucune photo ne correspond.'}
@@ -280,38 +275,24 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
 
             <Drawer
                 open={selected !== null}
-                onClose={() => selectPhoto(null)}
+                onClose={() => setSelectedId(null)}
                 title={selected?.Title ?? ''}
-                subtitle={
-                    selected
-                        ? `${selected.ID} · ${editing ? 'édition de la fiche' : selected.Type || 'type inconnu'}`
-                        : undefined
-                }
+                subtitle={selected ? `${selected.ID} · ${selected.Type || 'type inconnu'}` : undefined}
                 size="lg"
-                footer={
-                    selected &&
-                    (editing ? (
-                        <EditorActions formId={editorFormId} saving={saving} onCancel={() => setEditing(false)} />
-                    ) : (
-                        renderPhotoActions(selected, remote, () => setEditing(true))
-                    ))
-                }
+                footer={selected ? renderPhotoActions(selected, remote, editorFormId, saving) : undefined}
             >
-                {selected &&
-                    (editing ? (
+                {selected && (
+                    <div className="flex flex-col gap-8">
+                        <PhotoDetails photo={selected} />
                         <MetadataEditor
                             key={selected.ID}
                             photo={selected}
                             formId={editorFormId}
                             onSavingChange={setSaving}
-                            onSaved={() => {
-                                setEditing(false);
-                                void load();
-                            }}
+                            onSaved={() => void load()}
                         />
-                    ) : (
-                        <PhotoDetails photo={selected} />
-                    ))}
+                    </div>
+                )}
             </Drawer>
         </div>
     );
@@ -319,12 +300,12 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
 
 // POURQUOI une fonction de rendu et non un composant : elle est rappelée à chaque rendu du panneau sans
 // démonter les boutons (dont l'état « lancement en cours » du retraitement).
-function renderPhotoActions(photo: CsvPhoto, remote: boolean, onEdit: () => void) {
+function renderPhotoActions(photo: CsvPhoto, remote: boolean, formId: string, saving: boolean) {
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-                <AdminButton variant="primary" onClick={onEdit}>
-                    Éditer la fiche
+                <AdminButton variant="primary" type="submit" form={formId} disabled={saving}>
+                    {saving ? 'Enregistrement…' : 'Enregistrer'}
                 </AdminButton>
                 <AstroRefreshButton photoId={photo.ID} title={photo.Title} remote={remote} />
                 {photo.Url && (
@@ -390,26 +371,6 @@ function PhotoDetails({ photo }: { photo: CsvPhoto }) {
                     ))}
                 </ul>
             </section>
-
-            {(photo.altText || photo.seoDesc || photo.wikiDesc) && (
-                <section aria-labelledby={`texts-${photo.ID}`} className="flex flex-col gap-3">
-                    <h3 id={`texts-${photo.ID}`} className="font-sans text-sm font-semibold text-mp-text-heading">
-                        Textes
-                    </h3>
-                    {photo.altText && <TextExcerpt label="Alt" text={photo.altText} />}
-                    {photo.seoDesc && <TextExcerpt label="Description SEO" text={photo.seoDesc} />}
-                    {photo.wikiDesc && <TextExcerpt label="Wikipedia" text={photo.wikiDesc} />}
-                </section>
-            )}
-        </div>
-    );
-}
-
-function TextExcerpt({ label, text }: { label: string; text: string }) {
-    return (
-        <div className="flex flex-col gap-0.5">
-            <span className="text-xs text-mp-text-muted">{label}</span>
-            <p className="line-clamp-4 text-sm text-mp-text-body">{text}</p>
         </div>
     );
 }
@@ -427,8 +388,9 @@ interface MetadataEditorProps {
     onSaved: () => void;
 }
 
-// POURQUOI dans le tiroir et non dans une modale : la modale s'ouvrait derrière le tiroir (`<dialog>` en couche
-// supérieure) et dédoublait la fiche. L'édition remplace le détail sur place ; le pied du tiroir porte les boutons.
+// POURQUOI dans le tiroir, sous le détail, et non dans une modale ou un second écran : la modale s'ouvrait derrière
+// le tiroir (`<dialog>` en couche supérieure) et l'utilisateur veut tout voir et éditer d'un seul clic sur la ligne.
+// Le bouton « Enregistrer » du pied du tiroir vise ce formulaire par son attribut `form`.
 function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEditorProps) {
     const toast = useToast();
 
@@ -494,8 +456,6 @@ function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEdit
             }}
             className="flex flex-col gap-6"
         >
-            <p className="font-mono text-xs text-mp-text-muted">Dossier : /assets/astrophotographies/{photo.year}</p>
-
             <EditorSection title="Texte alternatif">
                 <Field label="Description alternative" hint="lecteurs d’écran et SEO des images">
                     <textarea
@@ -640,18 +600,5 @@ function TextField({ label, value, onChange, placeholder, type = 'text', step }:
                 className="admin-input w-full text-sm tracking-normal normal-case"
             />
         </Field>
-    );
-}
-
-function EditorActions({ formId, saving, onCancel }: { formId: string; saving: boolean; onCancel: () => void }) {
-    return (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-            <AdminButton variant="ghost" onClick={onCancel} disabled={saving}>
-                Annuler
-            </AdminButton>
-            <AdminButton variant="primary" type="submit" form={formId} disabled={saving}>
-                {saving ? 'Enregistrement…' : 'Enregistrer'}
-            </AdminButton>
-        </div>
     );
 }
