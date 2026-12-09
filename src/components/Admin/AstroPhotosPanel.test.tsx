@@ -66,6 +66,7 @@ describe('AstroPhotosPanel', () => {
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).getByText('Liste de contrôle')).toBeInTheDocument();
         expect(within(dialog).getByText('Dans Claude Code : /generate-seo astro.')).toBeInTheDocument();
+        expect(dialog).toHaveClass('max-w-none');
         expect(within(dialog).getByLabelText(/Meta description/)).toBeInTheDocument();
         expect(within(dialog).getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument();
         expect(within(dialog).queryByRole('button', { name: 'Éditer la fiche' })).not.toBeInTheDocument();

@@ -2,8 +2,8 @@
  * Liste des astrophotos de l'admin : lecture du catalogue (CSV AstroBin) et de sa complétude.
  *
  * Responsabilité : filtrer par ce qui manque, afficher un tableau sans défilement horizontal et, au clic sur une
- * ligne, un tiroir qui réunit tout sur une seule page : détail, liste de contrôle, formulaire de la fiche (alt,
- * Wikipédia, fiche technique, SEO, brouillon) et actions (enregistrer, retraiter la photo, ouvrir AstroBin).
+ * ligne, une fiche plein écran qui réunit tout sur une seule page : détail et liste de contrôle à gauche, formulaire
+ * (alt, Wikipédia, fiche technique, SEO, brouillon) à droite, actions en pied (enregistrer, retraiter, AstroBin).
  * Le CSV n'est jamais édité ici (voir `.claude/rules/admin-api.md`).
  */
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
@@ -278,11 +278,11 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
                 onClose={() => setSelectedId(null)}
                 title={selected?.Title ?? ''}
                 subtitle={selected ? `${selected.ID} · ${selected.Type || 'type inconnu'}` : undefined}
-                size="lg"
+                size="full"
                 footer={selected ? renderPhotoActions(selected, remote, editorFormId, saving) : undefined}
             >
                 {selected && (
-                    <div className="flex flex-col gap-8">
+                    <div className="mx-auto grid w-full max-w-container gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
                         <PhotoDetails photo={selected} />
                         <MetadataEditor
                             key={selected.ID}
@@ -462,7 +462,7 @@ function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEdit
                         value={altText}
                         onChange={(e) => setAltText(e.target.value)}
                         rows={4}
-                        placeholder="Galaxie spirale vue de face, bras bleus très contrastés…"
+                        placeholder="ex. Galaxie spirale vue de face, bras bleus très contrastés…"
                         className="admin-input w-full text-sm tracking-normal normal-case"
                     />
                 </Field>
@@ -495,33 +495,33 @@ function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEdit
                         label="Type d’objet"
                         value={objectType}
                         onChange={setObjectType}
-                        placeholder="Galaxie spirale, nébuleuse…"
+                        placeholder="ex. Galaxie spirale, nébuleuse…"
                     />
                     <TextField
                         label="Découverte par"
                         value={discovery}
                         onChange={setDiscovery}
-                        placeholder="William Herschel en 1784"
+                        placeholder="ex. William Herschel en 1784"
                     />
                     <TextField
                         label="Dimensions (al)"
                         type="number"
                         value={dimensionsLy}
                         onChange={setDimensionsLy}
-                        placeholder="120000"
+                        placeholder="ex. 120000"
                     />
                     <TextField
                         label="Distance (al)"
                         type="number"
                         value={distanceLy}
                         onChange={setDistanceLy}
-                        placeholder="2540000"
+                        placeholder="ex. 2540000"
                     />
                     <TextField
                         label="Dimensions apparentes"
                         value={apparentDimensions}
                         onChange={setApparentDimensions}
-                        placeholder="65.0 x 60.0"
+                        placeholder="ex. 65.0 x 60.0"
                     />
                     <TextField
                         label="Magnitude apparente"
@@ -529,7 +529,7 @@ function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEdit
                         step="0.01"
                         value={apparentMagnitude}
                         onChange={setApparentMagnitude}
-                        placeholder="3.44"
+                        placeholder="ex. 3.44"
                     />
                     <TextField
                         label="Rayon apparent (arcmin)"
@@ -537,7 +537,7 @@ function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEdit
                         step="0.1"
                         value={apparentRadius}
                         onChange={setApparentRadius}
-                        placeholder="110"
+                        placeholder="ex. 110"
                     />
                     <TextField
                         label="URL de la source"
