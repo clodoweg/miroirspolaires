@@ -282,16 +282,14 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
                 footer={selected ? renderPhotoActions(selected, remote, editorFormId, saving) : undefined}
             >
                 {selected && (
-                    <div className="mx-auto grid w-full max-w-container gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
-                        <PhotoDetails photo={selected} />
-                        <MetadataEditor
-                            key={selected.ID}
-                            photo={selected}
-                            formId={editorFormId}
-                            onSavingChange={setSaving}
-                            onSaved={() => void load()}
-                        />
-                    </div>
+                    <MetadataEditor
+                        key={selected.ID}
+                        photo={selected}
+                        details={<PhotoDetails photo={selected} />}
+                        formId={editorFormId}
+                        onSavingChange={setSaving}
+                        onSaved={() => void load()}
+                    />
                 )}
             </Drawer>
         </div>
@@ -382,6 +380,8 @@ function numberToField(value: number | null | undefined): string {
 
 interface MetadataEditorProps {
     photo: CsvPhoto;
+    /** Détail et liste de contrôle, placés en tête de la colonne de gauche. */
+    details: ReactNode;
     /** Identifiant du `<form>`, que le bouton « Enregistrer » du pied du tiroir vise par son attribut `form`. */
     formId: string;
     onSavingChange: (saving: boolean) => void;
@@ -390,8 +390,12 @@ interface MetadataEditorProps {
 
 // POURQUOI dans le tiroir, sous le détail, et non dans une modale ou un second écran : la modale s'ouvrait derrière
 // le tiroir (`<dialog>` en couche supérieure) et l'utilisateur veut tout voir et éditer d'un seul clic sur la ligne.
-// Le bouton « Enregistrer » du pied du tiroir vise ce formulaire par son attribut `form`.
-function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEditorProps) {
+// Le bouton « Enregistrer » du pied du tiroir vise ce formulaire par son attribut `form`. La description SEO et la
+// case Brouillon passent sous la liste de contrôle pour équilibrer les deux colonnes et éviter le défilement sur un
+// écran de bureau ; elles restent rattachées au formulaire par le même attribut.
+// Les zones de texte grandissent avec leur contenu (`field-sizing-content`) pour éviter une barre de défilement
+// interne ; `rows` ne sert plus qu'aux navigateurs qui ignorent cette propriété.
+function MetadataEditor({ photo, details, formId, onSavingChange, onSaved }: MetadataEditorProps) {
     const toast = useToast();
 
     const [altText, setAltText] = useState(photo.altText || '');
@@ -448,125 +452,131 @@ function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEdit
     };
 
     return (
-        <form
-            id={formId}
-            onSubmit={(event) => {
-                event.preventDefault();
-                void handleSubmit();
-            }}
-            className="flex flex-col gap-6"
-        >
-            <EditorSection title="Texte alternatif">
-                <Field label="Description alternative" hint="lecteurs d’écran et SEO des images">
-                    <textarea
-                        value={altText}
-                        onChange={(e) => setAltText(e.target.value)}
-                        rows={4}
-                        placeholder="ex. Galaxie spirale vue de face, bras bleus très contrastés…"
-                        className="admin-input w-full text-sm tracking-normal normal-case"
-                    />
-                </Field>
-            </EditorSection>
+        <div className="mx-auto grid w-full max-w-container gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-12">
+            <div className="flex flex-col gap-6">
+                {details}
+                <EditorSection title="Description SEO">
+                    <Field label="Meta description" hint={`${seoDesc.length} / 250 · idéalement 120 à 160`}>
+                        <textarea
+                            value={seoDesc}
+                            onChange={(e) => setSeoDesc(e.target.value)}
+                            rows={3}
+                            form={formId}
+                            maxLength={250}
+                            placeholder="Description pour le référencement…"
+                            className="admin-input field-sizing-content min-h-16 w-full text-sm tracking-normal normal-case"
+                        />
+                    </Field>
+                </EditorSection>
 
-            <EditorSection title="Wikipédia">
-                <Field label="Description (FR)">
-                    <textarea
-                        value={wikiDesc}
-                        onChange={(e) => setWikiDesc(e.target.value)}
-                        rows={5}
-                        placeholder="Résumé encyclopédique de l’objet…"
-                        className="admin-input w-full text-sm tracking-normal normal-case"
-                    />
-                </Field>
-                <Field label="Lien de l’article">
-                    <input
-                        type="url"
-                        value={wikiSource}
-                        onChange={(e) => setWikiSource(e.target.value)}
-                        placeholder="https://fr.wikipedia.org/wiki/…"
-                        className="admin-input w-full text-sm tracking-normal normal-case"
-                    />
-                </Field>
-            </EditorSection>
+                <label className="flex min-h-touch cursor-pointer items-center gap-2 text-sm text-mp-text-heading lg:min-h-9">
+                    <input type="checkbox" form={formId} checked={draft} onChange={(e) => setDraft(e.target.checked)} />
+                    Brouillon (masquée du site public)
+                </label>
+            </div>
+            <form
+                id={formId}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleSubmit();
+                }}
+                className="flex flex-col gap-6"
+            >
+                <EditorSection title="Texte alternatif">
+                    <Field label="Description alternative" hint="lecteurs d’écran et SEO des images">
+                        <textarea
+                            value={altText}
+                            onChange={(e) => setAltText(e.target.value)}
+                            rows={4}
+                            placeholder="ex. Galaxie spirale vue de face, bras bleus très contrastés…"
+                            className="admin-input field-sizing-content min-h-16 w-full text-sm tracking-normal normal-case"
+                        />
+                    </Field>
+                </EditorSection>
 
-            <EditorSection title="Fiche technique">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <TextField
-                        label="Type d’objet"
-                        value={objectType}
-                        onChange={setObjectType}
-                        placeholder="ex. Galaxie spirale, nébuleuse…"
-                    />
-                    <TextField
-                        label="Découverte par"
-                        value={discovery}
-                        onChange={setDiscovery}
-                        placeholder="ex. William Herschel en 1784"
-                    />
-                    <TextField
-                        label="Dimensions (al)"
-                        type="number"
-                        value={dimensionsLy}
-                        onChange={setDimensionsLy}
-                        placeholder="ex. 120000"
-                    />
-                    <TextField
-                        label="Distance (al)"
-                        type="number"
-                        value={distanceLy}
-                        onChange={setDistanceLy}
-                        placeholder="ex. 2540000"
-                    />
-                    <TextField
-                        label="Dimensions apparentes"
-                        value={apparentDimensions}
-                        onChange={setApparentDimensions}
-                        placeholder="ex. 65.0 x 60.0"
-                    />
-                    <TextField
-                        label="Magnitude apparente"
-                        type="number"
-                        step="0.01"
-                        value={apparentMagnitude}
-                        onChange={setApparentMagnitude}
-                        placeholder="ex. 3.44"
-                    />
-                    <TextField
-                        label="Rayon apparent (arcmin)"
-                        type="number"
-                        step="0.1"
-                        value={apparentRadius}
-                        onChange={setApparentRadius}
-                        placeholder="ex. 110"
-                    />
-                    <TextField
-                        label="URL de la source"
-                        type="url"
-                        value={sourceUrl}
-                        onChange={setSourceUrl}
-                        placeholder="https://…"
-                    />
-                </div>
-            </EditorSection>
+                <EditorSection title="Wikipédia">
+                    <Field label="Description (FR)">
+                        <textarea
+                            value={wikiDesc}
+                            onChange={(e) => setWikiDesc(e.target.value)}
+                            rows={5}
+                            placeholder="Résumé encyclopédique de l’objet…"
+                            className="admin-input field-sizing-content min-h-16 w-full text-sm tracking-normal normal-case"
+                        />
+                    </Field>
+                    <Field label="Lien de l’article">
+                        <input
+                            type="url"
+                            value={wikiSource}
+                            onChange={(e) => setWikiSource(e.target.value)}
+                            placeholder="https://fr.wikipedia.org/wiki/…"
+                            className="admin-input w-full text-sm tracking-normal normal-case"
+                        />
+                    </Field>
+                </EditorSection>
 
-            <EditorSection title="Description SEO">
-                <Field label="Meta description" hint={`${seoDesc.length} / 250 · idéalement 120 à 160`}>
-                    <textarea
-                        value={seoDesc}
-                        onChange={(e) => setSeoDesc(e.target.value)}
-                        rows={3}
-                        maxLength={250}
-                        placeholder="Description pour le référencement…"
-                        className="admin-input w-full text-sm tracking-normal normal-case"
-                    />
-                </Field>
-            </EditorSection>
-
-            <label className="flex min-h-touch cursor-pointer items-center gap-2 text-sm text-mp-text-heading lg:min-h-9">
-                <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} />
-                Brouillon (masquée du site public)
-            </label>
-        </form>
+                <EditorSection title="Fiche technique">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <TextField
+                            className="xl:col-span-2"
+                            label="Type d’objet"
+                            value={objectType}
+                            onChange={setObjectType}
+                            placeholder="ex. Galaxie spirale, nébuleuse…"
+                        />
+                        <TextField
+                            label="Découverte par"
+                            value={discovery}
+                            onChange={setDiscovery}
+                            placeholder="ex. William Herschel en 1784"
+                        />
+                        <TextField
+                            label="Dimensions (al)"
+                            type="number"
+                            value={dimensionsLy}
+                            onChange={setDimensionsLy}
+                            placeholder="ex. 120000"
+                        />
+                        <TextField
+                            label="Distance (al)"
+                            type="number"
+                            value={distanceLy}
+                            onChange={setDistanceLy}
+                            placeholder="ex. 2540000"
+                        />
+                        <TextField
+                            label="Dimensions apparentes"
+                            value={apparentDimensions}
+                            onChange={setApparentDimensions}
+                            placeholder="ex. 65.0 x 60.0"
+                        />
+                        <TextField
+                            label="Magnitude apparente"
+                            type="number"
+                            step="0.01"
+                            value={apparentMagnitude}
+                            onChange={setApparentMagnitude}
+                            placeholder="ex. 3.44"
+                        />
+                        <TextField
+                            label="Rayon apparent (arcmin)"
+                            type="number"
+                            step="0.1"
+                            value={apparentRadius}
+                            onChange={setApparentRadius}
+                            placeholder="ex. 110"
+                        />
+                        <TextField
+                            label="URL de la source"
+                            type="url"
+                            value={sourceUrl}
+                            onChange={setSourceUrl}
+                            placeholder="https://…"
+                        />
+                    </div>
+                </EditorSection>
+            </form>
+        </div>
     );
 }
 
@@ -586,11 +596,12 @@ interface TextFieldProps {
     placeholder?: string;
     type?: 'text' | 'number' | 'url';
     step?: string;
+    className?: string;
 }
 
-function TextField({ label, value, onChange, placeholder, type = 'text', step }: TextFieldProps) {
+function TextField({ label, value, onChange, placeholder, type = 'text', step, className }: TextFieldProps) {
     return (
-        <Field label={label}>
+        <Field label={label} className={className}>
             <input
                 type={type}
                 step={step}
