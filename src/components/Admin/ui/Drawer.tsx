@@ -39,6 +39,18 @@ export default function Drawer({ open, onClose, title, subtitle, children, foote
     }, [open]);
 
     useEffect(() => {
+        if (!open) return;
+        // POURQUOI : `showModal()` couvre la page mais laisse sa barre de défilement à droite (le tiroir plein
+        // écran en montrait deux). On bloque le défilement du document tant que le tiroir est ouvert.
+        const root = document.documentElement;
+        const previousOverflow = root.style.overflow;
+        root.style.overflow = 'hidden';
+        return () => {
+            root.style.overflow = previousOverflow;
+        };
+    }, [open]);
+
+    useEffect(() => {
         const dialog = dialogRef.current;
         // POURQUOI : un clic sur le fond atteint le <dialog> lui-même ; au clavier, Échap ferme (natif).
         const onBackdropClick = (event: MouseEvent) => event.target === dialog && onClose();

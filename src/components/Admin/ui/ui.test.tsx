@@ -138,6 +138,22 @@ describe('Drawer', () => {
         fireEvent.click(screen.getByText('Contenu').closest('dialog') as HTMLDialogElement);
         expect(onClose).toHaveBeenCalledTimes(2);
     });
+
+    it('bloque le défilement de la page tant qu’il est ouvert', () => {
+        const { rerender } = render(
+            <Drawer open onClose={() => {}} title="Détail" size="full">
+                Contenu
+            </Drawer>,
+        );
+        expect(document.documentElement.style.overflow).toBe('hidden');
+        expect(screen.getByText('Contenu').closest('dialog')).toHaveClass('max-w-none');
+        rerender(
+            <Drawer open={false} onClose={() => {}} title="Détail" size="full">
+                Contenu
+            </Drawer>,
+        );
+        expect(document.documentElement.style.overflow).toBe('');
+    });
 });
 
 describe('StatusBadge et Callout', () => {
