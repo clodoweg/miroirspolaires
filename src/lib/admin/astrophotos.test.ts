@@ -125,6 +125,8 @@ describe('listRecentPhotos', () => {
             annotationRun: { at: '2026-11-27T10:00:00Z', status: 'ok', objects: 2 },
             annotationRunCount: 2,
             draft: false,
+            // POURQUOI : vide sans `PUBLIC_R2_URL` ; le détail est testé dans `list-thumbnails.test.ts`.
+            thumbnailUrls: expect.any(Array),
         });
         expect(photos[1]).toMatchObject({
             ID: '456',

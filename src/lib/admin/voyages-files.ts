@@ -14,6 +14,7 @@ import {
 import { getContentReader } from './stores/content-reader';
 import { assertRevision, computeRevision, getContentWriter } from './stores/content-writer';
 import { getAdminAccessMode } from './auth/config';
+import { getContentThumbnailUrls } from './list-thumbnails';
 import { imageManifestChangesForSave } from './remote-images';
 import { ensureDir, fileExists, parseFrontmatter, yamlString } from './shared';
 
@@ -45,6 +46,8 @@ export interface VoyageListEntry {
     season?: Season;
     yearMeta?: number;
     draft?: boolean;
+    /** Miniature pour la liste de l'admin, URL par ordre de préférence (`list-thumbnails.ts`). */
+    thumbnailUrls: string[];
 }
 
 export interface VoyageFull extends VoyageFrontmatter {
@@ -72,6 +75,7 @@ export async function listVoyages(): Promise<VoyageListEntry[]> {
             season: data.season as Season | undefined,
             yearMeta: typeof data.year === 'number' ? data.year : undefined,
             draft: data.draft === true,
+            thumbnailUrls: getContentThumbnailUrls('voyages', String(data.image ?? '')),
         }),
     );
     entries.sort((a, b) => `${b.year}/${b.slug}`.localeCompare(`${a.year}/${a.slug}`));

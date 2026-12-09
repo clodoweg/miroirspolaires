@@ -19,6 +19,7 @@ import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
 import EffectHint from './ui/EffectHint';
 import FilterTabs from './ui/FilterTabs';
+import ListThumbnail from './ui/ListThumbnail';
 import StatusBadge from './ui/StatusBadge';
 import {
     ANNOTATION_FILTERS,
@@ -74,6 +75,7 @@ interface CsvPhoto {
     annotationRun?: AnnotationAttempt;
     annotationRunCount?: number;
     draft?: boolean;
+    thumbnailUrls?: string[];
 }
 
 export default function AstroPhotosPanel({ remote = false }: { remote?: boolean }) {
@@ -148,12 +150,15 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
             header: 'Photo',
             sortValue: (photo) => photo.Title,
             cell: (photo) => (
-                <div className="flex min-w-0 flex-col">
-                    <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate font-medium text-mp-text-heading">{photo.Title}</span>
-                        {photo.draft && <StatusBadge tone="muted">brouillon</StatusBadge>}
-                    </span>
-                    <span className="font-mono text-xs text-mp-text-muted">{photo.ID}</span>
+                <div className="flex min-w-0 items-center gap-3">
+                    <ListThumbnail urls={photo.thumbnailUrls} />
+                    <div className="flex min-w-0 flex-col">
+                        <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate font-medium text-mp-text-heading">{photo.Title}</span>
+                            {photo.draft && <StatusBadge tone="muted">brouillon</StatusBadge>}
+                        </span>
+                        <span className="font-mono text-xs text-mp-text-muted">{photo.ID}</span>
+                    </div>
                 </div>
             ),
             className: 'max-w-0 w-1/3',

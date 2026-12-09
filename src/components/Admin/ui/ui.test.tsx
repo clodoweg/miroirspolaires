@@ -5,6 +5,7 @@ import Callout from './Callout';
 import DataTable, { type DataTableColumn } from './DataTable';
 import Drawer from './Drawer';
 import FilterTabs from './FilterTabs';
+import ListThumbnail from './ListThumbnail';
 import StatusBadge from './StatusBadge';
 
 beforeAll(() => {
@@ -150,5 +151,22 @@ describe('StatusBadge et Callout', () => {
         expect(screen.queryByRole('alert')).toBeNull();
         rerender(<Callout tone="danger" title="Erreur" />);
         expect(screen.getByRole('alert')).toHaveTextContent('Erreur');
+    });
+});
+
+describe('ListThumbnail', () => {
+    it('essaie l’URL suivante quand une image échoue, puis affiche un emplacement vide', () => {
+        const { container } = render(<ListThumbnail urls={['/a.jpg', '/b.jpg']} />);
+        expect(container.querySelector('img')).toHaveAttribute('src', '/a.jpg');
+        fireEvent.error(container.querySelector('img')!);
+        expect(container.querySelector('img')).toHaveAttribute('src', '/b.jpg');
+        fireEvent.error(container.querySelector('img')!);
+        expect(container.querySelector('img')).toBeNull();
+        expect(screen.getByTestId('image-off-icon')).toBeInTheDocument();
+    });
+
+    it('affiche l’emplacement vide sans URL', () => {
+        const { container } = render(<ListThumbnail />);
+        expect(container.querySelector('img')).toBeNull();
     });
 });

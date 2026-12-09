@@ -23,6 +23,7 @@ import PageHeader from '../PageHeader';
 import AdminButton from '../ui/AdminButton';
 import DataTable, { type DataTableColumn } from '../ui/DataTable';
 import FilterTabs from '../ui/FilterTabs';
+import ListThumbnail from '../ui/ListThumbnail';
 import StatusBadge from '../ui/StatusBadge';
 
 export interface ContentTableRow extends ContentListRow {
@@ -30,6 +31,8 @@ export interface ContentTableRow extends ContentListRow {
     date?: string;
     /** Catégories (blog) ou pays (voyages), pour la colonne et le filtre. */
     tags: string[];
+    /** Miniature de la couverture, URL par ordre de préférence (`list-thumbnails.ts`). */
+    thumbnailUrls?: string[];
 }
 
 interface Props {
@@ -134,13 +137,16 @@ export default function ContentTableView({
             header: 'Titre',
             sortValue: ({ row }) => row.title,
             cell: ({ row }) => (
-                <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                        <span className="truncate text-mp-text-heading">{row.title || 'Sans titre'}</span>
-                        {row.draft && <StatusBadge tone="muted">brouillon</StatusBadge>}
-                    </div>
-                    <div className="truncate font-mono text-xs text-mp-text-muted">
-                        {row.year}/{row.slug}
+                <div className="flex min-w-0 items-center gap-3">
+                    <ListThumbnail urls={row.thumbnailUrls} />
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                            <span className="truncate text-mp-text-heading">{row.title || 'Sans titre'}</span>
+                            {row.draft && <StatusBadge tone="muted">brouillon</StatusBadge>}
+                        </div>
+                        <div className="truncate font-mono text-xs text-mp-text-muted">
+                            {row.year}/{row.slug}
+                        </div>
                     </div>
                 </div>
             ),

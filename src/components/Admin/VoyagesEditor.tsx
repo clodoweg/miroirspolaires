@@ -32,6 +32,7 @@ interface VoyageListEntry {
     season?: Season;
     yearMeta?: number;
     draft?: boolean;
+    thumbnailUrls?: string[];
 }
 
 interface VoyageFrontmatter {

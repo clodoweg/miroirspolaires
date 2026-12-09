@@ -20,6 +20,7 @@ import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
 import EffectHint from './ui/EffectHint';
+import ListThumbnail from './ui/ListThumbnail';
 import StatusBadge from './ui/StatusBadge';
 
 interface Props {
@@ -110,9 +111,12 @@ function VideosPanelInner({ remote }: Props) {
             header: 'Vidéo',
             sortValue: (video) => video.title,
             cell: (video) => (
-                <div className="min-w-0">
-                    <div className="truncate text-mp-text-heading">{video.title}</div>
-                    <div className="truncate font-mono text-xs text-mp-text-muted">{video.slug}</div>
+                <div className="flex min-w-0 items-center gap-3">
+                    <ListThumbnail urls={video.thumbnailUrls} />
+                    <div className="min-w-0">
+                        <div className="truncate text-mp-text-heading">{video.title}</div>
+                        <div className="truncate font-mono text-xs text-mp-text-muted">{video.slug}</div>
+                    </div>
                 </div>
             ),
         },
