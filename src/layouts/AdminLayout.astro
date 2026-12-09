@@ -252,11 +252,44 @@ const searchButtonClass =
 </BaseLayout>
 
 <script>
+    import {
+        buildCollapsedSectionsCookie,
+        parseCollapsedSections,
+        readCollapsedSectionsCookie,
+    } from "@/lib/admin/nav-collapse";
+
     // POURQUOI : la barre latérale est re-rendue à chaque navigation (ClientRouter) et repart en haut ; on ramène
     // l'entrée active dans la vue quand elle est sous le pli (section Système sur un écran de 900 px).
     document.addEventListener("astro:page-load", () => {
         document.querySelector(".admin-sidebar-scroll [aria-current='page']")?.scrollIntoView({ block: "nearest" });
     });
+
+    // POURQUOI : mémoriser les sections repliées dans un cookie, lu au rendu de la page suivante
+    // (`AdminSidebar.astro`). `toggle` ne remonte pas : écoute en phase de capture, une seule fois pour le document.
+    // Une section rouverte d'office parce qu'elle contient la page courante sort aussi du cookie.
+    document.addEventListener(
+        "toggle",
+        (event) => {
+            const details = event.target;
+            if (!(details instanceof HTMLDetailsElement)) return;
+            const sectionId = details.dataset.adminNavSection;
+            if (!sectionId) return;
+            const sectionIds = [...document.querySelectorAll<HTMLDetailsElement>("[data-admin-nav-section]")].map(
+                (element) => element.dataset.adminNavSection ?? "",
+            );
+            const collapsed = parseCollapsedSections(readCollapsedSectionsCookie(document.cookie), sectionIds);
+            if (details.open) collapsed.delete(sectionId);
+            else collapsed.add(sectionId);
+            document.cookie = buildCollapsedSectionsCookie(collapsed);
+            // POURQUOI : la barre fixe et le menu mobile affichent les mêmes sections ; on garde les deux d'accord.
+            for (const twin of document.querySelectorAll<HTMLDetailsElement>(
+                `[data-admin-nav-section="${sectionId}"]`,
+            )) {
+                if (twin !== details && twin.open !== details.open) twin.open = details.open;
+            }
+        },
+        true,
+    );
 </script>
 
 <style is:global>

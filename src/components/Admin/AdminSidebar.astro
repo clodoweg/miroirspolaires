@@ -7,8 +7,11 @@
  * l'en-tête (`AdminLayout.astro`). Les entrées qui ne fonctionnent pas dans le mode courant restent listées, grisées
  * avec un badge (« distant » en local, « local » à distance).
  *
- * Rendu côté serveur, sans JavaScript. Monté deux fois par `AdminLayout` : barre fixe sur grand écran, menu repliable
- * sinon ; `idPrefix` garde les identifiants uniques.
+ * Rendu côté serveur. Monté deux fois par `AdminLayout` : barre fixe sur grand écran, menu repliable sinon ;
+ * `idPrefix` garde les identifiants uniques.
+ * Chaque section (Publications, Boutique…) se replie (`<details>`). Les sections repliées viennent du cookie de
+ * `src/lib/admin/nav-collapse.ts`, que le script d'`AdminLayout.astro` met à jour ; la section de la page courante
+ * reste toujours dépliée.
  * POURQUOI `block` sur les `<li>` : `base.css` met tout `<li>` en flex horizontal.
  * POURQUOI des lignes de 28 px à la souris (`lg:min-h-7`) : densité de Linear ; 48 px restent la règle au tactile.
  */
@@ -21,6 +24,7 @@ import {
     type AdminDisplayMode,
     type AdminPageId,
 } from "@/config/admin-sections";
+import { ADMIN_NAV_COLLAPSED_COOKIE, parseCollapsedSections } from "@/lib/admin/nav-collapse";
 
 interface Props {
     active: AdminPageId;
@@ -31,16 +35,27 @@ interface Props {
 
 const { active, mode, idPrefix } = Astro.props;
 
-const sections = ADMIN_SECTIONS.map((section) => ({
-    ...section,
-    headingId: `${idPrefix}-${section.id}`,
-    entries: getAdminNavEntries(section).map((entry) => ({
+const collapsedSections = parseCollapsedSections(
+    Astro.cookies.get(ADMIN_NAV_COLLAPSED_COOKIE)?.value,
+    ADMIN_SECTIONS.map((section) => section.id),
+);
+
+const sections = ADMIN_SECTIONS.map((section) => {
+    const entries = getAdminNavEntries(section).map((entry) => ({
         ...entry,
         isActive: entry.pages.some((page) => page.id === active),
         // POURQUOI : un groupe reste utilisable dès qu'une de ses pages l'est.
         isUnavailable: entry.pages.every((page) => !isAdminPageAvailable(page, mode)),
-    })),
-}));
+    }));
+    const hasActiveEntry = entries.some((entry) => entry.isActive);
+    return {
+        ...section,
+        headingId: `${idPrefix}-${section.id}`,
+        entries,
+        // POURQUOI : la page ouverte reste visible dans la barre, même si sa section avait été repliée.
+        isOpen: hasActiveEntry || !collapsedSections.has(section.id),
+    };
+});
 const isDashboard = active === ADMIN_DASHBOARD.id;
 const unavailableBadge = mode === "remote" ? "local" : "distant";
 const linkBase =
@@ -63,15 +78,29 @@ const linkBase =
     </a>
 
     {sections.map((section) => (
-        <section aria-labelledby={section.headingId} class="flex flex-col gap-0.5">
-            <h2
-                id={section.headingId}
-                class="flex items-center gap-2 px-2.5 pb-0.5 font-sans text-xs font-medium tracking-wider text-mp-text-muted uppercase"
-            >
-                <AdminSectionIcon name={section.id} class="h-3.5 w-3.5" />
-                {section.label}
-            </h2>
-            <ul class="flex flex-col gap-0.5">
+        <details open={section.isOpen} data-admin-nav-section={section.id} class="group/section">
+            <summary class="flex min-h-touch cursor-pointer list-none items-center gap-2 rounded-md px-2.5 text-mp-text-muted transition-colors duration-200 lg:min-h-7 mouse:hover:text-mp-text-heading [&::-webkit-details-marker]:hidden">
+                <h2
+                    id={section.headingId}
+                    class="flex flex-1 items-center gap-2 font-sans text-xs font-medium tracking-wider text-inherit uppercase"
+                >
+                    <AdminSectionIcon name={section.id} class="h-3.5 w-3.5" />
+                    {section.label}
+                </h2>
+                <svg
+                    class="h-3.5 w-3.5 shrink-0 -rotate-90 transition-transform duration-200 group-open/section:rotate-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="m6 9 6 6 6-6" />
+                </svg>
+            </summary>
+            <ul aria-labelledby={section.headingId} class="mt-0.5 flex flex-col gap-0.5">
                 {section.entries.map((entry) => (
                     <li class="block">
                         <a
@@ -97,6 +126,6 @@ const linkBase =
                     </li>
                 ))}
             </ul>
-        </section>
+        </details>
     ))}
 </nav>
