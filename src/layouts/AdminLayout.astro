@@ -72,6 +72,10 @@ const stripeMode = isStripeConfigured() ? getShopMode() : null;
 const scriptLabels = Object.fromEntries(SCRIPTS.map((script) => [script.id, script.label]));
 const releaseHref = getAdminPage("publication").href;
 const jobsHref = getAdminPage("scripts").href;
+// POURQUOI le logo du site plutôt qu'un texte : la coque garde l'identité de Miroirs Polaires. Le PNG est blanc :
+// `brightness-0` le noircit en thème clair, comme dans `Navbar.astro`.
+const LOGO_SRC = "/images/logo-mp.png";
+const logoClass = "w-auto object-contain brightness-0 dark:brightness-100";
 const searchButtonClass =
     "flex min-h-touch w-full items-center gap-2 rounded-md border border-mp-border bg-mp-bg px-2.5 text-sm text-mp-text-muted transition-colors duration-200 lg:min-h-8 mouse:hover:border-mp-border-hover mouse:hover:text-mp-text-body";
 ---
@@ -79,8 +83,17 @@ const searchButtonClass =
 <BaseLayout title={title} description={description} hideNavbar hideBreadcrumb hideFooter contentPaddingBottom={false}>
     <aside class="admin-sidebar fixed inset-y-0 left-0 z-sticky hidden w-64 flex-col border-r border-mp-border bg-mp-bg-secondary lg:flex">
         <div class="flex h-navbar shrink-0 items-center gap-2 border-b border-mp-border px-4">
-            <a href="/admin" class="font-serif text-lg text-mp-text-heading mouse:hover:text-mp-accent-strong">
-                Miroirs Polaires
+            <a
+                href="/admin"
+                class="flex items-center opacity-90 transition-opacity duration-200 mouse:hover:opacity-100"
+            >
+                <img
+                    src={LOGO_SRC}
+                    alt="Miroirs Polaires"
+                    width="633"
+                    height="202"
+                    class:list={[logoClass, "h-[theme('component.navbar.logoHeight')]"]}
+                />
             </a>
             <span class="font-mono text-xs text-mp-text-muted">admin</span>
         </div>
@@ -121,6 +134,9 @@ const searchButtonClass =
                     <AdminSidebar active={active} mode={mode} idPrefix="menu" />
                 </div>
             </details>
+            <a href="/admin" class="flex shrink-0 items-center opacity-90 lg:hidden mouse:hover:opacity-100">
+                <img src={LOGO_SRC} alt="Miroirs Polaires" width="633" height="202" class:list={[logoClass, "h-7"]} />
+            </a>
 
             <nav aria-label="Fil d'Ariane" class="min-w-0 flex-1 truncate text-sm text-mp-text-muted">
                 <ol class="flex items-center gap-1.5">
