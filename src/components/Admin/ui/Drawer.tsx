@@ -17,9 +17,15 @@ interface Props {
     children: ReactNode;
     /** Actions collées en bas du tiroir. */
     footer?: ReactNode;
-    /** Largeur : `md` pour un détail, `lg` pour un texte long. */
-    size?: 'md' | 'lg';
+    /** Largeur : `md` pour un détail, `lg` pour un texte long, `full` pour une fiche à éditer sur tout l'écran. */
+    size?: 'md' | 'lg' | 'full';
 }
+
+const SIZE_CLASSES: Record<NonNullable<Props['size']>, string> = {
+    md: 'max-w-md border-l border-mp-border-light',
+    lg: 'max-w-2xl border-l border-mp-border-light',
+    full: 'max-w-none',
+};
 
 export default function Drawer({ open, onClose, title, subtitle, children, footer, size = 'md' }: Props) {
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -47,7 +53,7 @@ export default function Drawer({ open, onClose, title, subtitle, children, foote
             ref={dialogRef}
             aria-labelledby={titleId}
             onClose={onClose}
-            className={`fixed inset-y-0 right-0 left-auto m-0! h-full max-h-none w-full ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'} border-l border-mp-border-light bg-mp-bg-secondary p-0 text-mp-text-body shadow-2xl backdrop:bg-black/50`}
+            className={`fixed inset-y-0 right-0 left-auto m-0! h-full max-h-none w-full ${SIZE_CLASSES[size]} bg-mp-bg-secondary p-0 text-mp-text-body shadow-2xl backdrop:bg-black/50`}
         >
             {open && (
                 <div className="flex h-full flex-col">
