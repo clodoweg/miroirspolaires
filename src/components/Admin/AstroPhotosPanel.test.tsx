@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AstroPhotosPanel from './AstroPhotosPanel';
 
@@ -75,5 +75,41 @@ describe('AstroPhotosPanel', () => {
             'href',
             'https://example.org/photo',
         );
+    });
+
+    it('édite la fiche dans le tiroir, sans seconde fenêtre, et enregistre', async () => {
+        const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+            url === '/api/admin/astrophotos/update'
+                ? new Response(JSON.stringify({ ok: true }), { status: 200 })
+                : new Response(JSON.stringify(photos), { status: 200 }),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        render(<AstroPhotosPanel />);
+        fireEvent.click(await screen.findByRole('row', { name: 'Ouvrir Galaxie du Triangle' }));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Éditer la fiche' }));
+
+        expect(screen.getAllByRole('dialog')).toHaveLength(1);
+        expect(within(dialog).queryByText('Liste de contrôle')).not.toBeInTheDocument();
+        fireEvent.change(within(dialog).getByLabelText(/Meta description/), {
+            target: { value: 'Galaxie du Triangle, M33.' },
+        });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+
+        await waitFor(() => expect(within(dialog).getByText('Liste de contrôle')).toBeInTheDocument());
+        const updateCall = fetchMock.mock.calls.find(([url]) => url === '/api/admin/astrophotos/update');
+        expect(JSON.parse(String((updateCall?.[1] as RequestInit).body))).toMatchObject({
+            id: 'bbb222',
+            seo: 'Galaxie du Triangle, M33.',
+        });
+    });
+
+    it('annule l’édition et revient au détail', async () => {
+        render(<AstroPhotosPanel />);
+        fireEvent.click(await screen.findByRole('row', { name: 'Ouvrir Galaxie du Triangle' }));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Éditer la fiche' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+        expect(within(dialog).getByText('Liste de contrôle')).toBeInTheDocument();
     });
 });
