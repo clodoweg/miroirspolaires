@@ -28,6 +28,7 @@ interface PostListEntry {
     image: string;
     categories?: string[];
     draft?: boolean;
+    thumbnailUrls?: string[];
 }
 
 interface PostFrontmatter {

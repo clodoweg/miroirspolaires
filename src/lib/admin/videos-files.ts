@@ -8,6 +8,7 @@
  * Tout passe par `getContentReader()` / `getContentWriter()`, donc aussi par commit sur l'admin distant.
  */
 import sharp, { type OutputInfo } from 'sharp';
+import { getVideoThumbnailUrls } from './list-thumbnails';
 import { jsonResponse, validateSlug } from './shared';
 import { getContentReader, readRepositoryBinary, type ContentReader } from './stores/content-reader';
 import {
@@ -41,6 +42,8 @@ export interface VideoListEntry extends VideoFrontmatter {
     hasThumbnail: boolean;
     /** Identifiant YouTube tiré de `videoUrl`, `null` si l'URL n'en contient pas. */
     youtubeId: string | null;
+    /** Miniature pour la liste de l'admin, URL par ordre de préférence (`list-thumbnails.ts`). */
+    thumbnailUrls?: string[];
 }
 
 export interface VideoFull extends VideoListEntry {
@@ -235,7 +238,7 @@ export async function listVideos(reader: ContentReader = getContentReader()): Pr
     const thumbnails = await listThumbnails(reader);
     const files = entries.filter((entry) => entry.type === 'file' && /^[^_].*\.md$/.test(entry.name));
     const videos = await Promise.all(
-        files.map(async (entry) => {
+        files.map(async (entry): Promise<VideoListEntry | null> => {
             const slug = entry.name.replace(/\.md$/, '');
             const source = await reader.readText(`${VIDEOS_CONTENT_DIR}/${entry.name}`, entry.sha);
             if (source === null) return null;
@@ -245,6 +248,7 @@ export async function listVideos(reader: ContentReader = getContentReader()): Pr
                 ...frontmatter,
                 hasThumbnail: thumbnails.has(`${slug}.jpg`),
                 youtubeId: parseYouTubeId(frontmatter.videoUrl),
+                thumbnailUrls: thumbnails.has(`${slug}.jpg`) ? getVideoThumbnailUrls(slug) : [],
             };
         }),
     );

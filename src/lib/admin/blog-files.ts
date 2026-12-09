@@ -15,6 +15,7 @@ import {
 import { getContentReader } from './stores/content-reader';
 import { assertRevision, computeRevision, getContentWriter } from './stores/content-writer';
 import { getAdminAccessMode } from './auth/config';
+import { getContentThumbnailUrls } from './list-thumbnails';
 import { imageManifestChangesForSave } from './remote-images';
 import { computeReadingTime } from './reading-time';
 import { ensureDir, fileExists, parseFrontmatter } from './shared';
@@ -44,6 +45,8 @@ export interface PostListEntry {
     image: string;
     categories?: string[];
     draft?: boolean;
+    /** Miniature pour la liste de l'admin, URL par ordre de préférence (`list-thumbnails.ts`). */
+    thumbnailUrls: string[];
 }
 
 export interface PostFull extends PostFrontmatter {
@@ -108,6 +111,7 @@ export async function listPosts(): Promise<PostListEntry[]> {
             image: String(data.image ?? ''),
             categories: Array.isArray(data.categories) ? data.categories.map(String) : [],
             draft: data.draft === true,
+            thumbnailUrls: getContentThumbnailUrls('blog', String(data.image ?? '')),
         }),
     );
     entries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));

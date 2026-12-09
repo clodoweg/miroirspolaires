@@ -48,6 +48,7 @@ vi.mock('lucide-react', () => ({
     FileText: () => <div data-testid="file-text-icon" />,
     BookOpen: () => <div data-testid="book-open-icon" />,
     Image: () => <div data-testid="image-icon" />,
+    ImageOff: () => <div data-testid="image-off-icon" />,
     Edit: () => <div data-testid="edit-icon" />,
     AlertCircle: () => <div data-testid="alert-circle-icon" />,
     ShoppingBag: () => <div data-testid="shopping-bag-icon" />,
