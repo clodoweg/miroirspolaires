@@ -3,10 +3,9 @@
  *
  * Responsabilité : filtrer par ce qui manque, afficher un tableau sans défilement horizontal et, au clic sur une
  * ligne, un tiroir avec la liste de contrôle de la photo et ses actions (éditer la fiche, retraiter la photo,
- * ouvrir AstroBin). Le CSV n'est jamais édité ici (voir `.claude/rules/admin-api.md`).
+ * ouvrir AstroBin). « Éditer la fiche » remplace le détail par le formulaire dans ce même tiroir. Le CSV n'est jamais édité ici (voir `.claude/rules/admin-api.md`).
  */
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { BookOpen, Database, FileText, Globe, RefreshCw, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import AstroAnnotationCell from './AstroAnnotationCell';
 import AstroRefreshButton from './AstroRefreshButton';
@@ -14,6 +13,7 @@ import ClaudeCodeNotice from './ClaudeCodeNotice';
 import PageHeader from './PageHeader';
 import { useToast } from './Toast';
 import { WEB_IMAGES_CHANGED_EVENT } from './WebImagesReminder';
+import Field from './editor/Field';
 import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
@@ -91,7 +91,9 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
     const [photos, setPhotos] = useState<CsvPhoto[]>([]);
     const [loading, setLoading] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [editedPhoto, setEditedPhoto] = useState<CsvPhoto | null>(null);
+    const [editing, setEditing] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const editorFormId = useId();
     const [search, setSearch] = useState('');
     // POURQUOI : la liste « À faire » du tableau de bord ouvre la vue déjà filtrée (`?filtre=missing-wiki`).
     const [filter, setFilter] = useState<AstroListFilter>(() =>
@@ -135,6 +137,11 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
     const visible = searched.filter((photo) => matchesAstroListFilter(photo, filter));
     const missingSeo = photos.filter((photo) => !photo.hasSeo).length;
     const selected = photos.find((photo) => photo.ID === selectedId) ?? null;
+
+    const selectPhoto = (id: string | null) => {
+        setSelectedId(id);
+        setEditing(false);
+    };
 
     const tabs = ASTRO_LIST_FILTERS.map(({ id, label }) => ({
         value: id,
@@ -260,7 +267,7 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
                 columns={columns}
                 rows={visible}
                 getRowId={(photo) => photo.ID}
-                onRowSelect={(photo) => setSelectedId(photo.ID)}
+                onRowSelect={(photo) => selectPhoto(photo.ID)}
                 selectedId={selectedId}
                 rowLabel={(photo) => `Ouvrir ${photo.Title}`}
                 empty={loading ? 'Lecture du catalogue…' : 'Aucune photo ne correspond.'}
@@ -268,18 +275,39 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
 
             <Drawer
                 open={selected !== null}
-                onClose={() => setSelectedId(null)}
+                onClose={() => selectPhoto(null)}
                 title={selected?.Title ?? ''}
-                subtitle={selected ? `${selected.ID} · ${selected.Type || 'type inconnu'}` : undefined}
+                subtitle={
+                    selected
+                        ? `${selected.ID} · ${editing ? 'édition de la fiche' : selected.Type || 'type inconnu'}`
+                        : undefined
+                }
                 size="lg"
-                footer={selected ? renderPhotoActions(selected, remote, () => setEditedPhoto(selected)) : undefined}
+                footer={
+                    selected &&
+                    (editing ? (
+                        <EditorActions formId={editorFormId} saving={saving} onCancel={() => setEditing(false)} />
+                    ) : (
+                        renderPhotoActions(selected, remote, () => setEditing(true))
+                    ))
+                }
             >
-                {selected && <PhotoDetails photo={selected} />}
+                {selected &&
+                    (editing ? (
+                        <MetadataEditor
+                            key={selected.ID}
+                            photo={selected}
+                            formId={editorFormId}
+                            onSavingChange={setSaving}
+                            onSaved={() => {
+                                setEditing(false);
+                                void load();
+                            }}
+                        />
+                    ) : (
+                        <PhotoDetails photo={selected} />
+                    ))}
             </Drawer>
-
-            {editedPhoto && (
-                <MetadataEditorModal photo={editedPhoto} onClose={() => setEditedPhoto(null)} onSave={load} />
-            )}
         </div>
     );
 }
@@ -381,54 +409,40 @@ function TextExcerpt({ label, text }: { label: string; text: string }) {
     );
 }
 
-interface MetadataEditorModalProps {
-    photo: CsvPhoto;
-    onClose: () => void;
-    onSave: () => void;
+/** Valeur numérique de la fiche technique en texte de champ (vide si absente). */
+function numberToField(value: number | null | undefined): string {
+    return value === null || value === undefined ? '' : String(value);
 }
 
-function MetadataEditorModal({ photo, onClose, onSave }: MetadataEditorModalProps) {
+interface MetadataEditorProps {
+    photo: CsvPhoto;
+    /** Identifiant du `<form>`, que le bouton « Enregistrer » du pied du tiroir vise par son attribut `form`. */
+    formId: string;
+    onSavingChange: (saving: boolean) => void;
+    onSaved: () => void;
+}
+
+// POURQUOI dans le tiroir et non dans une modale : la modale s'ouvrait derrière le tiroir (`<dialog>` en couche
+// supérieure) et dédoublait la fiche. L'édition remplace le détail sur place ; le pied du tiroir porte les boutons.
+function MetadataEditor({ photo, formId, onSavingChange, onSaved }: MetadataEditorProps) {
     const toast = useToast();
-    const [activeTab, setActiveTab] = useState<'alt' | 'wiki' | 'tech' | 'seo'>('alt');
-    const [saving, setSaving] = useState(false);
-    const fieldId = useId();
 
-    // Form states
     const [altText, setAltText] = useState(photo.altText || '');
-
     const [wikiDesc, setWikiDesc] = useState(photo.wikiDesc || '');
     const [wikiSource, setWikiSource] = useState(photo.wikiSource || '');
-
     const [discovery, setDiscovery] = useState(photo.techDetails?.discovery || '');
     const [objectType, setObjectType] = useState(photo.techDetails?.object_type || '');
-    const [dimensionsLy, setDimensionsLy] = useState(
-        photo.techDetails?.dimensions_ly !== null && photo.techDetails?.dimensions_ly !== undefined
-            ? String(photo.techDetails.dimensions_ly)
-            : '',
-    );
-    const [distanceLy, setDistanceLy] = useState(
-        photo.techDetails?.distance_ly !== null && photo.techDetails?.distance_ly !== undefined
-            ? String(photo.techDetails.distance_ly)
-            : '',
-    );
+    const [dimensionsLy, setDimensionsLy] = useState(numberToField(photo.techDetails?.dimensions_ly));
+    const [distanceLy, setDistanceLy] = useState(numberToField(photo.techDetails?.distance_ly));
     const [apparentDimensions, setApparentDimensions] = useState(photo.techDetails?.apparent_dimensions || '');
-    const [apparentMagnitude, setApparentMagnitude] = useState(
-        photo.techDetails?.apparent_magnitude !== null && photo.techDetails?.apparent_magnitude !== undefined
-            ? String(photo.techDetails.apparent_magnitude)
-            : '',
-    );
-    const [apparentRadius, setApparentRadius] = useState(
-        photo.techDetails?.apparent_radius !== null && photo.techDetails?.apparent_radius !== undefined
-            ? String(photo.techDetails.apparent_radius)
-            : '',
-    );
+    const [apparentMagnitude, setApparentMagnitude] = useState(numberToField(photo.techDetails?.apparent_magnitude));
+    const [apparentRadius, setApparentRadius] = useState(numberToField(photo.techDetails?.apparent_radius));
     const [sourceUrl, setSourceUrl] = useState(photo.techDetails?.source_url || '');
-
     const [seoDesc, setSeoDesc] = useState(photo.seoDesc || '');
     const [draft, setDraft] = useState(photo.draft || false);
 
-    const handleSave = async () => {
-        setSaving(true);
+    const handleSubmit = async () => {
+        onSavingChange(true);
         try {
             const res = await fetch('/api/admin/astrophotos/update', {
                 method: 'POST',
@@ -438,10 +452,7 @@ function MetadataEditorModal({ photo, onClose, onSave }: MetadataEditorModalProp
                     year: photo.year,
                     title: photo.Title,
                     alt: altText,
-                    wiki: {
-                        description: wikiDesc,
-                        source: wikiSource,
-                    },
+                    wiki: { description: wikiDesc, source: wikiSource },
                     tech: {
                         discovery: discovery || null,
                         object_type: objectType || null,
@@ -453,366 +464,189 @@ function MetadataEditorModal({ photo, onClose, onSave }: MetadataEditorModalProp
                         source_url: sourceUrl || null,
                     },
                     seo: seoDesc,
-                    draft: draft,
+                    draft,
                 }),
             });
-
             if (!res.ok) {
                 const err = await res.json().catch(() => ({}));
                 throw new Error(err.error || `Erreur HTTP ${res.status}`);
             }
-
             toast.success('Les métadonnées ont été enregistrées avec succès.', { title: 'Mise à jour réussie' });
-            onSave();
-            onClose();
+            onSaved();
         } catch (e) {
             toast.error((e as Error).message, { title: 'Échec de la sauvegarde' });
         } finally {
-            setSaving(false);
+            onSavingChange(false);
         }
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-mp-ui-black/80 p-4 backdrop-blur-xs">
-            <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-mp-glass-border bg-mp-glass-solid shadow-2xl">
-                {/* Header */}
-                <header className="flex items-center justify-between border-b border-mp-glass-border bg-mp-glass-solid/40 px-5 py-4">
-                    <div>
-                        <h3 className="font-serif text-base font-bold text-mp-text-heading">
-                            Éditer Métadonnées : {photo.Title}
-                        </h3>
-                        <p className="mt-0.5 font-mono text-[10px] text-mp-text-muted">
-                            ID Astrobin : {photo.ID} · Dossier : /assets/astrophotographies/{photo.year}
-                        </p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-lg p-1 text-mp-text-muted transition-colors hover:bg-mp-glass-border hover:text-mp-text-primary"
-                    >
-                        <X className="h-5 w-5" />
-                    </button>
-                </header>
+        <form
+            id={formId}
+            onSubmit={(event) => {
+                event.preventDefault();
+                void handleSubmit();
+            }}
+            className="flex flex-col gap-6"
+        >
+            <p className="font-mono text-xs text-mp-text-muted">Dossier : /assets/astrophotographies/{photo.year}</p>
 
-                {/* Tabs */}
-                <div className="flex items-center justify-between border-b border-mp-glass-border bg-mp-glass-solid/20 px-4">
-                    <div className="flex flex-wrap">
-                        <TabButton
-                            active={activeTab === 'alt'}
-                            onClick={() => setActiveTab('alt')}
-                            icon={FileText}
-                            label="Texte Alt"
-                        />
-                        <TabButton
-                            active={activeTab === 'wiki'}
-                            onClick={() => setActiveTab('wiki')}
-                            icon={BookOpen}
-                            label="Wikipédia"
-                        />
-                        <TabButton
-                            active={activeTab === 'tech'}
-                            onClick={() => setActiveTab('tech')}
-                            icon={Database}
-                            label="Fiche Tech"
-                        />
-                        <TabButton
-                            active={activeTab === 'seo'}
-                            onClick={() => setActiveTab('seo')}
-                            icon={Globe}
-                            label="SEO Description"
-                        />
-                    </div>
-                    <div className="shrink-0 py-2 pr-2">
-                        <label className="flex cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 py-1.5 text-xs font-semibold text-mp-text-primary transition-all select-none hover:border-mp-accent/50">
-                            <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} />
-                            <span>Brouillon</span>
-                        </label>
-                    </div>
+            <EditorSection title="Texte alternatif">
+                <Field label="Description alternative" hint="lecteurs d’écran et SEO des images">
+                    <textarea
+                        value={altText}
+                        onChange={(e) => setAltText(e.target.value)}
+                        rows={4}
+                        placeholder="Galaxie spirale vue de face, bras bleus très contrastés…"
+                        className="admin-input w-full text-sm tracking-normal normal-case"
+                    />
+                </Field>
+            </EditorSection>
+
+            <EditorSection title="Wikipédia">
+                <Field label="Description (FR)">
+                    <textarea
+                        value={wikiDesc}
+                        onChange={(e) => setWikiDesc(e.target.value)}
+                        rows={5}
+                        placeholder="Résumé encyclopédique de l’objet…"
+                        className="admin-input w-full text-sm tracking-normal normal-case"
+                    />
+                </Field>
+                <Field label="Lien de l’article">
+                    <input
+                        type="url"
+                        value={wikiSource}
+                        onChange={(e) => setWikiSource(e.target.value)}
+                        placeholder="https://fr.wikipedia.org/wiki/…"
+                        className="admin-input w-full text-sm tracking-normal normal-case"
+                    />
+                </Field>
+            </EditorSection>
+
+            <EditorSection title="Fiche technique">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <TextField
+                        label="Type d’objet"
+                        value={objectType}
+                        onChange={setObjectType}
+                        placeholder="Galaxie spirale, nébuleuse…"
+                    />
+                    <TextField
+                        label="Découverte par"
+                        value={discovery}
+                        onChange={setDiscovery}
+                        placeholder="William Herschel en 1784"
+                    />
+                    <TextField
+                        label="Dimensions (al)"
+                        type="number"
+                        value={dimensionsLy}
+                        onChange={setDimensionsLy}
+                        placeholder="120000"
+                    />
+                    <TextField
+                        label="Distance (al)"
+                        type="number"
+                        value={distanceLy}
+                        onChange={setDistanceLy}
+                        placeholder="2540000"
+                    />
+                    <TextField
+                        label="Dimensions apparentes"
+                        value={apparentDimensions}
+                        onChange={setApparentDimensions}
+                        placeholder="65.0 x 60.0"
+                    />
+                    <TextField
+                        label="Magnitude apparente"
+                        type="number"
+                        step="0.01"
+                        value={apparentMagnitude}
+                        onChange={setApparentMagnitude}
+                        placeholder="3.44"
+                    />
+                    <TextField
+                        label="Rayon apparent (arcmin)"
+                        type="number"
+                        step="0.1"
+                        value={apparentRadius}
+                        onChange={setApparentRadius}
+                        placeholder="110"
+                    />
+                    <TextField
+                        label="URL de la source"
+                        type="url"
+                        value={sourceUrl}
+                        onChange={setSourceUrl}
+                        placeholder="https://…"
+                    />
                 </div>
+            </EditorSection>
 
-                {/* Scrollable content body */}
-                <div className="flex scrollbar-thin flex-1 flex-col gap-4 overflow-y-auto p-5">
-                    {/* ALT TEXT TAB */}
-                    {activeTab === 'alt' && (
-                        <div className="flex flex-col gap-2">
-                            <label
-                                htmlFor={`${fieldId}-altText`}
-                                className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                            >
-                                Description alternative (alt text)
-                            </label>
-                            <p className="mb-1 text-[11px] leading-relaxed text-mp-text-muted">
-                                Description textuelle détaillée utilisée pour l'accessibilité (lecteurs d'écran) et le
-                                SEO des images.
-                            </p>
-                            <textarea
-                                id={`${fieldId}-altText`}
-                                value={altText}
-                                onChange={(e) => setAltText(e.target.value)}
-                                rows={5}
-                                placeholder="Description de l'image (ex: Galaxie spirale vue de face avec des bras bleus très contrastés...)"
-                                className="admin-input w-full bg-mp-ui-black/60"
-                            />
-                        </div>
-                    )}
+            <EditorSection title="Description SEO">
+                <Field label="Meta description" hint={`${seoDesc.length} / 250 · idéalement 120 à 160`}>
+                    <textarea
+                        value={seoDesc}
+                        onChange={(e) => setSeoDesc(e.target.value)}
+                        rows={3}
+                        maxLength={250}
+                        placeholder="Description pour le référencement…"
+                        className="admin-input w-full text-sm tracking-normal normal-case"
+                    />
+                </Field>
+            </EditorSection>
 
-                    {/* WIKIPEDIA TAB */}
-                    {activeTab === 'wiki' && (
-                        <div className="flex flex-col gap-4">
-                            <div className="flex flex-col gap-2">
-                                <label
-                                    htmlFor={`${fieldId}-wikiDesc`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Description Wikipédia (FR)
-                                </label>
-                                <textarea
-                                    id={`${fieldId}-wikiDesc`}
-                                    value={wikiDesc}
-                                    onChange={(e) => setWikiDesc(e.target.value)}
-                                    rows={5}
-                                    placeholder="Résumé encyclopédique de l'objet..."
-                                    className="admin-input w-full bg-mp-ui-black/60 text-xs"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-2">
-                                <label
-                                    htmlFor={`${fieldId}-wikiSource`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Lien URL de l'article Wikipédia
-                                </label>
-                                <input
-                                    id={`${fieldId}-wikiSource`}
-                                    type="url"
-                                    value={wikiSource}
-                                    onChange={(e) => setWikiSource(e.target.value)}
-                                    placeholder="https://fr.wikipedia.org/wiki/..."
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* TECH TAB */}
-                    {activeTab === 'tech' && (
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-objectType`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Type d'objet
-                                </label>
-                                <input
-                                    id={`${fieldId}-objectType`}
-                                    type="text"
-                                    value={objectType}
-                                    onChange={(e) => setObjectType(e.target.value)}
-                                    placeholder="ex: Galaxie spirale, Nébuleuse, Amas"
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-discovery`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Découverte par
-                                </label>
-                                <input
-                                    id={`${fieldId}-discovery`}
-                                    type="text"
-                                    value={discovery}
-                                    onChange={(e) => setDiscovery(e.target.value)}
-                                    placeholder="ex: William Herschel en 1784"
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-dimensionsLy`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Dimensions (années-lumière)
-                                </label>
-                                <input
-                                    id={`${fieldId}-dimensionsLy`}
-                                    type="number"
-                                    value={dimensionsLy}
-                                    onChange={(e) => setDimensionsLy(e.target.value)}
-                                    placeholder="ex: 120000"
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-distanceLy`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Distance (années-lumière)
-                                </label>
-                                <input
-                                    id={`${fieldId}-distanceLy`}
-                                    type="number"
-                                    value={distanceLy}
-                                    onChange={(e) => setDistanceLy(e.target.value)}
-                                    placeholder="ex: 2540000"
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-apparentDimensions`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Dimensions apparentes
-                                </label>
-                                <input
-                                    id={`${fieldId}-apparentDimensions`}
-                                    type="text"
-                                    value={apparentDimensions}
-                                    onChange={(e) => setApparentDimensions(e.target.value)}
-                                    placeholder="ex: 65.0 x 60.0"
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-apparentMagnitude`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Magnitude apparente
-                                </label>
-                                <input
-                                    id={`${fieldId}-apparentMagnitude`}
-                                    type="number"
-                                    step="0.01"
-                                    value={apparentMagnitude}
-                                    onChange={(e) => setApparentMagnitude(e.target.value)}
-                                    placeholder="ex: 3.44"
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-apparentRadius`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    Rayon apparent (arcmin)
-                                </label>
-                                <input
-                                    id={`${fieldId}-apparentRadius`}
-                                    type="number"
-                                    step="0.1"
-                                    value={apparentRadius}
-                                    onChange={(e) => setApparentRadius(e.target.value)}
-                                    placeholder="ex: 110"
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-1.5">
-                                <label
-                                    htmlFor={`${fieldId}-sourceUrl`}
-                                    className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                                >
-                                    URL Source technique
-                                </label>
-                                <input
-                                    id={`${fieldId}-sourceUrl`}
-                                    type="url"
-                                    value={sourceUrl}
-                                    onChange={(e) => setSourceUrl(e.target.value)}
-                                    placeholder="https://..."
-                                    className="admin-input w-full bg-mp-ui-black/60"
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* SEO TAB */}
-                    {activeTab === 'seo' && (
-                        <div className="flex flex-col gap-2">
-                            <label
-                                htmlFor={`${fieldId}-seoDesc`}
-                                className="font-mono text-[10px] tracking-wider text-mp-text-secondary uppercase"
-                            >
-                                Description SEO (Meta Description)
-                            </label>
-                            <p className="mb-1 text-[11px] leading-relaxed text-mp-text-muted">
-                                Description courte affichée dans les résultats de recherche Google. Idéalement entre 120
-                                et 160 caractères.
-                            </p>
-                            <textarea
-                                id={`${fieldId}-seoDesc`}
-                                value={seoDesc}
-                                onChange={(e) => setSeoDesc(e.target.value)}
-                                rows={4}
-                                maxLength={250}
-                                placeholder="Description pour le référencement..."
-                                className="admin-input w-full bg-mp-ui-black/60 text-xs"
-                            />
-                            <div className="mt-1 text-right font-mono text-[10px] text-mp-text-muted">
-                                {seoDesc.length} / 250 caractères
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Footer buttons */}
-                <footer className="flex items-center justify-end gap-3 border-t border-mp-glass-border bg-mp-glass-solid/40 px-5 py-4">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={saving}
-                        className="rounded-md border border-mp-glass-border px-4 py-2 text-xs font-semibold text-mp-text-secondary transition-colors hover:text-mp-text-primary disabled:opacity-50"
-                    >
-                        Annuler
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={saving}
-                        className="flex items-center gap-1.5 rounded-md border border-mp-accent bg-mp-accent-strong px-5 py-2 text-xs font-semibold text-mp-ui-black shadow-md shadow-mp-accent/15 transition-colors hover:opacity-90 disabled:opacity-50"
-                    >
-                        {saving ? (
-                            <>
-                                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                                Enregistrement…
-                            </>
-                        ) : (
-                            'Enregistrer les modifications'
-                        )}
-                    </button>
-                </footer>
-            </div>
-        </div>
+            <label className="flex min-h-touch cursor-pointer items-center gap-2 text-sm text-mp-text-heading lg:min-h-9">
+                <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} />
+                Brouillon (masquée du site public)
+            </label>
+        </form>
     );
 }
 
-function TabButton({
-    active,
-    onClick,
-    icon: Icon,
-    label,
-}: {
-    active: boolean;
-    onClick: () => void;
-    icon: React.ComponentType<any>;
-    label: string;
-}) {
+function EditorSection({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-all ${
-                active
-                    ? 'border-mp-accent bg-mp-accent/5 text-mp-accent-strong'
-                    : 'border-transparent text-mp-text-muted hover:border-mp-glass-hover-border hover:text-mp-text-secondary'
-            }`}
-        >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span>{label}</span>
-        </button>
+        <fieldset className="flex flex-col gap-3">
+            <legend className="mb-3 font-sans text-sm font-semibold text-mp-text-heading">{title}</legend>
+            {children}
+        </fieldset>
+    );
+}
+
+interface TextFieldProps {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    type?: 'text' | 'number' | 'url';
+    step?: string;
+}
+
+function TextField({ label, value, onChange, placeholder, type = 'text', step }: TextFieldProps) {
+    return (
+        <Field label={label}>
+            <input
+                type={type}
+                step={step}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder={placeholder}
+                className="admin-input w-full text-sm tracking-normal normal-case"
+            />
+        </Field>
+    );
+}
+
+function EditorActions({ formId, saving, onCancel }: { formId: string; saving: boolean; onCancel: () => void }) {
+    return (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+            <AdminButton variant="ghost" onClick={onCancel} disabled={saving}>
+                Annuler
+            </AdminButton>
+            <AdminButton variant="primary" type="submit" form={formId} disabled={saving}>
+                {saving ? 'Enregistrement…' : 'Enregistrer'}
+            </AdminButton>
+        </div>
     );
 }
