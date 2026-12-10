@@ -121,7 +121,7 @@ function ScriptsRunnerInner() {
 
             {/* POURQUOI : la colonne de sortie n'apparaît qu'une fois un script lancé ; avant, la page tient sur une colonne. */}
             <div
-                className={`grid grid-cols-1 gap-6 ${Boolean(activeId) ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]' : 'max-w-3xl'}`}
+                className={`grid grid-cols-1 gap-6 ${activeId ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]' : 'max-w-3xl'}`}
             >
                 <ul className="flex flex-col gap-2">
                     {filtered.map((script) => {
