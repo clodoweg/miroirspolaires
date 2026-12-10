@@ -12,6 +12,7 @@ import { formatInteger } from '@/lib/admin/formats';
 import AdminProviders from './AdminProviders';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
 import PageHeader from './PageHeader';
+import HelpText from './ui/HelpText';
 import { useAutoRefresh } from './useAutoRefresh';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
@@ -214,9 +215,40 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
         });
     }, [scopedItems, searchQuery, activeTab]);
 
+    // POURQUOI : seuls les astrophotos et les voyages ont une commande ; les pages se rédigent à la main.
+    const generatableMissingCount = scopedItems.filter(
+        (item) => !item.hasDescription && (item.type === 'astrophoto' || item.type === 'voyage'),
+    ).length;
+
     const header = (
         <PageHeader
             page={scope === 'astrophoto' ? 'astro-textes' : 'seo'}
+            help={
+                <HelpText>
+                    <p>
+                        L’admin ne génère ni description SEO ni alt : sans le récit, un modèle se trompe de lieu ou de
+                        sujet.
+                    </p>
+                    {SCOPE_COMMANDS[scope].length > 0 && (
+                        <p>
+                            Dans Claude Code :{' '}
+                            {SCOPE_COMMANDS[scope].map((command, index) => (
+                                <span key={command}>
+                                    {index > 0 && ', '}
+                                    <code>{command}</code>
+                                </span>
+                            ))}
+                            .
+                        </p>
+                    )}
+                    {scope !== 'astrophoto' && (
+                        <p>
+                            Les descriptions des pages se rédigent dans <code>src/data/seo.json</code> (clé de la page,
+                            par exemple <code>voyages/index</code>).
+                        </p>
+                    )}
+                </HelpText>
+            }
             actions={
                 <>
                     {
@@ -350,16 +382,11 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
         <div className="flex flex-col gap-6 pb-12">
             {header}
 
-            {SCOPE_COMMANDS[scope].length > 0 ? (
+            {SCOPE_COMMANDS[scope].length > 0 && generatableMissingCount > 0 && (
                 <ClaudeCodeNotice
-                    message="Une description SEO manquante ne se génère pas depuis l’admin"
+                    message={`${generatableMissingCount} description(s) SEO manquante(s)`}
                     commands={SCOPE_COMMANDS[scope]}
                 />
-            ) : (
-                <p className="text-sm text-mp-text-muted">
-                    Les descriptions des pages se rédigent dans <code>src/data/seo.json</code> (clé de la page, par
-                    exemple <code>voyages/index</code>).
-                </p>
             )}
 
             {runId && (

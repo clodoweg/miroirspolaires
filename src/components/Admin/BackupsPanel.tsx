@@ -11,6 +11,7 @@ import type { BackupStatus } from '@/lib/admin/backups';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import HelpText from './ui/HelpText';
 import { useAutoRefresh } from './useAutoRefresh';
 import RemoteJobHistory from './RemoteJobHistory';
 import ScriptConsole from './ScriptConsole';
@@ -211,23 +212,23 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
 /** Mode d'emploi : planification et restauration (en ligne de commande, destructive). */
 function BackupsHelp() {
     return (
-        <div className="flex flex-col gap-4 text-sm text-mp-text-body">
+        <HelpText>
             <p>
                 Copies de la base Turso dans le bucket R2 privé : chaque jour sans les étoiles variables (régénérables),
                 et un export complet par mois. Deux passages planifiés par jour rattrapent ceux que GitHub n’a pas
                 lancés.
             </p>
-            <h3 className="font-sans text-sm font-semibold text-mp-text-heading">Restaurer</h3>
+            <h3>Restaurer</h3>
             <p>
                 La restauration efface les tables visées : elle se fait en ligne de commande, d’abord en simulation. Le
                 script garde une copie de l’état actuel avant d’écrire.
             </p>
-            <pre className="overflow-x-auto rounded-md border border-mp-border p-3 font-mono text-xs">
+            <pre>
                 {
                     'node scripts/db/restore-db.mjs --list\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --dry-run\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --tables=shop_orders --confirm'
                 }
             </pre>
-        </div>
+        </HelpText>
     );
 }
 
