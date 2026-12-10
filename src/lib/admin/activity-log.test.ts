@@ -61,6 +61,13 @@ describe('journal d’activité', () => {
         expect(updateActivity('inconnu', { tone: 'success' })).toBe(false);
     });
 
+    it('note l’avancement d’un script sans rallumer la pastille', () => {
+        const id = recordActivity({ tone: 'running', title: 'update-photos' });
+        markAllActivityRead();
+        expect(updateActivity(id, { detail: 'Envoi sur R2 : 12/40' }, { isProgress: true })).toBe(true);
+        expect(readActivity()[0]).toMatchObject({ tone: 'running', detail: 'Envoi sur R2 : 12/40', read: true });
+    });
+
     it('vide le journal en gardant les actions en cours', () => {
         recordActivity({ tone: 'success', title: 'Fini' });
         recordActivity({ tone: 'running', title: 'En cours' });

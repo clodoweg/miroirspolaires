@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { copyToClipboard } from './clipboard';
 import { notifyAdminDataChanged, recordActivity, updateActivity } from '@/lib/admin/activity-log';
 
+/** Intervalle minimal entre deux avancements envoyés au centre d'activité. */
+const ACTIVITY_PROGRESS_INTERVAL_MS = 2000;
+
 interface LogLine {
     kind: 'stdout' | 'stderr' | 'meta';
     text: string;
@@ -120,6 +123,16 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
             url += '&' + args.map((a) => `arg=${encodeURIComponent(a)}`).join('&');
         }
         let buffer = '';
+        let lastProgressAt = 0;
+        // POURQUOI : le centre d'activité montre où en est le script (dernière ligne), sans réécrire le stockage à
+        // chaque ligne : une mise à jour toutes les deux secondes au plus.
+        const reportProgress = (text: string) => {
+            const lastLine = text.trim().split('\n').pop()?.trim();
+            const now = Date.now();
+            if (!lastLine || isActivitySettled || now - lastProgressAt < ACTIVITY_PROGRESS_INTERVAL_MS) return;
+            lastProgressAt = now;
+            updateActivity(activityId, { detail: lastLine.slice(0, 160) }, { isProgress: true });
+        };
 
         (async () => {
             try {
@@ -149,6 +162,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                         const data = dataLines.join('\n');
                         if (event === 'stdout' || event === 'stderr') {
                             setLines((prev) => [...prev, { kind: event, text: data }]);
+                            reportProgress(data);
                         } else if (event === 'start') {
                             try {
                                 const meta = JSON.parse(data) as { command: string; pid: number };

@@ -34,12 +34,10 @@ const isLocal = isLocalAdmin(Astro.locals);
             <ContentImagesSteps scope="blog" remote={!isLocal} />
         </PageHeader>
     </div>
-    {isLocal && (
-        <>
-            <WebImagesReminder scope="blog" client:only="react" />
-            <ContentUpdatePanel scope="blog" client:only="react" />
-        </>
-    )}
-    <ContentGapsPanel scope="blog" client:only="react" />
-    {isLocal && <RefreshEntryImagesPanel scope="blog" client:only="react" />}
+    <div class="flex flex-col gap-6">
+        {isLocal && <WebImagesReminder scope="blog" client:only="react" />}
+        {isLocal && <ContentUpdatePanel scope="blog" client:only="react" />}
+        <ContentGapsPanel scope="blog" client:only="react" />
+        {isLocal && <RefreshEntryImagesPanel scope="blog" client:only="react" />}
+    </div>
 </AdminLayout>

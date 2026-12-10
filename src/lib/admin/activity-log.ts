@@ -106,17 +106,28 @@ export function recordActivity(
  * @param patch - Champs à remplacer.
  * @param options.now - Date courante (tests).
  * @param options.storage - Stockage à écrire (`localStorage` par défaut).
+ * @param options.isProgress - Simple avancement (dernière ligne d'un script) : l'entrée garde son état lu, pour ne
+ *   pas rallumer la pastille à chaque ligne.
  * @returns `false` si l'entrée n'existe plus (journal vidé entre-temps).
  */
 export function updateActivity(
     id: string,
     patch: Partial<Pick<ActivityEntry, 'tone' | 'title' | 'detail' | 'href'>>,
-    { now = new Date(), storage = defaultStorage() }: { now?: Date; storage?: StorageLike | null } = {},
+    {
+        now = new Date(),
+        storage = defaultStorage(),
+        isProgress = false,
+    }: { now?: Date; storage?: StorageLike | null; isProgress?: boolean } = {},
 ): boolean {
     const entries = readActivity(storage);
     const index = entries.findIndex((entry) => entry.id === id);
     if (index === -1) return false;
-    entries[index] = { ...entries[index], ...patch, updatedAt: now.toISOString(), read: false };
+    entries[index] = {
+        ...entries[index],
+        ...patch,
+        updatedAt: now.toISOString(),
+        read: isProgress ? entries[index].read : false,
+    };
     writeActivity(entries, storage);
     return true;
 }
