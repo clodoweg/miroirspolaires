@@ -34,22 +34,28 @@ const SOURCES = [
 ].map((fullPath) => ({ file: path.relative(ROOT, fullPath), text: readFileSync(fullPath, 'utf8') }));
 
 /**
- * Retire les commentaires, pour ne juger que le code et les textes affichés.
+ * Retire chaque bloc délimité par `open` et `close` (bornes comprises). Un bloc sans fin reste en place.
  *
- * POURQUOI la boucle : un seul passage peut laisser un commentaire reformé par ce qu'il a retiré
- * (`<!<!---->--`) ; on recommence jusqu'à ce que le texte ne change plus.
+ * POURQUOI un balayage plutôt qu'une expression régulière : la recherche reprend juste avant la coupe, si bien qu'un
+ * délimiteur reformé par la coupe (`<!<!---->--`) est retiré lui aussi. CodeQL signalait le simple remplacement par
+ * regex comme un nettoyage incomplet.
  */
+function withoutBlocks(text: string, open: string, close: string): string {
+    let result = text;
+    let from = 0;
+    for (;;) {
+        const start = result.indexOf(open, from);
+        if (start === -1) return result;
+        const end = result.indexOf(close, start + open.length);
+        if (end === -1) return result;
+        result = result.slice(0, start) + result.slice(end + close.length);
+        from = Math.max(0, start - open.length + 1);
+    }
+}
+
+/** Retire les commentaires, pour ne juger que le code et les textes affichés. */
 function withoutComments(text: string): string {
-    let current = text;
-    let previous: string;
-    do {
-        previous = current;
-        current = current
-            .replace(/\/\*[\s\S]*?\*\//g, '')
-            .replace(/<!--[\s\S]*?-->/g, '')
-            .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-    } while (current !== previous);
-    return current;
+    return withoutBlocks(withoutBlocks(text, '/*', '*/'), '<!--', '-->').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 }
 
 function offenders(pattern: RegExp, allowed: string[] = []): string[] {
