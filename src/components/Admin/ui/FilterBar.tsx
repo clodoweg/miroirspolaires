@@ -69,7 +69,9 @@ interface SearchProps {
  */
 export function FilterSearch({ value, onChange, placeholder, label = 'Rechercher' }: SearchProps) {
     return (
-        <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+        // POURQUOI basis-full sous 1024 px : partagée avec les listes, la recherche se réduisait à « Titr » ou à sa
+        // seule loupe, posée sur la liste voisine.
+        <div className="relative min-w-0 basis-full lg:w-72 lg:flex-none lg:basis-auto">
             <Search
                 className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted"
                 aria-hidden="true"
@@ -114,7 +116,7 @@ export function FilterSelect({ value, onChange, label, options }: SelectProps) {
             aria-label={label}
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            className="admin-input min-h-touch w-auto! lg:min-h-9"
+            className="admin-input min-h-touch w-auto! min-w-0 flex-1 lg:min-h-9 lg:flex-none"
         >
             {options.map((option) => (
                 <option key={option.value} value={option.value}>

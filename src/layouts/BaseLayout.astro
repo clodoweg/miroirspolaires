@@ -42,6 +42,12 @@ interface Props {
     contentPaddingBottom?: boolean;
     /** Exclut la page des moteurs de recherche (pages de résultat d'un formulaire). */
     noindex?: boolean;
+    /**
+     * Coupe le débordement horizontal du contenu par `overflow-x-clip` au lieu de `overflow-x-hidden`.
+     * POURQUOI : `hidden` fait du conteneur une zone de défilement, ce qui neutralise tout `sticky` à l'intérieur
+     * (la barre du haut de l'admin partait avec la page). Réservé à l'admin pour ne pas changer le site public.
+     */
+    clipContentOverflow?: boolean;
 }
 
 // Default OG image: the homepage hero. Pages without a content-specific
@@ -69,6 +75,7 @@ const {
     fullHeight = false,
     contentPaddingBottom = true,
     noindex = false,
+    clipContentOverflow = false,
 } = Astro.props;
 
 // Normalize image input → src string + optional dimensions
@@ -288,7 +295,13 @@ const robotsDirective = isPreviewEnv ? "noindex, nofollow" : noindex ? "noindex,
     <body class:list={[fullHeight && "overflow-hidden h-dvh"]}>
         {!hideNavbar && <Navbar showShadow={hideBreadcrumb} />}
         {!hideBreadcrumb && <GlobalBreadcrumb lastItemLabel={breadcrumbLabel} extraItems={breadcrumbExtraItems} />}
-        <div class:list={["flex-1 w-full flex flex-col overflow-x-hidden", contentPaddingBottom && "pb-12 md:pb-20"]}>
+        <div
+            class:list={[
+                "flex-1 w-full flex flex-col",
+                clipContentOverflow ? "overflow-x-clip" : "overflow-x-hidden",
+                contentPaddingBottom && "pb-12 md:pb-20",
+            ]}
+        >
             <slot />
         </div>
         <script>

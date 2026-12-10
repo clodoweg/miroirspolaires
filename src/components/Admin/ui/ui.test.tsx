@@ -87,6 +87,38 @@ describe('DataTable', () => {
         expect(screen.getByText('Rien')).toBeInTheDocument();
         expect(screen.queryByRole('table')).toBeNull();
     });
+
+    it('prépare les cartes mobiles : libellés des colonnes hors la première, colonnes masquées laissées de côté', () => {
+        const withHidden: DataTableColumn<Row>[] = [
+            ...columns,
+            { id: 'note', header: 'Note', cell: () => 'x', className: 'hidden md:table-cell' },
+        ];
+        render(<DataTable caption="Liste" columns={withHidden} rows={rows} getRowId={(row) => row.id} />);
+        const [nameCell, amountCell, noteCell] = within(screen.getAllByRole('row')[1]).getAllByRole('cell');
+        expect(nameCell).not.toHaveAttribute('data-label');
+        expect(amountCell).toHaveAttribute('data-label', 'Montant');
+        expect(amountCell.className).toContain('max-sm:flex');
+        // POURQUOI : `max-sm:flex` ferait réapparaître sur téléphone une colonne masquée sur petit écran.
+        expect(noteCell.className).not.toContain('max-sm:flex');
+    });
+
+    it('trie depuis le menu « Trier par » des cartes mobiles', () => {
+        render(<DataTable caption="Liste" columns={columns} rows={rows} getRowId={(row) => row.id} />);
+        const sortMenu = screen.getByRole('combobox', { name: 'Trier par' });
+        fireEvent.change(sortMenu, { target: { value: 'amount:desc' } });
+        expect(names()).toEqual(['Béa', 'Chloé', 'Alain']);
+        expect(screen.getByRole('columnheader', { name: /Montant/ })).toHaveAttribute('aria-sort', 'descending');
+        fireEvent.change(sortMenu, { target: { value: '' } });
+        expect(names()).toEqual(['Béa', 'Alain', 'Chloé']);
+    });
+
+    it('garde le tableau sur téléphone avec mobileLayout="table"', () => {
+        render(
+            <DataTable caption="Liste" columns={columns} rows={rows} getRowId={(row) => row.id} mobileLayout="table" />,
+        );
+        expect(screen.queryByRole('combobox', { name: 'Trier par' })).toBeNull();
+        expect(screen.getAllByRole('cell')[1]).not.toHaveAttribute('data-label');
+    });
 });
 
 describe('FilterTabs', () => {
