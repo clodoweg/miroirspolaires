@@ -106,7 +106,10 @@ export default function AdminCommandPalette({ items }: Props) {
         >
             {isOpen && (
                 <Command label="Palette de commandes" filter={scorePaletteEntry} loop>
-                    <div className="flex items-center gap-3 border-b border-mp-border px-4">
+                    {/* POURQUOI : l'anneau de focus global (`:focus-visible` de base.css, décalé de 2 px) dépasserait du
+                        champ et serait coupé par `overflow-hidden` du dialogue ; le focus se signale ici par la ligne
+                        dorée sous le champ. */}
+                    <div className="flex items-center gap-3 border-b border-mp-border px-4 focus-within:border-mp-accent-strong">
                         <svg
                             className="h-4 w-4 shrink-0 text-mp-text-muted"
                             viewBox="0 0 24 24"
@@ -124,7 +127,7 @@ export default function AdminCommandPalette({ items }: Props) {
                             value={search}
                             onValueChange={setSearch}
                             placeholder="Aller à une page ou lancer une action…"
-                            className="h-12 flex-1 bg-transparent text-sm text-mp-text-heading outline-hidden placeholder:text-mp-text-muted"
+                            className="h-12 flex-1 bg-transparent text-sm text-mp-text-heading outline-hidden placeholder:text-mp-text-muted focus-visible:ring-0 focus-visible:ring-offset-0"
                         />
                         <kbd className="rounded border border-mp-border px-1.5 font-mono text-xs text-mp-text-muted">
                             Échap
