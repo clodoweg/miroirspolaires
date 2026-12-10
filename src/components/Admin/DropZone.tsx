@@ -55,11 +55,11 @@ export default function DropZone({
             className={`flex flex-col items-center justify-center rounded-md border-2 border-dashed transition-colors ${compact ? 'gap-2 p-4' : 'gap-3 p-8'} ${
                 hover && !disabled
                     ? 'border-mp-accent bg-mp-accent/10 text-mp-accent-strong'
-                    : 'border-mp-glass-border text-mp-text-secondary'
+                    : 'border-mp-border text-mp-text-secondary'
             } ${disabled ? 'opacity-50' : ''} ${className}`}
         >
             <div
-                className={`flex h-9 w-9 items-center justify-center rounded-full border ${hover ? 'border-mp-accent bg-mp-accent/20 text-mp-accent-strong' : 'border-mp-glass-border text-mp-text-muted'}`}
+                className={`flex h-9 w-9 items-center justify-center rounded-full border ${hover ? 'border-mp-accent bg-mp-accent/20 text-mp-accent-strong' : 'border-mp-border text-mp-text-muted'}`}
             >
                 <svg
                     width="16"
@@ -77,7 +77,7 @@ export default function DropZone({
                 </svg>
             </div>
             <p className="text-sm">{label}</p>
-            <label className="cursor-pointer rounded-md border border-mp-glass-border bg-mp-bg-secondary/60 px-3 py-1.5 text-xs hover:border-mp-accent hover:text-mp-accent-strong">
+            <label className="cursor-pointer rounded-md border border-mp-border bg-mp-bg-secondary/60 px-3 py-1.5 text-xs hover:border-mp-accent hover:text-mp-accent-strong">
                 Parcourir
                 <input
                     type="file"

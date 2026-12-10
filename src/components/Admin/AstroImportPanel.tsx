@@ -93,7 +93,7 @@ function OptionCheckbox({
                     className="h-4 w-4 accent-mp-accent"
                 />
                 <code className="font-mono text-sm text-mp-accent-strong">{flag}</code>
-                <span className="text-sm text-mp-text-primary">{label}</span>
+                <span className="text-sm text-mp-text-heading">{label}</span>
             </label>
             <p className="pl-7 text-sm text-mp-text-secondary">{help}</p>
             {checked && warning && <p className="pl-7 text-sm text-mp-astro-red">{warning}</p>}
@@ -127,7 +127,7 @@ function RefreshIdsField({
         <div className="flex flex-col gap-2 rounded-lg border border-mp-border p-4">
             <label htmlFor={id} className="flex flex-wrap items-center gap-3">
                 <code className="font-mono text-sm text-mp-accent-strong">--refresh-ids</code>
-                <span className="text-sm text-mp-text-primary">Photos retraitées (ID AstroBin)</span>
+                <span className="text-sm text-mp-text-heading">Photos retraitées (ID AstroBin)</span>
                 <input
                     id={id}
                     type="text"

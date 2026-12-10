@@ -185,7 +185,7 @@ function ShopTestDataContent({ remote }: Props) {
                 </ul>
             )}
 
-            <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-primary">
+            <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-heading">
                 <input
                     type="checkbox"
                     checked={resetSettings}

@@ -20,7 +20,7 @@ import {
 import type { AdminPageSeo, PageSeoState } from '@/lib/admin/page-seo';
 
 const INPUT_CLASSES =
-    'w-full rounded-md border border-mp-glass-border bg-transparent px-3 py-2 text-sm text-mp-text-primary focus:border-mp-accent focus:outline-none';
+    'w-full rounded-md border border-mp-border bg-transparent px-3 py-2 text-sm text-mp-text-heading focus:border-mp-accent focus:outline-none';
 
 const SOURCE_LABELS: Record<PageSeoSource, string> = {
     admin: 'modifié',

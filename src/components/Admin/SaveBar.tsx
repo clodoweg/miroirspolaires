@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { adminButtonClasses } from './ui/AdminButton';
 
 export type SyncState =
     | { kind: 'idle' }
@@ -41,12 +42,12 @@ export default function SaveBar({
     if (!visible) return null;
     return (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-4 sm:pb-5">
-            <div className="pointer-events-auto w-full max-w-5xl rounded-lg border border-mp-glass-border bg-mp-bg-secondary/90 px-4 py-2.5 shadow-floating backdrop-blur-md">
+            <div className="pointer-events-auto w-full max-w-5xl rounded-lg border border-mp-border bg-mp-bg-secondary/90 px-4 py-2.5 shadow-floating backdrop-blur-md">
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                         <SaveDot dirty={dirty} saving={saving} />
                         <div className="min-w-0 text-xs leading-tight">
-                            <div className="font-medium text-mp-text-primary">
+                            <div className="font-medium text-mp-text-heading">
                                 {saving
                                     ? 'Sauvegarde en cours…'
                                     : dirty
@@ -59,20 +60,16 @@ export default function SaveBar({
                     <div className="flex items-center gap-2">
                         {extras}
                         {onDiscard && dirty && !saving && (
-                            <button
-                                type="button"
-                                onClick={onDiscard}
-                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-text-primary/40 hover:text-mp-text-primary"
-                            >
+                            <button type="button" onClick={onDiscard} className={adminButtonClasses('secondary')}>
                                 Annuler
                             </button>
                         )}
-                        {hint && <span className="hidden text-[10px] text-mp-text-muted sm:inline">{hint}</span>}
+                        {hint && <span className="hidden text-xs text-mp-text-muted sm:inline">{hint}</span>}
                         <button
                             type="button"
                             onClick={onSave}
                             disabled={saving || (!dirty && !!onDiscard)}
-                            className="rounded-md border border-mp-accent bg-mp-accent-strong px-3.5 py-1.5 text-xs font-semibold text-mp-ui-black hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                            className={adminButtonClasses('primary')}
                         >
                             {saving ? '…' : saveLabel}
                         </button>

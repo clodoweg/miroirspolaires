@@ -108,7 +108,8 @@ describe('AdminDashboard', () => {
         expect(screen.getByText('Contenus')).toBeInTheDocument();
         expect(screen.getByText('X')).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: /Commandes à traiter/ })).not.toBeInTheDocument();
-        expect(await screen.findByText('Liste indisponible : audit en panne')).toBeInTheDocument();
+        expect(await screen.findByText('Liste indisponible')).toBeInTheDocument();
+        expect(screen.getByText('audit en panne')).toBeInTheDocument();
     });
 
     it('annonce une erreur du tableau de bord', async () => {

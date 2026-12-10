@@ -16,6 +16,7 @@ import DataTable, { type DataTableColumn } from './ui/DataTable';
 import FilterBar, { FilterSearch, FilterSelect } from './ui/FilterBar';
 import StatTile from './ui/StatTile';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
+import { STATUS_TEXT_CLASSES } from './ui/status-tones';
 
 interface Scores {
     performance: number;
@@ -418,9 +419,9 @@ function ScoreBadge({ score }: { score: number }) {
 }
 
 const METRIC_VERDICTS = {
-    good: { label: 'bon', symbol: '✓', className: 'text-emerald-700 dark:text-emerald-300' },
-    average: { label: 'à améliorer', symbol: '!', className: 'text-amber-700 dark:text-amber-300' },
-    poor: { label: 'mauvais', symbol: '×', className: 'text-mp-astro-red' },
+    good: { label: 'bon', symbol: '✓', className: STATUS_TEXT_CLASSES.success },
+    average: { label: 'à améliorer', symbol: '!', className: STATUS_TEXT_CLASSES.warning },
+    poor: { label: 'mauvais', symbol: '×', className: STATUS_TEXT_CLASSES.danger },
 };
 
 /**

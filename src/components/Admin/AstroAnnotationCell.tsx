@@ -14,6 +14,7 @@ import {
     type AnnotationInfo,
     type AnnotationKind,
 } from '@/lib/admin/annotation-source';
+import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 
 const KIND_SHORT_LABELS: Record<AnnotationKind, string> = {
     miroirs: 'Miroirs',
@@ -22,11 +23,13 @@ const KIND_SHORT_LABELS: Record<AnnotationKind, string> = {
     unknown: 'Inconnue',
 };
 
-const KIND_CLASSES: Record<AnnotationKind, string> = {
-    miroirs: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    astrobin: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-    'astrobin-local': 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    unknown: 'border-mp-glass-border bg-mp-glass-solid/40 text-mp-text-muted',
+// POURQUOI ces tons : seul le calque de Miroirs Polaires est l'état visé ; une copie locale d'AstroBin est à refaire
+// en priorité, celle en ligne ensuite.
+const KIND_TONES: Record<AnnotationKind, StatusTone> = {
+    miroirs: 'success',
+    astrobin: 'neutral',
+    'astrobin-local': 'warning',
+    unknown: 'muted',
 };
 
 const WCS_LABELS = { astrobin: 'résolution d’AstroBin', nova: 'soumission propre à nova' } as const;
@@ -64,15 +67,9 @@ export default function AstroAnnotationCell({
 
     return (
         <div className="flex min-w-[110px] flex-col items-start gap-0.5" title={details}>
-            <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
-                    kind
-                        ? KIND_CLASSES[kind]
-                        : 'border-mp-astro-red/30 bg-mp-astro-red/10 text-red-700 dark:text-red-300'
-                }`}
-            >
+            <StatusBadge tone={kind ? KIND_TONES[kind] : 'danger'}>
                 {kind ? KIND_SHORT_LABELS[kind] : 'Absente'}
-            </span>
+            </StatusBadge>
             {annotation?.updatedAt && (
                 <span className="font-mono text-xs whitespace-nowrap text-mp-text-muted">
                     {formatAnnotationDate(annotation.updatedAt)}

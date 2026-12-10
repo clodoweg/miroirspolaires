@@ -293,7 +293,11 @@ function TodoList({ state }: { state: Load<AdminTodoReport> }) {
         );
     }
     if (state.kind === 'error') {
-        return <p className="text-sm text-mp-astro-red">Liste indisponible : {state.message}</p>;
+        return (
+            <Callout tone="danger" title="Liste indisponible">
+                {state.message}
+            </Callout>
+        );
     }
     const { todos, errors } = state.value;
     const groups = new Map<string, AdminTodo[]>();
@@ -301,8 +305,8 @@ function TodoList({ state }: { state: Load<AdminTodoReport> }) {
     return (
         <div className="flex flex-col gap-4">
             {todos.length === 0 ? (
-                <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">
-                    ✓ Rien à faire : tout est à jour.
+                <p role="status" className="flex items-center gap-2 text-sm text-mp-text-body">
+                    <StatusBadge tone="success">à jour</StatusBadge> Rien à faire.
                 </p>
             ) : (
                 [...groups].map(([section, items]) => (

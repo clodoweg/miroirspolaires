@@ -23,6 +23,7 @@ import Callout from './ui/Callout';
 import Card from './ui/Card';
 import DataTable from './ui/DataTable';
 import StatTile from './ui/StatTile';
+import StatusBadge from './ui/StatusBadge';
 
 /**
  * Page Stockage R2.
@@ -213,8 +214,8 @@ function R2InventoryPanelInner({ local, notices }: { local: boolean; notices?: R
                         année, article ou voyage supprimé, version web sans source, envoi temporaire abandonné.
                     </p>
                     {inventory.orphans.length === 0 ? (
-                        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">
-                            Aucun fichier orphelin.
+                        <p role="status" className="flex items-center gap-2 text-sm text-mp-text-body">
+                            <StatusBadge tone="success">propre</StatusBadge> Aucun fichier orphelin.
                         </p>
                     ) : (
                         groups.map(([reason, orphans]) => {
