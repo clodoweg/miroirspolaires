@@ -23,10 +23,11 @@ export class RedeployNotConfiguredError extends Error {
 /**
  * Indique si le redéploiement est configuré.
  *
+ * @param env - Variables d'environnement (injectables pour les tests).
  * @returns `true` si la variable contient une URL de deploy hook Vercel.
  */
-export function isRedeployConfigured(): boolean {
-    const hook = process.env.VERCEL_PRODUCTION_DEPLOY_HOOK ?? '';
+export function isRedeployConfigured(env: Record<string, string | undefined> = process.env): boolean {
+    const hook = env.VERCEL_PRODUCTION_DEPLOY_HOOK ?? '';
     return hook.startsWith(VERCEL_HOOK_PREFIX);
 }
 

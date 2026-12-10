@@ -344,10 +344,10 @@ export const ADMIN_SECTIONS: AdminSection[] = [
             },
             {
                 id: 'diagnostic',
-                label: 'Diagnostic GitHub',
+                label: 'Diagnostic',
                 href: '/admin/publication/diagnostic',
-                description: "Accès de l'admin distant au dépôt et à R2.",
-                availability: 'remote',
+                description: 'Variables de configuration, et accès de l’admin distant au dépôt et à R2.',
+                availability: 'both',
                 legacyHrefs: ['/admin/diagnostic'],
             },
         ],

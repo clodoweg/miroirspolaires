@@ -23,6 +23,7 @@ import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import { PUBLICATION_KIND_LABELS, type PublicationKind } from '@/lib/newsletter/publication-kinds';
 import type { Publication } from '@/lib/newsletter/publications';
 import type { Dispatch } from '@/lib/newsletter/store';
+import ConfigurationNotice, { CONFIGURATION_STATUS_HREF } from './ConfigurationNotice';
 
 type Mode = 'test' | 'broadcast';
 type Filter = 'all' | PublicationKind;
@@ -277,18 +278,7 @@ function NewsletterInner() {
                 }
             />
 
-            {missingConfig.length > 0 && (
-                <Callout tone="warning" title="Configuration incomplète sur ce déploiement">
-                    Variables absentes :{' '}
-                    {missingConfig.map((name, index) => (
-                        <span key={name}>
-                            {index > 0 && ', '}
-                            <code className="font-mono text-xs">{name}</code>
-                        </span>
-                    ))}
-                    . Leur rôle est dans le mode d’emploi.
-                </Callout>
-            )}
+            <ConfigurationNotice missingVariables={missingConfig} />
 
             <div className="grid gap-4 md:grid-cols-3">
                 <NewsletterSubscribers />
@@ -412,22 +402,10 @@ function NewsletterHelp({ mode, testRecipient }: { mode?: Mode; testRecipient?: 
                 </>
             )}
             <h3>Configuration</h3>
-            <ul>
-                <li>
-                    <code>NEWSLETTER_RESEND_API_KEY</code> (ou <code>RESEND_API_KEY</code>) : sans elle, aucun e-mail ne
-                    part.
-                </li>
-                <li>
-                    <code>NEWSLETTER_TEST_EMAIL</code> : destinataire des tests.
-                </li>
-                <li>
-                    <code>NEWSLETTER_SEGMENT_ID</code> : segment des abonnés (diffusion et liste des abonnés).
-                </li>
-                <li>
-                    <code>NEWSLETTER_EMAIL_FROM</code> : expéditeur sur le domaine vérifié (diffusion).
-                </li>
-            </ul>
-            <p>Détails dans docs/newsletter.md.</p>
+            <p>
+                Les variables attendues et ce qui manque sans elles sont dans le{' '}
+                <a href={CONFIGURATION_STATUS_HREF}>diagnostic</a> ; le détail du dispositif dans docs/newsletter.md.
+            </p>
         </HelpText>
     );
 }

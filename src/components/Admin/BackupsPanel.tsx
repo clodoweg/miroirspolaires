@@ -25,6 +25,7 @@ import EffectHint from './ui/EffectHint';
 import StatTile from './ui/StatTile';
 import StatusBadge from './ui/StatusBadge';
 import { formatBytes } from '@/lib/admin/format-bytes';
+import ConfigurationNotice from './ConfigurationNotice';
 
 const SCRIPT_ID = 'backup-db';
 const KIND_LABELS = { daily: 'Quotidienne', monthly: 'Complète', manual: 'Partielle' } as const;
@@ -252,9 +253,10 @@ function StatusSection({
     }
     if (!status.configured) {
         return (
-            <Callout tone="warning" title="Bucket des sauvegardes non configuré sur ce déploiement">
-                Variables absentes : <span className="font-mono text-xs">{status.missingVariables?.join(', ')}</span>.
-            </Callout>
+            <ConfigurationNotice
+                missingVariables={status.missingVariables ?? []}
+                effect="l’état des sauvegardes est invisible"
+            />
         );
     }
 
