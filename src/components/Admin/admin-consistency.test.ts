@@ -33,12 +33,23 @@ const SOURCES = [
     ...EXTRA_FILES.map((file) => path.join(ROOT, file)),
 ].map((fullPath) => ({ file: path.relative(ROOT, fullPath), text: readFileSync(fullPath, 'utf8') }));
 
-/** Retire les commentaires, pour ne juger que le code et les textes affichés. */
+/**
+ * Retire les commentaires, pour ne juger que le code et les textes affichés.
+ *
+ * POURQUOI la boucle : un seul passage peut laisser un commentaire reformé par ce qu'il a retiré
+ * (`<!<!---->--`) ; on recommence jusqu'à ce que le texte ne change plus.
+ */
 function withoutComments(text: string): string {
-    return text
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/<!--[\s\S]*?-->/g, '')
-        .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    let current = text;
+    let previous: string;
+    do {
+        previous = current;
+        current = current
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    } while (current !== previous);
+    return current;
 }
 
 function offenders(pattern: RegExp, allowed: string[] = []): string[] {
