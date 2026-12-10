@@ -16,19 +16,22 @@ import {
     type ProductionSummary,
     type ProductionTone,
 } from '@/lib/admin/production-status';
+import { STATUS_BORDER_CLASSES, STATUS_TEXT_CLASSES } from '../ui/status-tones';
 
 const CACHE_MAX_AGE_MS = 60_000;
 
 const TONE_CLASSES: Record<ProductionTone, string> = {
-    success: 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300',
+    success: `${STATUS_BORDER_CLASSES.success} ${STATUS_TEXT_CLASSES.success}`,
     pending: 'border-mp-accent/40 text-mp-accent-strong',
-    warning: 'border-amber-500/40 text-amber-700 dark:text-amber-300',
-    danger: 'border-mp-astro-red/50 text-mp-astro-red',
+    warning: `${STATUS_BORDER_CLASSES.warning} ${STATUS_TEXT_CLASSES.warning}`,
+    danger: `${STATUS_BORDER_CLASSES.danger} ${STATUS_TEXT_CLASSES.danger}`,
 };
 
 interface Props {
     /** Page de mise en production. */
     href: string;
+    /** Affiché à toute largeur (menu mobile) ; sinon seulement à partir de 768 px, faute de place dans la barre. */
+    alwaysVisible?: boolean;
 }
 
 type State = { kind: 'loading' } | { kind: 'ready'; summary: ProductionSummary } | { kind: 'error'; message: string };
@@ -51,7 +54,7 @@ async function loadStatus(): Promise<State> {
  * @param props.href - Page de mise en production.
  * @returns La pastille, ou rien pendant le premier chargement.
  */
-export default function AdminProductionStatus({ href }: Props) {
+export default function AdminProductionStatus({ href, alwaysVisible = false }: Props) {
     const [state, setState] = useState<State>(() => {
         const cached = readFreshCache<ReleaseStatus>(PRODUCTION_STATUS_CACHE_KEY, CACHE_MAX_AGE_MS);
         return cached ? { kind: 'ready', summary: summarizeProductionStatus(cached) } : { kind: 'loading' };
@@ -86,7 +89,7 @@ export default function AdminProductionStatus({ href }: Props) {
         <a
             href={href}
             title={detail}
-            className={`hidden min-h-touch items-center gap-1.5 rounded-full border px-2.5 font-mono text-xs md:inline-flex lg:min-h-7 mouse:hover:bg-mp-accent/10 ${toneClasses}`}
+            className={`${alwaysVisible ? 'inline-flex' : 'hidden md:inline-flex'} min-h-touch items-center gap-1.5 rounded-full border px-2.5 font-mono text-xs lg:min-h-7 mouse:hover:bg-mp-accent/10 ${toneClasses}`}
         >
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
             {label}

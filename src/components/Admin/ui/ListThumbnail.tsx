@@ -12,7 +12,7 @@ interface Props {
     urls?: string[];
 }
 
-const BOX_CLASSES = 'h-10 w-14 shrink-0 overflow-hidden rounded-sm border border-mp-glass-border bg-mp-ui-black/40';
+const BOX_CLASSES = 'h-10 w-14 shrink-0 overflow-hidden rounded-sm border border-mp-border bg-mp-surface';
 
 /**
  * Vignette décorative (`alt` vide) : le titre de la ligne nomme déjà l'entrée.

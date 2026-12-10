@@ -12,6 +12,7 @@ import FilterTabs from './ui/FilterTabs';
 import StatusBadge from './ui/StatusBadge';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
+import EmptyState from './ui/EmptyState';
 
 type Category = 'pipeline' | 'seo' | 'check';
 
@@ -118,7 +119,10 @@ function ScriptsRunnerInner() {
                 }))}
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+            {/* POURQUOI : la colonne de sortie n'apparaît qu'une fois un script lancé ; avant, la page tient sur une colonne. */}
+            <div
+                className={`grid grid-cols-1 gap-6 ${activeId ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]' : 'max-w-3xl'}`}
+            >
                 <ul className="flex flex-col gap-2">
                     {filtered.map((script) => {
                         const isActive = script.id === activeId;
@@ -165,8 +169,8 @@ function ScriptsRunnerInner() {
                         );
                     })}
                     {filtered.length === 0 && (
-                        <li className="block rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
-                            Aucun script dans cette catégorie.
+                        <li className="block">
+                            <EmptyState title="Aucun script dans cette catégorie." />
                         </li>
                     )}
                 </ul>
@@ -198,11 +202,7 @@ function ScriptsRunnerInner() {
                                 }}
                             />
                         </>
-                    ) : (
-                        <div className="rounded-lg border border-dashed border-mp-border p-8 text-center text-sm text-mp-text-muted">
-                            La sortie du script lancé s'affiche ici, ligne par ligne.
-                        </div>
-                    )}
+                    ) : null}
                 </div>
             </div>
         </div>

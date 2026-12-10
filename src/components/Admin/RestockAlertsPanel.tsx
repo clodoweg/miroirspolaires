@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -76,6 +77,7 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
             cancelled = true;
         };
     }, [mode, apply]);
+    useAutoRefresh(() => fetchAlerts(mode).then(apply));
 
     const post = async (payload: Record<string, unknown>) => {
         setBusy(true);
@@ -170,7 +172,6 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
                 help={children}
                 actions={
                     <>
-                        <AdminButton onClick={() => void fetchAlerts(mode).then(apply)}>Actualiser</AdminButton>
                         <AdminButton
                             variant="primary"
                             disabled={busy || alerts.length === 0}
@@ -210,7 +211,7 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
                         columns={columns}
                         rows={alerts}
                         getRowId={(alert) => String(alert.id)}
-                        empty={<p className="text-sm text-mp-text-muted">Personne n’attend le retour en stock.</p>}
+                        empty="Personne n’attend le retour en stock."
                     />
                 </>
             )}

@@ -6,6 +6,7 @@ import {
     findActiveJob,
     getJob,
     insertJob,
+    listJobOutcomesSince,
     listJobs,
     readJobLogs,
     updateJob,
@@ -81,6 +82,31 @@ describe('job-store (SQL réel, base en mémoire)', () => {
         expect(await findActiveJob(database, 'update-exoplanets')).toBeNull();
         expect((await listJobs(database, 1)).map((job) => job.id)).toEqual(['b']);
         expect(await getJob(database, 'absent')).toBeNull();
+    });
+
+    it('liste les jobs terminés depuis une date, sans les jobs actifs', async () => {
+        const database = memoryDatabase();
+        const jobs = [
+            { id: 'a', createdAt: '2026-10-01T00:00:00Z', status: 'succeeded' },
+            { id: 'b', createdAt: '2026-11-01T00:00:00Z', status: 'failed' },
+            { id: 'c', createdAt: '2026-12-01T00:00:00Z', status: 'running' },
+            { id: 'd', createdAt: '2026-12-02T00:00:00Z', status: 'cancelled' },
+        ];
+        for (const job of jobs) {
+            await insertJob(database, {
+                id: job.id,
+                scriptId: 'seo-check',
+                actor: 'x',
+                createdAt: job.createdAt,
+                options: {},
+            });
+            await updateJob(database, job.id, { status: job.status });
+        }
+        expect(await listJobOutcomesSince(database, '2026-10-15T00:00:00Z')).toEqual([
+            { status: 'failed', createdAt: '2026-11-01T00:00:00Z' },
+            { status: 'cancelled', createdAt: '2026-12-02T00:00:00Z' },
+        ]);
+        expect(await listJobOutcomesSince(database, '')).toHaveLength(3);
     });
 
     it('ajoute et relit le journal avec un curseur, en tronquant les lignes trop longues', async () => {

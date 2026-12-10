@@ -4,8 +4,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import Callout from './Callout';
 import DataTable, { type DataTableColumn } from './DataTable';
 import Drawer from './Drawer';
+import FilterBar, { FilterSearch, FilterSelect } from './FilterBar';
 import FilterTabs from './FilterTabs';
 import ListThumbnail from './ListThumbnail';
+import OverflowMenu from './OverflowMenu';
 import StatusBadge from './StatusBadge';
 
 beforeAll(() => {
@@ -85,6 +87,38 @@ describe('DataTable', () => {
         expect(screen.getByText('Rien')).toBeInTheDocument();
         expect(screen.queryByRole('table')).toBeNull();
     });
+
+    it('prépare les cartes mobiles : libellés des colonnes hors la première, colonnes masquées laissées de côté', () => {
+        const withHidden: DataTableColumn<Row>[] = [
+            ...columns,
+            { id: 'note', header: 'Note', cell: () => 'x', className: 'hidden md:table-cell' },
+        ];
+        render(<DataTable caption="Liste" columns={withHidden} rows={rows} getRowId={(row) => row.id} />);
+        const [nameCell, amountCell, noteCell] = within(screen.getAllByRole('row')[1]).getAllByRole('cell');
+        expect(nameCell).not.toHaveAttribute('data-label');
+        expect(amountCell).toHaveAttribute('data-label', 'Montant');
+        expect(amountCell.className).toContain('max-sm:flex');
+        // POURQUOI : `max-sm:flex` ferait réapparaître sur téléphone une colonne masquée sur petit écran.
+        expect(noteCell.className).not.toContain('max-sm:flex');
+    });
+
+    it('trie depuis le menu « Trier par » des cartes mobiles', () => {
+        render(<DataTable caption="Liste" columns={columns} rows={rows} getRowId={(row) => row.id} />);
+        const sortMenu = screen.getByRole('combobox', { name: 'Trier par' });
+        fireEvent.change(sortMenu, { target: { value: 'amount:desc' } });
+        expect(names()).toEqual(['Béa', 'Chloé', 'Alain']);
+        expect(screen.getByRole('columnheader', { name: /Montant/ })).toHaveAttribute('aria-sort', 'descending');
+        fireEvent.change(sortMenu, { target: { value: '' } });
+        expect(names()).toEqual(['Béa', 'Alain', 'Chloé']);
+    });
+
+    it('garde le tableau sur téléphone avec mobileLayout="table"', () => {
+        render(
+            <DataTable caption="Liste" columns={columns} rows={rows} getRowId={(row) => row.id} mobileLayout="table" />,
+        );
+        expect(screen.queryByRole('combobox', { name: 'Trier par' })).toBeNull();
+        expect(screen.getAllByRole('cell')[1]).not.toHaveAttribute('data-label');
+    });
 });
 
 describe('FilterTabs', () => {
@@ -115,6 +149,90 @@ describe('FilterTabs', () => {
         expect(first).toHaveAttribute('aria-selected', 'true');
         fireEvent.click(screen.getByRole('tab', { name: 'Deux' }));
         expect(screen.getByRole('tab', { name: 'Deux' })).toHaveAttribute('tabindex', '0');
+    });
+});
+
+describe('FilterBar', () => {
+    function Harness() {
+        const [tab, setTab] = useState<'a' | 'b'>('a');
+        const [search, setSearch] = useState('');
+        const [year, setYear] = useState('all');
+        return (
+            <>
+                <FilterBar<'a' | 'b'>
+                    tabs={{
+                        label: 'Filtre',
+                        value: tab,
+                        onChange: setTab,
+                        tabs: [
+                            { value: 'a', label: 'A', count: 2 },
+                            { value: 'b', label: 'B' },
+                        ],
+                    }}
+                >
+                    <FilterSearch value={search} onChange={setSearch} placeholder="Titre" />
+                    <FilterSelect
+                        label="Année"
+                        value={year}
+                        onChange={setYear}
+                        options={[
+                            { value: 'all', label: 'Toutes les années' },
+                            { value: '2026', label: '2026' },
+                        ]}
+                    />
+                </FilterBar>
+                <output>{`${tab}|${search}|${year}`}</output>
+            </>
+        );
+    }
+
+    it('réunit onglets, recherche et listes, chacun avec un libellé accessible', () => {
+        render(<Harness />);
+        fireEvent.click(screen.getByRole('tab', { name: 'B' }));
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher' }), { target: { value: 'orion' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Année' }), { target: { value: '2026' } });
+        expect(screen.getByRole('status')).toHaveTextContent('b|orion|2026');
+    });
+
+    it('se passe d’onglets', () => {
+        render(
+            <FilterBar>
+                <FilterSearch value="" onChange={() => {}} placeholder="Titre" />
+            </FilterBar>,
+        );
+        expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+        expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Titre');
+    });
+});
+
+describe('OverflowMenu', () => {
+    it('ouvre ses actions, se parcourt au clavier et se ferme par Échap', () => {
+        const onDelete = vi.fn();
+        render(
+            <OverflowMenu
+                label="Autres actions"
+                items={[
+                    { label: 'Envoyer sur R2', onSelect: () => {} },
+                    { label: 'Supprimer', onSelect: onDelete, tone: 'danger' },
+                ]}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Autres actions' });
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(trigger);
+        const menu = screen.getByRole('menu', { name: 'Autres actions' });
+        const [first, second] = within(menu).getAllByRole('menuitem');
+        expect(first).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        expect(second).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'Escape' });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(trigger).toHaveFocus();
+
+        fireEvent.click(trigger);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+        expect(onDelete).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 });
 

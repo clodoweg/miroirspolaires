@@ -51,6 +51,15 @@ export const themeTokens = {
                 border: 'rgba(154, 106, 21, 0.3)',
                 red: '#DC2626', // Astro Red lisible sur fond clair
             },
+            // Domaines des graphiques de l'admin : copie de `--color-mp-domain-*` (base.css).
+            domain: {
+                shop: '#257DE0',
+                newsletter: '#F47230',
+                voyages: '#00B894',
+                astro: '#F2A600',
+                audience: '#EE7FAC',
+                blog: '#6A4CE2',
+            },
             deepSpace: '#FFFFFF',
             icePaper: '#F1F5F9',
         },
@@ -95,6 +104,14 @@ export const themeTokens = {
                 hover: 'rgba(212, 180, 131, 0.1)',
                 border: 'rgba(212, 180, 131, 0.3)',
                 red: '#EF4444', // Astro Red
+            },
+            domain: {
+                shop: '#338CED',
+                newsletter: '#E76624',
+                voyages: '#00A888',
+                astro: '#D28E05',
+                audience: '#E24D8B',
+                blog: '#9887EF',
             },
             deepSpace: '#050505',
             icePaper: '#F0F4F8',

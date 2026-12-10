@@ -54,11 +54,12 @@ async function fakeExecute(argument: ExecuteArgument): Promise<{ rows: Row[] }> 
     throw new Error(`requête inattendue : ${sql}`);
 }
 
-async function callGet(): Promise<Response> {
+async function callGet(search = ''): Promise<Response> {
     vi.resetModules();
     vi.spyOn(process, 'cwd').mockReturnValue(tempRoot);
     const route: StatsModule = await import('./stats');
-    return route.GET({} as unknown as Parameters<StatsModule['GET']>[0]);
+    const url = new URL(`http://localhost/api/admin/database/stats${search}`);
+    return route.GET({ url } as unknown as Parameters<StatsModule['GET']>[0]);
 }
 
 function executedSql(): string[] {
@@ -198,5 +199,14 @@ describe('GET /api/admin/database/stats', () => {
         const response = await callGet();
         expect(response.status).toBe(500);
         expect(await response.json()).toEqual({ error: 'SQLITE_BUSY' });
+    });
+
+    it('lit seulement les instantanés de catalogues avec ?part=catalogues, sans interroger Turso', async () => {
+        const response = await callGet('?part=catalogues');
+        expect(response.status).toBe(200);
+        const body = await response.json();
+        expect(body.catalogueSnapshots).toBeDefined();
+        expect(body.exoplanets).toBeUndefined();
+        expect(execute).not.toHaveBeenCalled();
     });
 });

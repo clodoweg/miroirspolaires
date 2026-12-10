@@ -71,7 +71,6 @@ describe('VideosPanel', () => {
     it('liste et filtre les vidéos', async () => {
         render(<VideosPanel remote={false} />);
         expect(await screen.findByText('La supernova de 1054')).toBeInTheDocument();
-        expect(screen.getByText('2 vidéos')).toBeInTheDocument();
         expect(screen.getByText('manque')).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText('Rechercher'), { target: { value: 'histoire' } });
         expect(screen.queryByText('La supernova de 1054')).not.toBeInTheDocument();

@@ -7,11 +7,12 @@
  * distant. La restauration reste en ligne de commande (`scripts/db/restore-db.mjs`) : elle est destructive.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import type { BackupStatus } from '@/lib/admin/backups';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import HelpText from './ui/HelpText';
+import { useAutoRefresh } from './useAutoRefresh';
 import RemoteJobHistory from './RemoteJobHistory';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
@@ -24,6 +25,7 @@ import EffectHint from './ui/EffectHint';
 import StatTile from './ui/StatTile';
 import StatusBadge from './ui/StatusBadge';
 import { formatBytes } from '@/lib/admin/format-bytes';
+import ConfigurationNotice from './ConfigurationNotice';
 
 const SCRIPT_ID = 'backup-db';
 const KIND_LABELS = { daily: 'Quotidienne', monthly: 'Complète', manual: 'Partielle' } as const;
@@ -93,6 +95,7 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
     useEffect(() => {
         void fetchStatus();
     }, [fetchStatus]);
+    useAutoRefresh(fetchStatus);
 
     // POURQUOI : relire le bucket quand le dernier job distant se termine, pour y voir la nouvelle sauvegarde.
     const latestJob = remoteJobs.data?.jobs[0];
@@ -141,21 +144,12 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
                     )
                 }
                 help={<BackupsHelp />}
-                actions={
-                    <AdminButton
-                        onClick={() => {
-                            setLoading(true);
-                            void fetchStatus();
-                        }}
-                        disabled={loading}
-                    >
-                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-                        Actualiser
-                    </AdminButton>
-                }
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            {/* POURQUOI : la colonne de sortie n'apparaît qu'une fois un script lancé ; avant, la page tient sur une colonne. */}
+            <div
+                className={`grid grid-cols-1 gap-6 ${remote || Boolean(localArgs) ? 'lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]' : 'max-w-3xl'}`}
+            >
                 <div className="flex min-w-0 flex-col gap-6">
                     <StatusSection status={status} error={error} loading={loading} />
 
@@ -208,11 +202,7 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
                             onExit={() => void fetchStatus()}
                             onClose={() => setLocalArgs(null)}
                         />
-                    ) : (
-                        <div className="rounded-lg border border-dashed border-mp-border p-8 text-center text-sm text-mp-text-muted">
-                            Le journal de la sauvegarde lancée s'affiche ici.
-                        </div>
-                    )}
+                    ) : null}
                 </div>
             </div>
         </div>
@@ -222,23 +212,23 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
 /** Mode d'emploi : planification et restauration (en ligne de commande, destructive). */
 function BackupsHelp() {
     return (
-        <div className="flex flex-col gap-4 text-sm text-mp-text-body">
+        <HelpText>
             <p>
                 Copies de la base Turso dans le bucket R2 privé : chaque jour sans les étoiles variables (régénérables),
                 et un export complet par mois. Deux passages planifiés par jour rattrapent ceux que GitHub n’a pas
                 lancés.
             </p>
-            <h3 className="font-sans text-sm font-semibold text-mp-text-heading">Restaurer</h3>
+            <h3>Restaurer</h3>
             <p>
                 La restauration efface les tables visées : elle se fait en ligne de commande, d’abord en simulation. Le
                 script garde une copie de l’état actuel avant d’écrire.
             </p>
-            <pre className="overflow-x-auto rounded-md border border-mp-border p-3 font-mono text-xs">
+            <pre>
                 {
                     'node scripts/db/restore-db.mjs --list\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --dry-run\nnode scripts/db/restore-db.mjs --from-r2=latest-daily --tables=shop_orders --confirm'
                 }
             </pre>
-        </div>
+        </HelpText>
     );
 }
 
@@ -263,9 +253,10 @@ function StatusSection({
     }
     if (!status.configured) {
         return (
-            <Callout tone="warning" title="Bucket des sauvegardes non configuré sur ce déploiement">
-                Variables absentes : <span className="font-mono text-xs">{status.missingVariables?.join(', ')}</span>.
-            </Callout>
+            <ConfigurationNotice
+                missingVariables={status.missingVariables ?? []}
+                effect="l’état des sauvegardes est invisible"
+            />
         );
     }
 
@@ -327,7 +318,7 @@ function StatusSection({
                     ]}
                     rows={backups}
                     getRowId={(backup) => backup.key}
-                    empty={<p className="text-sm text-mp-text-muted">Aucune sauvegarde dans le bucket.</p>}
+                    empty="Aucune sauvegarde dans le bucket."
                 />
             </Card>
         </>

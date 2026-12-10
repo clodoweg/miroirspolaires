@@ -13,6 +13,9 @@ import ScriptConsole from './ScriptConsole';
 import { useConfirm } from './ConfirmDialog';
 import { useToast } from './Toast';
 import { WEB_IMAGES_CHANGED_EVENT } from './WebImagesReminder';
+import AdminButton from './ui/AdminButton';
+import Card from './ui/Card';
+import EffectHint from './ui/EffectHint';
 
 type ContentScope = 'blog' | 'voyages';
 
@@ -84,27 +87,23 @@ function ContentUpdatePanelInner({ scope }: { scope: ContentScope }) {
         setIsRunning(false);
         window.dispatchEvent(new Event(WEB_IMAGES_CHANGED_EVENT));
         if (code === 0) {
-            toast.success('Pensez à committer les fichiers listés dans la console.', { title: 'Mise à jour terminée' });
+            toast.success('Committe les fichiers listés dans la console.', { title: 'Mise à jour terminée' });
         } else {
-            toast.error('Voir le détail dans la console.', { title: 'Mise à jour incomplète' });
+            toast.error('Le détail est dans la console.', { title: 'Mise à jour incomplète' });
         }
     };
 
     return (
-        <div className="mb-6 flex flex-col gap-3">
-            <div className="flex justify-end">
-                <button
-                    type="button"
-                    onClick={handleRun}
-                    disabled={isRunning}
-                    className="inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent-strong px-4 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50"
-                >
+        <Card title={`Images ${SCOPE_LABELS[scope]}`}>
+            <div className="flex flex-col items-start gap-1.5">
+                <AdminButton variant="primary" onClick={handleRun} disabled={isRunning}>
                     <RefreshCw
                         className={`h-4 w-4 ${isRunning ? 'motion-safe:animate-spin' : ''}`}
                         aria-hidden="true"
                     />
                     {isRunning ? 'Mise à jour en cours…' : `Mettre à jour les images ${SCOPE_LABELS[scope]}`}
-                </button>
+                </AdminButton>
+                <EffectHint effects={['envoi sur R2 des fichiers absents ou modifiés', 'dimensions', 'versions web']} />
             </div>
             {isOpen && (
                 <ScriptConsole
@@ -118,6 +117,6 @@ function ContentUpdatePanelInner({ scope }: { scope: ContentScope }) {
                     }}
                 />
             )}
-        </div>
+        </Card>
     );
 }

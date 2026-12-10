@@ -50,7 +50,7 @@ function OptionField({
     return (
         <div
             className={`flex flex-col gap-2 rounded-xl border p-3 ${
-                isDestructiveChecked ? 'border-mp-astro-red/50' : 'border-mp-glass-border'
+                isDestructiveChecked ? 'border-mp-astro-red/50' : 'border-mp-border'
             }`}
         >
             {option.kind === 'flag' ? (
@@ -64,12 +64,12 @@ function OptionField({
                         className="h-4 w-4 accent-mp-accent"
                     />
                     <code className="font-mono text-sm text-mp-accent-strong">{option.flag}</code>
-                    <span className="text-sm text-mp-text-primary">{option.label}</span>
+                    <span className="text-sm text-mp-text-heading">{option.label}</span>
                 </label>
             ) : (
                 <label htmlFor={id} className="flex flex-wrap items-center gap-3">
                     <code className="font-mono text-sm text-mp-accent-strong">{option.flag.replace(/=$/, '')}</code>
-                    <span className="text-sm text-mp-text-primary">{option.label}</span>
+                    <span className="text-sm text-mp-text-heading">{option.label}</span>
                     {option.kind === 'list' ? (
                         <input
                             id={id}

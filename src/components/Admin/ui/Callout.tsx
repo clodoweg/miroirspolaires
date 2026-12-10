@@ -5,6 +5,7 @@
  * erreurs, pour ne pas faire parler le lecteur d'écran à chaque chargement.
  */
 import type { ReactNode } from 'react';
+import { STATUS_CALLOUT_CLASSES } from './status-tones';
 
 export type CalloutTone = 'info' | 'warning' | 'danger';
 
@@ -12,8 +13,8 @@ const TONE_CLASSES: Record<CalloutTone, string> = {
     info: 'border-mp-border bg-mp-bg-secondary',
     // POURQUOI : une teinte de fond fait passer le texte secondaire sous 4,5:1 en thème clair ; le ton passe par la
     // bordure gauche épaisse.
-    warning: 'border-amber-500/50 border-l-4 border-l-amber-500 bg-mp-bg-secondary',
-    danger: 'border-mp-astro-red/50 border-l-4 border-l-mp-astro-red bg-mp-bg-secondary',
+    warning: `${STATUS_CALLOUT_CLASSES.warning} bg-mp-bg-secondary`,
+    danger: `${STATUS_CALLOUT_CLASSES.danger} bg-mp-bg-secondary`,
 };
 
 interface Props {

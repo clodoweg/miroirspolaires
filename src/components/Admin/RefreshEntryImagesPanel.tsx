@@ -12,6 +12,8 @@ import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
+import Card from './ui/Card';
+import AdminButton from './ui/AdminButton';
 
 type Scope = 'blog' | 'voyages';
 
@@ -77,10 +79,7 @@ function RefreshEntryImagesInner({ scope }: { scope: Scope }) {
     };
 
     return (
-        <section className="mt-8 flex flex-col gap-3 rounded-xl border border-dashed border-mp-border-light p-4">
-            <h2 className="font-sans text-base font-semibold text-mp-text-heading">
-                Une image a été remplacée sous le même nom ?
-            </h2>
+        <Card title="Une image a été remplacée sous le même nom ?">
             <p className="text-sm text-mp-text-secondary">
                 L’enregistrement la renvoie sur R2 et purge le cache du worker, mais ses versions web restent anciennes
                 : régénère-les pour ce seul dossier.
@@ -102,14 +101,9 @@ function RefreshEntryImagesInner({ scope }: { scope: Scope }) {
                         </option>
                     ))}
                 </select>
-                <button
-                    type="button"
-                    disabled={!selected}
-                    onClick={() => void start()}
-                    className="min-h-touch rounded-md border border-mp-border-accent px-4 text-sm text-mp-accent-strong disabled:opacity-50"
-                >
+                <AdminButton disabled={!selected} onClick={() => void start()}>
                     Régénérer
-                </button>
+                </AdminButton>
             </div>
             {run && (
                 <ScriptConsole
@@ -119,14 +113,14 @@ function RefreshEntryImagesInner({ scope }: { scope: Scope }) {
                     panelId={`refresh-web-images-${scope}`}
                     onExit={(code) => {
                         if (code === 0)
-                            toast.success('Pensez à committer src/data/web-images.json.', {
+                            toast.success('Committe src/data/web-images.json.', {
                                 title: 'Versions web refaites',
                             });
-                        else toast.error('Voir le détail dans la console.', { title: 'Régénération incomplète' });
+                        else toast.error('Le détail est dans la console.', { title: 'Régénération incomplète' });
                     }}
                     onClose={() => setRun(null)}
                 />
             )}
-        </section>
+        </Card>
     );
 }

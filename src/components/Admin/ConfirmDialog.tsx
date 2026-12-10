@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { adminButtonClasses } from './ui/AdminButton';
 
 export interface ConfirmOptions {
     title: string;
@@ -98,13 +99,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                     />
                     <div
                         className={`relative w-full max-w-md rounded-lg border bg-mp-bg-secondary shadow-xl ${
-                            pending.tone === 'danger' ? 'border-mp-astro-red/40' : 'border-mp-glass-border'
+                            pending.tone === 'danger' ? 'border-mp-astro-red/40' : 'border-mp-border'
                         }`}
                     >
-                        <div className="border-b border-mp-glass-border px-5 py-3.5">
+                        <div className="border-b border-mp-border px-5 py-3.5">
                             <h2
                                 id="admin-confirm-title"
-                                className={`text-sm font-semibold ${pending.tone === 'danger' ? 'text-mp-astro-red' : 'text-mp-text-primary'}`}
+                                className={`font-sans text-base font-semibold ${pending.tone === 'danger' ? 'text-mp-astro-red' : 'text-mp-text-heading'}`}
                             >
                                 {pending.title}
                             </h2>
@@ -112,11 +113,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                         {pending.message && (
                             <div className="px-5 py-4 text-sm text-mp-text-secondary">{pending.message}</div>
                         )}
-                        <div className="flex items-center justify-end gap-2 border-t border-mp-glass-border px-5 py-3">
+                        <div className="flex items-center justify-end gap-2 border-t border-mp-border px-5 py-3">
                             <button
                                 type="button"
                                 onClick={() => decide(false)}
-                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs font-medium text-mp-text-secondary hover:border-mp-text-primary/40 hover:text-mp-text-primary"
+                                className={adminButtonClasses('secondary')}
                             >
                                 {pending.cancelLabel ?? 'Annuler'}
                             </button>
@@ -124,11 +125,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                                 ref={confirmBtnRef}
                                 type="button"
                                 onClick={() => decide(true)}
-                                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-                                    pending.tone === 'danger'
-                                        ? 'border border-mp-astro-red bg-mp-astro-red/15 text-mp-astro-red hover:bg-mp-astro-red/25'
-                                        : 'border border-mp-accent bg-mp-accent-strong text-mp-ui-black hover:opacity-90'
-                                }`}
+                                className={adminButtonClasses(pending.tone === 'danger' ? 'danger' : 'primary')}
                             >
                                 {pending.confirmLabel ?? 'Confirmer'}
                             </button>

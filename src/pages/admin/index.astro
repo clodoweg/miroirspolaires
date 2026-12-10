@@ -15,6 +15,7 @@ const isLocal = isLocalAdmin(Astro.locals);
 ---
 
 <AdminLayout title="Admin · Tableau de bord" description="Console d'administration." active="dashboard">
-    {isLocal && <WebImagesReminder client:only="react" />}
-    <AdminDashboard client:only="react" />
+    <AdminDashboard client:only="react">
+        {isLocal && <WebImagesReminder slot="notices" client:only="react" />}
+    </AdminDashboard>
 </AdminLayout>

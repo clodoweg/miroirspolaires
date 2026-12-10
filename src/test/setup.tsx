@@ -10,6 +10,7 @@ vi.mock('@/data/upstream-priority.json', () => ({ default: { updatedAt: null, se
 // Mock Lucide icons globally
 vi.mock('lucide-react', () => ({
     Search: () => <div data-testid="search-icon" />,
+    MoreHorizontal: () => <div data-testid="more-horizontal-icon" />,
     Zap: () => <div data-testid="zap-icon" />,
     RotateCw: () => <div data-testid="rotate-cw-icon" />,
     Cpu: () => <div data-testid="cpu-icon" />,

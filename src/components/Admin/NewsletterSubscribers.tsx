@@ -16,7 +16,7 @@ import StatusBadge from './ui/StatusBadge';
 import { pluralize } from '@/lib/admin/formats';
 import type { SegmentContact } from '@/lib/newsletter/resend-client';
 
-type LoadResult = { subscribers: SegmentContact[] } | { error: string };
+type LoadResult = { subscribers: SegmentContact[] } | { error: string; isMissingConfig: boolean };
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'Europe/Paris' });
 
@@ -24,10 +24,13 @@ async function fetchSubscribers(): Promise<LoadResult> {
     try {
         const response = await fetch('/api/admin/newsletter/subscribers');
         const body = (await response.json()) as { subscribers?: SegmentContact[]; error?: string };
-        if (!response.ok || !body.subscribers) return { error: body.error ?? `HTTP ${response.status}` };
+        if (!response.ok || !body.subscribers) {
+            // POURQUOI : 503 = variables absentes, déjà nommées par l'encadré « Configuration incomplète » de la page.
+            return { error: body.error ?? `HTTP ${response.status}`, isMissingConfig: response.status === 503 };
+        }
         return { subscribers: body.subscribers };
     } catch (error) {
-        return { error: String((error as Error).message ?? error) };
+        return { error: String((error as Error).message ?? error), isMissingConfig: false };
     }
 }
 
@@ -45,13 +48,13 @@ export default function NewsletterSubscribers() {
     const toast = useToast();
     const confirm = useConfirm();
     const [subscribers, setSubscribers] = useState<SegmentContact[] | null>(null);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const [loadError, setLoadError] = useState<{ message: string; isMissingConfig: boolean } | null>(null);
     const [isOpen, setIsOpen] = useState(false);
     const [busyId, setBusyId] = useState<string | null>(null);
 
     const applyResult = useCallback((result: LoadResult) => {
         if ('error' in result) {
-            setLoadError(result.error);
+            setLoadError({ message: result.error, isMissingConfig: result.isMissingConfig });
             return;
         }
         setSubscribers(result.subscribers);
@@ -153,7 +156,13 @@ export default function NewsletterSubscribers() {
             }
         >
             {loadError ? (
-                <p className="text-sm text-mp-text-muted">{loadError}</p>
+                loadError.isMissingConfig ? (
+                    <p className="text-sm text-mp-text-muted">Indisponible : configuration incomplète.</p>
+                ) : (
+                    <p className="text-sm text-mp-text-muted">
+                        Liste illisible. <span className="font-mono text-xs break-all">{loadError.message}</span>
+                    </p>
+                )
             ) : subscribers === null ? (
                 <p className="text-sm text-mp-text-muted">Chargement…</p>
             ) : (

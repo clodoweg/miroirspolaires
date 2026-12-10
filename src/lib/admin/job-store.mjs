@@ -175,6 +175,24 @@ export async function listJobs(database, limit = 30) {
 }
 
 /**
+ * Jobs terminés depuis une date (statut et date de demande), pour les graphiques du tableau de bord.
+ *
+ * @param {JobDatabase} database - Client libSQL.
+ * @param {string} since - Date ISO de début (chaîne vide pour tout l'historique).
+ * @returns {Promise<{ status: string, createdAt: string }[]>}
+ */
+export async function listJobOutcomesSince(database, since) {
+    await ensureJobTables(database);
+    const result = await database.execute({
+        sql: `SELECT status, created_at FROM admin_jobs
+              WHERE created_at >= ? AND status IN ('succeeded', 'failed', 'cancelled')
+              ORDER BY created_at ASC LIMIT 5000`,
+        args: [since],
+    });
+    return Array.from(result.rows, (row) => ({ status: String(row.status), createdAt: String(row.created_at) }));
+}
+
+/**
  * Job encore actif (demandé ou en cours) pour un script.
  *
  * @param {JobDatabase} database - Client libSQL.

@@ -1,0 +1,265 @@
+---
+/**
+ * Menu plein écran de l'admin sous 1024 px (la barre latérale fixe prend le relais au-delà).
+ *
+ * Responsabilité : même présentation que le menu mobile du site public (`src/components/navbar/MobileMenu.astro`) :
+ * panneau qui glisse depuis la gauche sous la barre du haut, une carte dépliable par section du registre
+ * (`src/config/admin-sections.ts`) avec ses pages en deux colonnes, la carte de la page courante ouverte d'office.
+ * En pied : environnement, jeu de données de la boutique, état de la production, lien vers le site et déconnexion,
+ * qui n'ont pas la place dans la barre du haut sur un téléphone.
+ *
+ * Ouvert et fermé par le bouton `[data-admin-menu-toggle]` d'`AdminLayout.astro` (script ci-dessous).
+ * POURQUOI `<details name>` : le navigateur ne laisse qu'une section ouverte à la fois, sans JavaScript.
+ * POURQUOI `inert` tant qu'il est fermé : le panneau reste dans le DOM (hors écran) et ne doit pas recevoir le focus.
+ */
+import AdminSectionIcon from "../AdminSectionIcon.astro";
+import AdminShopModeSwitch from "./AdminShopModeSwitch";
+import AdminProductionStatus from "./AdminProductionStatus";
+import {
+    ADMIN_DASHBOARD,
+    ADMIN_SECTIONS,
+    getAdminNavEntries,
+    isAdminPageAvailable,
+    type AdminDisplayMode,
+    type AdminPageId,
+} from "@/config/admin-sections";
+import type { ShopMode } from "@/lib/shop/shop-mode";
+
+interface Props {
+    active: AdminPageId;
+    mode: AdminDisplayMode;
+    environmentLabel: string;
+    environmentHint: string;
+    /** Jeu de données de la boutique, `null` sans Stripe configuré. */
+    shopMode: ShopMode | null;
+    deploymentShopMode: ShopMode;
+    /** Compte GitHub connecté (admin distant). */
+    login: string | null;
+    releaseHref: string;
+}
+
+const { active, mode, environmentLabel, environmentHint, shopMode, deploymentShopMode, login, releaseHref } =
+    Astro.props;
+
+const sections = ADMIN_SECTIONS.map((section) => {
+    const entries = getAdminNavEntries(section).map((entry) => ({
+        ...entry,
+        isActive: entry.pages.some((page) => page.id === active),
+        // POURQUOI : un groupe reste utilisable dès qu'une de ses pages l'est (même règle que la barre latérale).
+        isUnavailable: entry.pages.every((page) => !isAdminPageAvailable(page, mode)),
+    }));
+    return {
+        ...section,
+        entries,
+        isOpen: entries.some((entry) => entry.isActive),
+        preview: entries.map((entry) => entry.label).join(" · "),
+    };
+});
+const isDashboard = active === ADMIN_DASHBOARD.id;
+const unavailableBadge = mode === "remote" ? "local" : "distant";
+const iconTileClass = "grid h-10 w-10 shrink-0 place-items-center rounded-md bg-mp-accent/15 text-mp-accent-strong";
+---
+
+<div
+    data-admin-menu-backdrop
+    class="fixed inset-x-0 top-navbar bottom-0 z-modalBackdrop bg-mp-ui-black/60 opacity-0 pointer-events-none backdrop-blur-xs transition-opacity duration-base lg:hidden"
+    aria-hidden="true"
+></div>
+
+<nav
+    id="admin-mobile-menu"
+    data-admin-menu-panel
+    aria-label="Menu de l'admin"
+    inert
+    class="fixed top-navbar bottom-0 left-0 z-modal w-full -translate-x-full overflow-y-auto overscroll-contain bg-mp-bg transition-transform duration-slow ease-mp-ease safe-x safe-bottom motion-reduce:transition-none lg:hidden"
+>
+    <div class="flex min-h-full flex-col gap-6 p-4 pt-5 pb-10">
+        <button
+            type="button"
+            data-admin-palette-open
+            class="flex min-h-touch w-full items-center gap-2.5 rounded-lg border border-mp-border bg-mp-bg-secondary px-3.5 text-sm text-mp-text-muted touch-feedback"
+        >
+            <svg
+                class="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <span class="flex-1 text-left">Aller à une page…</span>
+        </button>
+
+        <div class="flex flex-col gap-2.5">
+            <a
+                href={ADMIN_DASHBOARD.href}
+                aria-current={isDashboard ? "page" : undefined}
+                class:list={[
+                    "flex min-h-touch-comfort items-center gap-3.5 rounded-lg border px-3.5 py-2.5 no-underline touch-feedback",
+                    isDashboard ? "border-mp-accent-strong bg-mp-accent/15" : "border-mp-border bg-mp-bg-secondary",
+                ]}
+            >
+                <span class={iconTileClass}>
+                    <AdminSectionIcon name="accueil" class="h-5 w-5" />
+                </span>
+                <span class="font-sans text-base font-semibold text-mp-text-heading">{ADMIN_DASHBOARD.label}</span>
+            </a>
+
+            {sections.map((section) => (
+                <details
+                    name="admin-mobile-menu"
+                    open={section.isOpen}
+                    class="group/card rounded-lg border border-mp-border bg-mp-bg-secondary open:border-mp-accent-strong/50"
+                >
+                    <summary class="flex min-h-touch-comfort cursor-pointer list-none items-center gap-3.5 rounded-lg px-3.5 py-2.5 touch-feedback [&::-webkit-details-marker]:hidden">
+                        <span class={iconTileClass}>
+                            <AdminSectionIcon name={section.id} class="h-5 w-5" />
+                        </span>
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span class="font-sans text-base font-semibold text-mp-text-heading">{section.label}</span>
+                            <span class="truncate text-xs text-mp-text-muted">{section.preview}</span>
+                        </span>
+                        <svg
+                            class="h-5 w-5 shrink-0 text-mp-text-muted transition-transform duration-200 group-open/card:rotate-180 group-open/card:text-mp-accent-strong motion-reduce:transition-none"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="m6 9 6 6 6-6"></path>
+                        </svg>
+                    </summary>
+                    <ul class="grid grid-cols-2 gap-2 px-3.5 pb-3.5">
+                        {section.entries.map((entry) => (
+                            <li class="flex">
+                                <a
+                                    href={entry.href}
+                                    aria-current={entry.isActive ? "page" : undefined}
+                                    class:list={[
+                                        "flex min-h-touch w-full flex-col justify-center gap-1 rounded-md border px-3 py-1.5 text-sm leading-snug no-underline touch-feedback transition-colors duration-200",
+                                        entry.isActive
+                                            ? "border-mp-accent-strong bg-mp-accent/15 font-semibold text-mp-accent-strong"
+                                            : "border-mp-border bg-mp-bg",
+                                        !entry.isActive &&
+                                            (entry.isUnavailable ? "text-mp-text-muted" : "text-mp-text-body"),
+                                    ]}
+                                >
+                                    {entry.label}
+                                    {entry.isUnavailable && (
+                                        <span class="self-start rounded border border-mp-border-light px-1 text-xs leading-4 font-normal text-mp-text-muted">
+                                            {unavailableBadge}
+                                        </span>
+                                    )}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
+            ))}
+        </div>
+
+        <div class="mt-auto flex flex-col gap-4 border-t border-mp-border pt-5 text-sm">
+            <div class="flex flex-wrap items-center gap-2">
+                <span
+                    class:list={[
+                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs",
+                        mode === "remote"
+                            ? "border-mp-accent-strong/40 text-mp-accent-strong"
+                            : "border-mp-border text-mp-text-muted",
+                    ]}
+                >
+                    <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                    {environmentLabel}
+                </span>
+                {mode === "remote" && <AdminProductionStatus client:only="react" href={releaseHref} alwaysVisible />}
+            </div>
+            <p class="text-xs text-mp-text-muted">{environmentHint}</p>
+            {shopMode && <AdminShopModeSwitch client:load mode={shopMode} deploymentMode={deploymentShopMode} />}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <a
+                    href="/"
+                    target="_blank"
+                    rel="noopener"
+                    class="flex min-h-touch items-center text-mp-text-body no-underline mouse:hover:text-mp-accent-strong"
+                >
+                    Voir le site<span aria-hidden="true">&nbsp;↗</span>
+                </a>
+                {login && (
+                    <form method="post" action="/api/auth/github/logout" class="flex items-center gap-2">
+                        <span class="text-mp-text-muted">@{login}</span>
+                        <button
+                            type="submit"
+                            class="min-h-touch rounded-md border border-mp-border px-3 text-mp-text-body touch-feedback"
+                        >
+                            Se déconnecter
+                        </button>
+                    </form>
+                )}
+            </div>
+        </div>
+    </div>
+</nav>
+
+<script>
+    // POURQUOI une délégation sur `document` : le module ne s'exécute qu'une fois, alors que le ClientRouter remplace
+    // le bouton et le panneau à chaque navigation ; les écouteurs survivent ainsi sans se dupliquer.
+    const LARGE_SCREEN_QUERY = "(min-width: 1024px)";
+
+    const elements = () => ({
+        toggle: document.querySelector<HTMLButtonElement>("[data-admin-menu-toggle]"),
+        panel: document.querySelector<HTMLElement>("[data-admin-menu-panel]"),
+        backdrop: document.querySelector<HTMLElement>("[data-admin-menu-backdrop]"),
+    });
+
+    const isMenuOpen = () => elements().toggle?.getAttribute("aria-expanded") === "true";
+
+    function setMenuOpen(open: boolean, { restoreFocus = true } = {}) {
+        const { toggle, panel, backdrop } = elements();
+        if (!toggle || !panel) return;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+        panel.classList.toggle("-translate-x-full", !open);
+        panel.classList.toggle("translate-x-0", open);
+        panel.inert = !open;
+        backdrop?.classList.toggle("opacity-0", !open);
+        backdrop?.classList.toggle("pointer-events-none", !open);
+        // POURQUOI : le contenu derrière le panneau ne doit ni défiler ni recevoir le focus.
+        document.body.style.overflow = open ? "hidden" : "";
+        document.querySelector<HTMLElement>("[data-admin-content]")?.toggleAttribute("inert", open);
+        if (open) {
+            const current = panel.querySelector<HTMLElement>("[aria-current='page']");
+            (current ?? panel.querySelector<HTMLElement>("a, button"))?.focus({ preventScroll: true });
+        } else if (restoreFocus && panel.contains(document.activeElement)) toggle.focus();
+    }
+
+    document.addEventListener("click", (event) => {
+        const target = event.target as Element | null;
+        if (target?.closest("[data-admin-menu-toggle]")) setMenuOpen(!isMenuOpen());
+        else if (target?.closest("[data-admin-menu-backdrop]")) setMenuOpen(false);
+        // POURQUOI : la palette ⌘K s'ouvre par-dessus ; le menu se referme pour lui laisser la place.
+        else if (target?.closest("[data-admin-menu-panel] [data-admin-palette-open]"))
+            setMenuOpen(false, { restoreFocus: false });
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && isMenuOpen()) setMenuOpen(false);
+    });
+
+    window.matchMedia(LARGE_SCREEN_QUERY).addEventListener("change", (event) => {
+        if (event.matches && isMenuOpen()) setMenuOpen(false, { restoreFocus: false });
+    });
+
+    // POURQUOI : le `overflow` du body et l'`inert` du contenu ne doivent pas survivre à une navigation lancée
+    // depuis le menu (le ClientRouter garde le `<body>` d'origine s'il n'est pas remplacé).
+    document.addEventListener("astro:before-swap", () => {
+        document.body.style.overflow = "";
+    });
+</script>

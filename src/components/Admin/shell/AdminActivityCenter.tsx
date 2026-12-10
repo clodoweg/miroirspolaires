@@ -20,6 +20,7 @@ import {
     JOBS_CHANGE_EVENT,
     markAllActivityRead,
     readActivity,
+    notifyAdminDataChanged,
     recordActivity,
     type ActivityEntry,
     type ActivityTone,
@@ -94,6 +95,7 @@ function recordFinishedJobs(
 ): string[] {
     const finished = findFinishedJobs(readKnownStatuses(), jobs);
     writeKnownStatuses(jobs);
+    if (finished.length > 0) notifyAdminDataChanged();
     return finished.map((job) => {
         const outcome = FINISHED_JOB[job.status] ?? FINISHED_JOB.succeeded;
         const label = scriptLabels[job.scriptId] ?? job.scriptId;

@@ -75,6 +75,12 @@ export const ASTRO_LIST_FILTERS: { id: AstroListFilter; label: string }[] = [
     { id: 'missing-seo', label: 'Sans SEO' },
 ];
 
+/** Onglets de la liste : toutes les photos, ou celles à compléter. */
+export const ASTRO_LIST_TABS = ASTRO_LIST_FILTERS.filter(({ id }) => id === 'all' || id === 'incomplete');
+
+/** Manques précis, choisis dans une liste déroulante sous l'onglet « À compléter ». */
+export const ASTRO_GAP_FILTERS = ASTRO_LIST_FILTERS.filter(({ id }) => id.startsWith('missing-'));
+
 /** Anciennes valeurs de `?filtre=` (liens de la liste « À faire »), ramenées aux onglets actuels. */
 const LEGACY_FILTERS: Record<string, AstroListFilter> = {
     'missing-raw': 'missing-media',

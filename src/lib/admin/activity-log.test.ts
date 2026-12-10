@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    DATA_CHANGED_EVENT,
+    notifyAdminDataChanged,
     ACTIVITY_EVENT,
     ACTIVITY_STORAGE_KEY,
     MAX_ACTIVITY_ENTRIES,
@@ -57,6 +59,13 @@ describe('journal d’activité', () => {
         expect(entry).toMatchObject({ tone: 'error', detail: 'exit 1', read: false });
         expect(entry.updatedAt).toBe('2026-12-02T00:00:00.000Z');
         expect(updateActivity('inconnu', { tone: 'success' })).toBe(false);
+    });
+
+    it('note l’avancement d’un script sans rallumer la pastille', () => {
+        const id = recordActivity({ tone: 'running', title: 'update-photos' });
+        markAllActivityRead();
+        expect(updateActivity(id, { detail: 'Envoi sur R2 : 12/40' }, { isProgress: true })).toBe(true);
+        expect(readActivity()[0]).toMatchObject({ tone: 'running', detail: 'Envoi sur R2 : 12/40', read: true });
     });
 
     it('vide le journal en gardant les actions en cours', () => {
@@ -119,6 +128,16 @@ describe('notifyJobsChanged', () => {
         notifyJobsChanged();
         window.removeEventListener(JOBS_CHANGE_EVENT, listener);
         expect(window.sessionStorage.getItem(JOBS_CACHE_KEY)).toBeNull();
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('notifyAdminDataChanged', () => {
+    it('prévient les panneaux de la page', () => {
+        const listener = vi.fn();
+        window.addEventListener(DATA_CHANGED_EVENT, listener);
+        notifyAdminDataChanged();
+        window.removeEventListener(DATA_CHANGED_EVENT, listener);
         expect(listener).toHaveBeenCalledTimes(1);
     });
 });

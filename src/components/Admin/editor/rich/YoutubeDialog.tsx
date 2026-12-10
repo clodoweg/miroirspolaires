@@ -32,13 +32,13 @@ export default function YoutubeDialog({ onInsert, onCancel }: YoutubeDialogProps
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="space-y-4 w-full max-w-md rounded-lg border border-mp-glass-border bg-mp-bg p-5 shadow-2xl"
+                className="space-y-4 w-full max-w-md rounded-lg border border-mp-border bg-mp-bg p-5 shadow-2xl"
                 onSubmit={(event) => {
                     event.preventDefault();
                     if (videoId) onInsert(videoId, title.trim() || 'Vidéo');
                 }}
             >
-                <h2 id={titleId} className="m-0 text-lg">
+                <h2 id={titleId} className="m-0 font-sans text-base font-semibold text-mp-text-heading">
                     Insérer une vidéo YouTube
                 </h2>
                 <label className="block text-xs text-mp-text-secondary">
@@ -71,7 +71,7 @@ export default function YoutubeDialog({ onInsert, onCancel }: YoutubeDialogProps
                     <button
                         type="button"
                         onClick={onCancel}
-                        className="rounded-md border border-mp-glass-border px-3 py-2 text-xs text-mp-text-secondary hover:text-mp-text-primary"
+                        className="rounded-md border border-mp-border px-3 py-2 text-xs text-mp-text-secondary hover:text-mp-text-heading"
                     >
                         Annuler
                     </button>

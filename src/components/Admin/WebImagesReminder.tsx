@@ -1,19 +1,21 @@
 /**
  * Rappel des versions web manquantes
  *
- * Responsabilité : afficher, en tête des pages de l'admin, le nombre d'images locales qui n'ont pas
- * encore de versions web sur R2 (`/api/admin/web-images/status`), et lancer
+ * Responsabilité : afficher, sous l'en-tête des pages de l'admin et seulement s'il y en a, le nombre d'images
+ * locales qui n'ont pas encore de versions web sur R2 (`/api/admin/web-images/status`), et lancer
  * `generate-web-images.mjs --upload` sur un seul domaine à la fois. Sur les pages d'un domaine, `scope`
  * limite le bandeau à ce domaine ; ailleurs, chaque domaine a son bouton. Sans ces versions, le site
  * sert les nouvelles images par le worker, qui renvoie l'original entier au-delà de 500 Ko.
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle, RefreshCw } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import ScriptConsole from './ScriptConsole';
 import { useConfirm } from './ConfirmDialog';
 import { useToast } from './Toast';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import { formatInteger } from '@/lib/admin/formats';
 
 type WebImageScope = 'astro' | 'blog' | 'voyages';
 
@@ -79,7 +81,6 @@ function WebImagesReminderInner({ scope }: { scope?: WebImageScope }) {
     const visibleScopes = status ? (scope ? [scope] : (Object.keys(status.pendingByScope) as WebImageScope[])) : [];
     const pendingScopes = visibleScopes.filter((visibleScope) => status!.pendingByScope[visibleScope] > 0);
     const pendingCount = pendingScopes.reduce((sum, pendingScope) => sum + status!.pendingByScope[pendingScope], 0);
-    const totalCount = visibleScopes.reduce((sum, visibleScope) => sum + status!.totalByScope[visibleScope], 0);
     const panelId = `${PANEL_ID}-${scope ?? 'all'}`;
 
     const handleGenerate = async (targetScope: WebImageScope) => {
@@ -109,11 +110,11 @@ function WebImagesReminderInner({ scope }: { scope?: WebImageScope }) {
     const handleExit = (code: number | null) => {
         setIsRunning(false);
         if (code === 0) {
-            toast.success('Pensez à committer src/data/web-images.json pour que le site les utilise.', {
+            toast.success('Committe src/data/web-images.json pour que le site les utilise.', {
                 title: 'Versions web envoyées',
             });
         } else {
-            toast.error('Le script a renvoyé une erreur : consultez la console ci-dessous.', {
+            toast.error('Le script a renvoyé une erreur : le détail est dans la console ci-dessous.', {
                 title: 'Échec des versions web',
             });
         }
@@ -122,64 +123,47 @@ function WebImagesReminderInner({ scope }: { scope?: WebImageScope }) {
 
     if (error) {
         return (
-            <div className="mb-6 rounded-lg border border-mp-border bg-mp-bg-secondary p-4 text-xs text-mp-text-muted">
-                État des versions web indisponible ({error}).
+            <div className="mb-6">
+                <Callout tone="warning" title="État des versions web illisible">
+                    {error}
+                </Callout>
             </div>
         );
     }
-    if (!status) return null;
+    // POURQUOI : rien à faire, rien à afficher ; le bandeau n'apparaît que pour une action à mener.
+    if (!status || (pendingCount === 0 && !runArgs)) return null;
 
     return (
         <div className="mb-6 flex flex-col gap-3">
-            {pendingCount > 0 ? (
-                <div
-                    role="status"
-                    className="flex flex-col gap-3 rounded-lg border border-mp-accent/30 bg-mp-bg-secondary p-4 text-sm text-mp-text-body sm:flex-row sm:items-center sm:justify-between"
-                >
-                    <div className="flex items-start gap-3">
-                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-mp-accent-strong" aria-hidden="true" />
-                        <div>
-                            <p className="font-semibold text-mp-text-heading">
-                                {pendingCount} image{pendingCount > 1 ? 's' : ''} sans version web
-                            </p>
-                            <p className="text-xs text-mp-text-muted">
-                                {pendingScopes
-                                    .map(
-                                        (pendingScope) =>
-                                            `${SCOPE_LABELS[pendingScope]} : ${status.pendingByScope[pendingScope]}`,
-                                    )
-                                    .join(' · ')}
-                                . Sans elles, le site sert l’original entier.
-                            </p>
+            {pendingCount > 0 && (
+                <Callout
+                    tone="warning"
+                    title={`${formatInteger(pendingCount)} image${pendingCount > 1 ? 's' : ''} sans version web`}
+                    action={
+                        <div className="flex flex-wrap gap-2">
+                            {pendingScopes.map((pendingScope) => (
+                                <AdminButton
+                                    key={pendingScope}
+                                    variant="primary"
+                                    onClick={() => handleGenerate(pendingScope)}
+                                    disabled={isRunning}
+                                >
+                                    {isRunning
+                                        ? 'En cours…'
+                                        : scope
+                                          ? 'Générer et envoyer'
+                                          : `Générer et envoyer : ${SCOPE_LABELS[pendingScope]}`}
+                                </AdminButton>
+                            ))}
                         </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        {pendingScopes.map((pendingScope) => (
-                            <button
-                                key={pendingScope}
-                                type="button"
-                                onClick={() => handleGenerate(pendingScope)}
-                                disabled={isRunning}
-                                className="inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent-strong px-4 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50"
-                            >
-                                <RefreshCw
-                                    className={`h-4 w-4 ${isRunning ? 'motion-safe:animate-spin' : ''}`}
-                                    aria-hidden="true"
-                                />
-                                {isRunning
-                                    ? 'En cours…'
-                                    : scope
-                                      ? 'Générer et envoyer'
-                                      : `Générer et envoyer : ${SCOPE_LABELS[pendingScope]}`}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            ) : (
-                <div className="flex items-center gap-2 text-xs text-mp-text-muted">
-                    <CheckCircle className="h-4 w-4 text-mp-accent-strong" aria-hidden="true" />
-                    Toutes les images ({totalCount}) ont leurs versions web.
-                </div>
+                    }
+                >
+                    {pendingScopes
+                        .map((pendingScope) => `${SCOPE_LABELS[pendingScope]} : ${status.pendingByScope[pendingScope]}`)
+                        .join(' · ')}
+                    . Sans elles, le site sert l’original entier. Versions 400, 800 et 1200 px · R2 (web/) ·
+                    src/data/web-images.json à committer.
+                </Callout>
             )}
 
             {runArgs && (

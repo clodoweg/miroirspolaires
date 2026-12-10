@@ -48,6 +48,7 @@ function renderView(onSelect = vi.fn(), onCreate = vi.fn()) {
             onCreate={onCreate}
             createLabel="Nouveau voyage"
             tagLabel="Pays"
+            allTagsLabel="Tous les pays"
         />,
     );
     return { onSelect, onCreate };

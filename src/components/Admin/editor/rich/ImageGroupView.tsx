@@ -112,7 +112,7 @@ export default function ImageGroupView({
                     ? 'border-mp-accent'
                     : isDropTarget
                       ? 'border-dashed border-mp-accent'
-                      : 'border-transparent hover:border-mp-glass-border'
+                      : 'border-transparent hover:border-mp-border'
             }`}
             data-image-group-count={items.length}
             onDragOver={(e: DragEvent<HTMLDivElement>) => {
@@ -194,7 +194,7 @@ export default function ImageGroupView({
                                 />
                             </button>
                             {sphere && (
-                                <span className="absolute top-2 left-2 rounded-full bg-mp-ui-black/70 px-2 py-0.5 text-[11px] font-semibold text-mp-accent-strong">
+                                <span className="absolute top-2 left-2 rounded-full bg-mp-surface px-2 py-0.5 text-[11px] font-semibold text-mp-accent-strong">
                                     🌐 360°
                                 </span>
                             )}
@@ -241,7 +241,7 @@ export default function ImageGroupView({
             {editingItem && editingIndex !== null && isEditable && (
                 <div
                     contentEditable={false}
-                    className="space-y-2 mt-3 rounded-md border border-mp-glass-border bg-mp-bg-secondary/80 p-2 text-left"
+                    className="space-y-2 mt-3 rounded-md border border-mp-border bg-mp-bg-secondary/80 p-2 text-left"
                 >
                     <p className="truncate font-mono text-[10px] text-mp-text-muted" title={editingItem.src}>
                         {fileName(editingItem.src)}
@@ -294,7 +294,7 @@ export default function ImageGroupView({
                         {options.onSetCover && (
                             <button
                                 type="button"
-                                className="rounded border border-mp-glass-border px-2 py-1 text-[11px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
+                                className="rounded border border-mp-border px-2 py-1 text-[11px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
                                 onClick={() => options.onSetCover?.(editingItem.src)}
                             >
                                 Définir comme couverture
@@ -339,7 +339,7 @@ function IconAction({
                 e.stopPropagation();
                 onClick();
             }}
-            className={`rounded bg-mp-ui-black/75 p-1.5 text-white backdrop-blur-sm ${
+            className={`rounded bg-mp-surface p-1.5 text-white backdrop-blur-sm ${
                 danger ? 'hover:bg-mp-astro-red' : 'hover:bg-mp-accent hover:text-mp-bg'
             }`}
         >

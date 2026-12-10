@@ -59,7 +59,13 @@ const EXTREME_COLUMNS: DataTableColumn<ExtremeRow>[] = [
 export function ExtremesCard({ title, rows, className }: { title: string; rows: ExtremeRow[]; className?: string }) {
     return (
         <Card title={title} className={className}>
-            <DataTable columns={EXTREME_COLUMNS} rows={rows} getRowId={(row) => row.id} caption={title} />
+            <DataTable
+                columns={EXTREME_COLUMNS}
+                rows={rows}
+                getRowId={(row) => row.id}
+                caption={title}
+                mobileLayout="table"
+            />
         </Card>
     );
 }

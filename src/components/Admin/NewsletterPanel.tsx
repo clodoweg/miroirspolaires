@@ -11,16 +11,19 @@ import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import NewsletterSubscribers from './NewsletterSubscribers';
 import PageHeader from './PageHeader';
+import HelpText from './ui/HelpText';
 import { useToast } from './Toast';
+import { useAutoRefresh } from './useAutoRefresh';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
-import FilterTabs from './ui/FilterTabs';
+import FilterBar, { FilterSelect } from './ui/FilterBar';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import { PUBLICATION_KIND_LABELS, type PublicationKind } from '@/lib/newsletter/publication-kinds';
 import type { Publication } from '@/lib/newsletter/publications';
 import type { Dispatch } from '@/lib/newsletter/store';
+import ConfigurationNotice, { CONFIGURATION_STATUS_HREF } from './ConfigurationNotice';
 
 type Mode = 'test' | 'broadcast';
 type Filter = 'all' | PublicationKind;
@@ -110,6 +113,7 @@ function NewsletterInner() {
     const load = useCallback(async () => {
         applyResult(await fetchNewsletterData());
     }, [applyResult]);
+    useAutoRefresh(load);
 
     useEffect(() => {
         let cancelled = false;
@@ -188,12 +192,10 @@ function NewsletterInner() {
     const config = data?.config;
     const missingConfig = config
         ? [
-              !config.apiKey && 'NEWSLETTER_RESEND_API_KEY ou RESEND_API_KEY (aucun e-mail ne part)',
-              !config.testRecipient && 'NEWSLETTER_TEST_EMAIL (destinataire des tests)',
-              data.mode === 'broadcast' && !config.segmentId && 'NEWSLETTER_SEGMENT_ID (segment des abonnés)',
-              data.mode === 'broadcast' &&
-                  !config.sender &&
-                  'NEWSLETTER_EMAIL_FROM (expéditeur sur le domaine vérifié)',
+              !config.apiKey && 'NEWSLETTER_RESEND_API_KEY',
+              !config.testRecipient && 'NEWSLETTER_TEST_EMAIL',
+              data.mode === 'broadcast' && !config.segmentId && 'NEWSLETTER_SEGMENT_ID',
+              data.mode === 'broadcast' && !config.sender && 'NEWSLETTER_EMAIL_FROM',
           ].filter((item): item is string => Boolean(item))
         : [];
 
@@ -266,6 +268,7 @@ function NewsletterInner() {
         <div className="flex flex-col gap-6">
             <PageHeader
                 page="newsletter"
+                help={<NewsletterHelp mode={data?.mode} testRecipient={config?.testRecipient} />}
                 meta={
                     data && (
                         <StatusBadge tone={data.mode === 'test' ? 'muted' : 'success'}>
@@ -273,25 +276,9 @@ function NewsletterInner() {
                         </StatusBadge>
                     )
                 }
-                actions={
-                    <AdminButton variant="ghost" onClick={() => void load()}>
-                        Actualiser
-                    </AdminButton>
-                }
             />
 
-            {missingConfig.length > 0 && (
-                <Callout tone="warning" title="Configuration incomplète sur ce déploiement">
-                    <ul className="space-y-1 list-disc pl-5">
-                        {missingConfig.map((item) => (
-                            <li key={item} className="list-item">
-                                {item}
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="mt-2 text-xs text-mp-text-muted">Voir docs/newsletter.md.</p>
-                </Callout>
-            )}
+            <ConfigurationNotice missingVariables={missingConfig} />
 
             <div className="grid gap-4 md:grid-cols-3">
                 <NewsletterSubscribers />
@@ -308,59 +295,40 @@ function NewsletterInner() {
                 </Card>
             </div>
 
-            {data && (
-                <Callout title={data.mode === 'test' ? 'Mode test (local)' : 'Diffusion (admin distant)'}>
-                    {data.mode === 'test' ? (
-                        <>
-                            Le bouton envoie l’annonce à l’adresse de test
-                            {config?.testRecipient ? ` (${config.testRecipient})` : ''}. La diffusion aux abonnés se
-                            fait depuis l’admin distant, une fois la publication en production.
-                        </>
-                    ) : (
-                        <>
-                            Mets d’abord la publication en production, puis diffuse-la : l’e-mail part chez tous les
-                            abonnés confirmés, une seule fois. Le flux RSS se met à jour seul à chaque mise en
-                            production.
-                        </>
-                    )}
-                </Callout>
-            )}
-
             {data?.historyError && (
                 <Callout tone="danger" title="Historique des envois illisible">
                     {data.historyError}
                 </Callout>
             )}
 
-            <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-                <FilterTabs<Filter>
-                    label="Type de publication"
-                    value={filter}
-                    onChange={changeFilter}
-                    tabs={[
+            <FilterBar<Filter>
+                tabs={{
+                    label: 'Type de publication',
+                    value: filter,
+                    onChange: changeFilter,
+                    tabs: [
                         { value: 'all', label: 'Tout', count: counts.all },
                         { value: 'blog', label: 'Blog', count: counts.blog },
                         { value: 'voyage', label: 'Voyages', count: counts.voyage },
                         { value: 'astrophoto', label: 'Astrophotos', count: counts.astrophoto },
                         { value: 'video', label: 'Vidéos', count: counts.video },
+                    ],
+                }}
+            >
+                <FilterSelect
+                    label="État"
+                    value={statusFilter}
+                    onChange={(value) => {
+                        setStatusFilter(value as StatusFilter);
+                        setShownCount(PAGE_SIZE);
+                    }}
+                    options={[
+                        { value: 'all', label: 'Tous les états' },
+                        { value: 'pending', label: 'À diffuser' },
+                        { value: 'sent', label: 'Diffusées' },
                     ]}
                 />
-                <label className="flex flex-col gap-1 text-sm text-mp-text-muted md:w-48">
-                    État
-                    <select
-                        value={statusFilter}
-                        onChange={(event) => {
-                            setStatusFilter(event.target.value as StatusFilter);
-                            setShownCount(PAGE_SIZE);
-                        }}
-                        className="admin-input min-h-touch lg:min-h-9"
-                    >
-                        <option value="all">Toutes</option>
-                        <option value="pending">À diffuser</option>
-                        <option value="sent">Diffusées</option>
-                    </select>
-                </label>
-            </div>
+            </FilterBar>
 
             {loadError ? (
                 <Callout tone="danger" title="Chargement impossible">
@@ -411,4 +379,33 @@ function DispatchStatus({ publication }: { publication: ListedPublication }) {
         );
     }
     return <span className="text-xs text-mp-text-muted">–</span>;
+}
+
+function NewsletterHelp({ mode, testRecipient }: { mode?: Mode; testRecipient?: string | null }) {
+    return (
+        <HelpText>
+            {mode === 'test' ? (
+                <>
+                    <h3>Mode test (local)</h3>
+                    <p>
+                        Le bouton envoie l’annonce à l’adresse de test{testRecipient ? ` (${testRecipient})` : ''}. La
+                        diffusion aux abonnés se fait depuis l’admin distant, une fois la publication en production.
+                    </p>
+                </>
+            ) : (
+                <>
+                    <h3>Diffusion (admin distant)</h3>
+                    <p>
+                        Mets d’abord la publication en production, puis diffuse-la : l’e-mail part chez tous les abonnés
+                        confirmés, une seule fois. Le flux RSS se met à jour seul à chaque mise en production.
+                    </p>
+                </>
+            )}
+            <h3>Configuration</h3>
+            <p>
+                Les variables attendues et ce qui manque sans elles sont dans le{' '}
+                <a href={CONFIGURATION_STATUS_HREF}>diagnostic</a> ; le détail du dispositif dans docs/newsletter.md.
+            </p>
+        </HelpText>
+    );
 }

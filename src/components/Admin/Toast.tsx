@@ -139,10 +139,10 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
     const tone = toast.tone;
     const accent =
         tone === 'success'
-            ? 'border-mp-accent/50 bg-mp-accent/15 text-mp-text-primary'
+            ? 'border-mp-accent/50 bg-mp-accent/15 text-mp-text-heading'
             : tone === 'error'
-              ? 'border-mp-astro-red/50 bg-mp-astro-red/15 text-mp-text-primary'
-              : 'border-mp-glass-border bg-mp-glass-solid text-mp-text-primary';
+              ? 'border-mp-astro-red/50 bg-mp-astro-red/15 text-mp-text-heading'
+              : 'border-mp-border bg-mp-bg-secondary text-mp-text-heading';
     const dot =
         tone === 'success' ? 'bg-mp-accent-strong' : tone === 'error' ? 'bg-mp-astro-red' : 'bg-mp-text-secondary';
 
@@ -153,14 +153,14 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
         >
             <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
             <div className="min-w-0 flex-1">
-                {toast.title && <div className="text-xs font-semibold text-mp-text-primary">{toast.title}</div>}
+                {toast.title && <div className="text-xs font-semibold text-mp-text-heading">{toast.title}</div>}
                 <div className="text-xs text-mp-text-secondary">{toast.message}</div>
             </div>
             <button
                 type="button"
                 onClick={onDismiss}
                 aria-label="Fermer la notification"
-                className="rounded-md p-0.5 text-mp-text-muted transition-colors hover:bg-white/5 hover:text-mp-text-primary"
+                className="rounded-md p-0.5 text-mp-text-muted transition-colors hover:bg-white/5 hover:text-mp-text-heading"
             >
                 <svg
                     width="14"

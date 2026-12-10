@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
+import HelpText from './ui/HelpText';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -195,6 +196,16 @@ function UpstreamRoutesPanelInner() {
         <div className="flex flex-col gap-6">
             <PageHeader
                 page="upstream"
+                help={
+                    <HelpText>
+                        <p>
+                            La production lit la version déployée de <code>{PRIORITY_FILE}</code>. Ici, un choix ne
+                            s’applique qu’au serveur de dev et à <code>npm run update-catalogues</code> : committe et
+                            déploie le fichier pour l’appliquer au site public.
+                        </p>
+                        <p>Dernière écriture : {state.updatedAt ? formatDateTime(state.updatedAt) : 'jamais'}.</p>
+                    </HelpText>
+                }
                 meta={
                     hasUncommittedChoice ? (
                         <StatusBadge tone="warning">pas encore en production</StatusBadge>
@@ -207,24 +218,14 @@ function UpstreamRoutesPanelInner() {
                 }
             />
 
+            {/* POURQUOI role=status toujours présent : le lecteur d'écran annonce l'encadré quand un choix l'ouvre. */}
             <div role="status">
-                <Callout
-                    tone={hasUncommittedChoice ? 'warning' : 'info'}
-                    title={
-                        hasUncommittedChoice
-                            ? 'Choix enregistré, pas encore en production.'
-                            : 'La production lit la version déployée.'
-                    }
-                >
-                    <p>
+                {hasUncommittedChoice && (
+                    <Callout tone="warning" title="Choix enregistré, pas encore en production.">
                         Committe et déploie <code className="font-mono text-mp-accent-strong">{PRIORITY_FILE}</code>{' '}
-                        pour appliquer un choix au site public. Ici, il ne s’applique qu’au serveur de dev et à{' '}
-                        <code className="font-mono text-mp-accent-strong">npm run update-catalogues</code>.
-                    </p>
-                    <p className="mt-1 text-xs text-mp-text-muted">
-                        Dernière écriture : {state.updatedAt ? formatDateTime(state.updatedAt) : 'jamais'}.
-                    </p>
-                </Callout>
+                        pour l’appliquer au site public.
+                    </Callout>
+                )}
             </div>
 
             <Card title="Préréglages">
@@ -276,7 +277,7 @@ function UpstreamRoutesPanelInner() {
                                 return (
                                     <li
                                         key={route.id}
-                                        className="flex flex-col gap-2 px-3 py-2 md:flex-row md:items-center md:justify-between"
+                                        className="flex flex-col items-stretch gap-2 px-3 py-2 md:flex-row md:items-center md:justify-between"
                                     >
                                         <div className={`min-w-0 flex-1 ${route.enabled ? '' : 'opacity-60'}`}>
                                             <p className="flex flex-wrap items-center gap-2 text-sm text-mp-text-heading">
@@ -287,6 +288,11 @@ function UpstreamRoutesPanelInner() {
                                                 {route.isInsecure && (
                                                     <StatusBadge tone="warning">HTTP sans TLS</StatusBadge>
                                                 )}
+                                                {/* POURQUOI à côté du nom : dans la rangée des boutons, il la faisait
+                                                    passer sur deux lignes sur un téléphone. */}
+                                                <StatusBadge tone={testState.tone} title={testState.label}>
+                                                    {testState.label}
+                                                </StatusBadge>
                                             </p>
                                             <p className="truncate font-mono text-xs text-mp-text-muted">
                                                 {route.baseUrl}
@@ -294,9 +300,6 @@ function UpstreamRoutesPanelInner() {
                                             {route.note && <p className="text-xs text-mp-text-body">{route.note}</p>}
                                         </div>
                                         <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                            <StatusBadge tone={testState.tone} title={testState.label}>
-                                                {testState.label}
-                                            </StatusBadge>
                                             <AdminButton
                                                 variant="ghost"
                                                 disabled={testStates[key] === 'pending'}
@@ -324,24 +327,26 @@ function UpstreamRoutesPanelInner() {
                                                 />
                                                 {route.enabled ? 'Active' : 'Inactive'}
                                             </button>
-                                            <AdminButton
-                                                variant="ghost"
-                                                className="px-2"
-                                                disabled={isSaving || index === 0}
-                                                onClick={() => moveRoute(service, index, -1)}
-                                                aria-label={`Monter ${route.label}`}
-                                            >
-                                                <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                                            </AdminButton>
-                                            <AdminButton
-                                                variant="ghost"
-                                                className="px-2"
-                                                disabled={isSaving || index === service.routes.length - 1}
-                                                onClick={() => moveRoute(service, index, 1)}
-                                                aria-label={`Descendre ${route.label}`}
-                                            >
-                                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                                            </AdminButton>
+                                            <div className="ml-auto flex items-center gap-1">
+                                                <AdminButton
+                                                    variant="ghost"
+                                                    className="px-2"
+                                                    disabled={isSaving || index === 0}
+                                                    onClick={() => moveRoute(service, index, -1)}
+                                                    aria-label={`Monter ${route.label}`}
+                                                >
+                                                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                                                </AdminButton>
+                                                <AdminButton
+                                                    variant="ghost"
+                                                    className="px-2"
+                                                    disabled={isSaving || index === service.routes.length - 1}
+                                                    onClick={() => moveRoute(service, index, 1)}
+                                                    aria-label={`Descendre ${route.label}`}
+                                                >
+                                                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                                                </AdminButton>
+                                            </div>
                                         </div>
                                     </li>
                                 );

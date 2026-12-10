@@ -436,7 +436,7 @@ const RichMarkdownEditor = forwardRef<RichMarkdownEditorHandle, RichMarkdownEdit
         };
 
         return (
-            <div className="relative rounded-lg border border-mp-glass-border bg-mp-glass-solid">
+            <div className="relative rounded-lg border border-mp-border bg-mp-bg-secondary">
                 <EditorToolbar
                     editor={editor}
                     mode={mode}
@@ -453,7 +453,7 @@ const RichMarkdownEditor = forwardRef<RichMarkdownEditorHandle, RichMarkdownEdit
                         onChange={(e) => onChange(e.target.value)}
                         spellCheck={false}
                         aria-label="Markdown source de l'article"
-                        className="min-h-[70vh] w-full resize-y border-0 bg-transparent p-5 font-mono text-sm leading-relaxed text-mp-text-primary outline-hidden"
+                        className="min-h-[70vh] w-full resize-y border-0 bg-transparent p-5 font-mono text-sm leading-relaxed text-mp-text-heading outline-hidden"
                     />
                 ) : (
                     <>
@@ -466,7 +466,7 @@ const RichMarkdownEditor = forwardRef<RichMarkdownEditorHandle, RichMarkdownEdit
                                     !(state.selection instanceof NodeSelection) &&
                                     ed.isEditable
                                 }
-                                className="flex items-center gap-0.5 rounded-lg border border-mp-glass-border bg-mp-bg-secondary p-1 shadow-lg"
+                                className="flex items-center gap-0.5 rounded-lg border border-mp-border bg-mp-bg-secondary p-1 shadow-lg"
                             >
                                 {linkDraft === null ? (
                                     <InlineFormatButtons
@@ -503,7 +503,7 @@ const RichMarkdownEditor = forwardRef<RichMarkdownEditorHandle, RichMarkdownEdit
                                 <button
                                     type="button"
                                     onClick={() => editor.chain().focus().insertContent('/').run()}
-                                    className="mr-2 flex h-7 w-7 items-center justify-center rounded-full border border-mp-glass-border bg-mp-bg-secondary text-mp-text-muted hover:border-mp-accent hover:text-mp-accent-strong"
+                                    className="mr-2 flex h-7 w-7 items-center justify-center rounded-full border border-mp-border bg-mp-bg-secondary text-mp-text-muted hover:border-mp-accent hover:text-mp-accent-strong"
                                     title="Insérer un bloc"
                                     aria-label="Insérer un bloc"
                                 >
@@ -524,7 +524,7 @@ const RichMarkdownEditor = forwardRef<RichMarkdownEditorHandle, RichMarkdownEdit
                 )}
 
                 {isUploading && (
-                    <div className="sticky bottom-0 flex items-center gap-2 border-t border-mp-glass-border bg-mp-bg-secondary/90 px-4 py-2 text-xs text-mp-accent-strong">
+                    <div className="sticky bottom-0 flex items-center gap-2 border-t border-mp-border bg-mp-bg-secondary/90 px-4 py-2 text-xs text-mp-accent-strong">
                         <span className="inline-block h-2 w-2 animate-ping rounded-full bg-mp-accent-strong" />
                         Téléversement en cours…
                     </div>
@@ -599,9 +599,7 @@ function ToolbarButton({
             onMouseDown={(e) => e.preventDefault()}
             onClick={onClick}
             className={`flex h-8 min-w-8 items-center justify-center rounded px-1.5 text-mp-text-secondary transition-colors disabled:opacity-30 ${
-                isActive
-                    ? 'bg-mp-accent/20 text-mp-accent-strong'
-                    : 'hover:bg-mp-glass-hover hover:text-mp-text-primary'
+                isActive ? 'bg-mp-accent/20 text-mp-accent-strong' : 'hover:bg-mp-surface hover:text-mp-text-heading'
             }`}
         >
             {children}
@@ -610,7 +608,7 @@ function ToolbarButton({
 }
 
 function Separator() {
-    return <span className="mx-1 h-5 w-px bg-mp-glass-border" aria-hidden />;
+    return <span className="mx-1 h-5 w-px bg-mp-border" aria-hidden />;
 }
 
 function useActiveMarks(editor: Editor | null) {
@@ -708,7 +706,7 @@ function EditorToolbar({
     const isVisual = mode === 'visual' && !!editor;
     return (
         <div
-            className="sticky top-header-offset z-20 flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-mp-glass-border bg-mp-bg-secondary/95 px-2 py-1.5 backdrop-blur-sm"
+            className="sticky top-header-offset z-20 flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-mp-border bg-mp-bg-secondary/95 px-2 py-1.5 backdrop-blur-sm"
             role="toolbar"
             aria-label="Mise en forme"
         >
@@ -765,7 +763,7 @@ function EditorToolbar({
             <div className="ml-auto flex items-center gap-2">
                 {extra}
                 <div
-                    className="flex rounded-md border border-mp-glass-border p-0.5 text-[11px] font-semibold"
+                    className="flex rounded-md border border-mp-border p-0.5 text-[11px] font-semibold"
                     role="group"
                     aria-label="Mode d'édition"
                 >
@@ -778,7 +776,7 @@ function EditorToolbar({
                             className={`rounded px-2.5 py-1 transition-colors ${
                                 mode === m
                                     ? 'bg-mp-accent-strong text-mp-bg'
-                                    : 'text-mp-text-secondary hover:text-mp-text-primary'
+                                    : 'text-mp-text-secondary hover:text-mp-text-heading'
                             }`}
                         >
                             {m === 'visual' ? 'Visuel' : 'Markdown'}
@@ -857,7 +855,7 @@ function SlashMenu({
         <div
             role="listbox"
             aria-label="Insérer un bloc"
-            className="fixed z-50 max-h-80 w-72 overflow-y-auto rounded-lg border border-mp-glass-border bg-mp-bg-secondary p-1 shadow-xl"
+            className="fixed z-50 max-h-80 w-72 overflow-y-auto rounded-lg border border-mp-border bg-mp-bg-secondary p-1 shadow-xl"
             style={{ left: state.left, top: state.top + 6 }}
         >
             {items.map((item, index) => (
@@ -873,7 +871,7 @@ function SlashMenu({
                         index === activeIndex ? 'bg-mp-accent/15' : ''
                     }`}
                 >
-                    <span className="text-sm text-mp-text-primary">{item.label}</span>
+                    <span className="text-sm text-mp-text-heading">{item.label}</span>
                     <span className="text-[11px] text-mp-text-muted">{item.hint}</span>
                 </button>
             ))}

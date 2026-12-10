@@ -18,10 +18,22 @@ describe('PageHeader', () => {
         expect(screen.getByText(/Stock, arrivées de livres/)).toBeInTheDocument();
     });
 
-    it('garde le titre donné par les panneaux pas encore rattachés au registre', () => {
-        render(<PageHeader title="Ancien titre" description="Non affichée" />);
-        expect(screen.getByRole('heading', { level: 1, name: 'Ancien titre' })).toBeInTheDocument();
-        expect(screen.queryByText('Non affichée')).toBeNull();
+    it('prend le nom du groupe pour titre d’une page à onglets', () => {
+        render(<PageHeader page="blog-images" />);
+        expect(screen.getByRole('heading', { level: 1, name: 'Blog' })).toBeInTheDocument();
+        expect(screen.getByText(/Images sur R2/)).toBeInTheDocument();
+    });
+
+    it('accepte le mode d’emploi en enfant (îlot d’une page Astro)', () => {
+        render(
+            <PageHeader page="blog-images">
+                <p>Étapes</p>
+            </PageHeader>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: "Mode d'emploi" }));
+        expect(screen.getByRole('dialog', { name: "Mode d'emploi · Blog › Images & textes" })).toHaveTextContent(
+            'Étapes',
+        );
     });
 
     it('ouvre le mode d’emploi dans un tiroir', () => {

@@ -165,6 +165,16 @@
     --color-mp-accent-border: rgba(154, 106, 21, 0.3);
     --color-mp-astro-red: #dc2626;
 
+    /* POURQUOI : couleurs de domaine des graphiques du tableau de bord de l'admin (une teinte fixe par domaine,
+       jamais réutilisée pour un état). Ordre et valeurs validés pour le daltonisme et sur le fond des cartes
+       (#ffffff ici, #0a0a0a en sombre) ; sous 3:1 en clair, d'où les valeurs écrites et la vue « Données ». */
+    --color-mp-domain-shop: #257de0;
+    --color-mp-domain-newsletter: #f47230;
+    --color-mp-domain-voyages: #00b894;
+    --color-mp-domain-astro: #f2a600;
+    --color-mp-domain-audience: #ee7fac;
+    --color-mp-domain-blog: #6a4ce2;
+
     --color-mp-deep-space: #ffffff;
     --color-mp-ice-paper: #f1f5f9;
 
@@ -203,6 +213,13 @@ html.dark {
     --color-mp-accent-hover: rgba(212, 180, 131, 0.1);
     --color-mp-accent-border: rgba(212, 180, 131, 0.3);
     --color-mp-astro-red: #ef4444;
+
+    --color-mp-domain-shop: #338ced;
+    --color-mp-domain-newsletter: #e76624;
+    --color-mp-domain-voyages: #00a888;
+    --color-mp-domain-astro: #d28e05;
+    --color-mp-domain-audience: #e24d8b;
+    --color-mp-domain-blog: #9887ef;
 
     --color-mp-deep-space: #050505;
     --color-mp-ice-paper: #f0f4f8;

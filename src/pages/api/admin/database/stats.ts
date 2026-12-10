@@ -11,9 +11,18 @@ export const prerender = false;
 const ROOT = process.cwd();
 const DB_PATH = path.join(ROOT, 'local.db');
 
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ locals, url }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
+
+    // POURQUOI : la page Catalogues ne lit que des fichiers versionnés ; elle ne doit pas tomber avec Turso.
+    if (url?.searchParams.get('part') === 'catalogues') {
+        try {
+            return jsonResponse({ catalogueSnapshots: await readCatalogueSnapshotStatus(getContentReader()) });
+        } catch (error) {
+            return jsonResponse({ error: String((error as Error).message ?? error) }, 500);
+        }
+    }
 
     try {
         // Obtenir les infos sur le fichier de base de données local (si existant)

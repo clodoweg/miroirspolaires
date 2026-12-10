@@ -68,9 +68,11 @@ describe('UpstreamRoutesPanel', () => {
         expect(items[2]).toHaveTextContent('HTTP sans TLS');
     });
 
-    it('rappelle en permanence qu’il faut committer le fichier', async () => {
+    it('explique dans le mode d’emploi qu’il faut committer le fichier', async () => {
         await renderPanel();
-        expect(screen.getByRole('status')).toHaveTextContent('src/data/upstream-priority.json');
+        expect(screen.getByRole('status')).toBeEmptyDOMElement();
+        fireEvent.click(screen.getByRole('button', { name: /Mode d’emploi|Mode d'emploi/ }));
+        expect(await screen.findByRole('dialog')).toHaveTextContent('src/data/upstream-priority.json');
     });
 
     it('teste une route par ses ids, sans URL dans la requête', async () => {
