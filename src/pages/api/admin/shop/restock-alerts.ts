@@ -9,12 +9,12 @@
  */
 import type { APIRoute } from 'astro';
 import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
+import { readAdminShopMode } from '@/lib/admin/shop-mode-preference';
 import {
     formatEstimatedMonth,
     getOrderableQuantity,
     getShopAvailability,
     getShopMode,
-    parseShopMode,
     type ShopMode,
 } from '@/lib/shop/inventory';
 import { sendRestockEmails, type RestockAnnouncement } from '@/lib/shop/pickup-mailer';
@@ -35,11 +35,11 @@ async function readAnnouncement(mode: ShopMode): Promise<RestockAnnouncement> {
     return { kind: 'back-in-stock' };
 }
 
-export const GET: APIRoute = async ({ locals, url }) => {
+export const GET: APIRoute = async ({ locals, url, cookies }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
-    const mode = parseShopMode(url.searchParams.get('mode')) ?? getShopMode();
+    const mode = readAdminShopMode(url.searchParams.get('mode'), cookies);
     try {
         return jsonResponse({ mode, environmentMode: getShopMode(), alerts: await listRestockAlerts(mode) });
     } catch (error) {
@@ -48,7 +48,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     }
 };
 
-export const POST: APIRoute = async ({ locals, request }) => {
+export const POST: APIRoute = async ({ locals, request, cookies }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -59,7 +59,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
         return jsonResponse({ error: 'Identifiant invalide.' }, 400);
     }
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
-    const mode = parseShopMode(body?.mode) ?? getShopMode();
+    const mode = readAdminShopMode(body?.mode, cookies);
     try {
         if (action === 'delete') {
             const deleted = await deleteRestockAlert(mode, id);

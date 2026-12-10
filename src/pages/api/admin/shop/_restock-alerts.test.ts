@@ -20,13 +20,15 @@ const IN_STOCK = { stock: 12, preorder: { enabled: false, estimatedMonth: null, 
 import { GET, POST } from './restock-alerts';
 
 const GRANTED = { adminAccess: { mode: 'local' } } as App.Locals;
+/** Aucun choix dans le sélecteur de la barre du haut : les requêtes de ces tests précisent leur mode. */
+const NO_COOKIES = { get: () => undefined };
 
 function post(body: unknown) {
     const request = new Request('http://localhost/api/admin/shop/restock-alerts', {
         method: 'POST',
         body: JSON.stringify(body),
     });
-    return POST({ request, locals: GRANTED } as unknown as Parameters<typeof POST>[0]);
+    return POST({ request, locals: GRANTED, cookies: NO_COOKIES } as unknown as Parameters<typeof POST>[0]);
 }
 
 describe('API admin des alertes de retour en stock', () => {
@@ -44,7 +46,9 @@ describe('API admin des alertes de retour en stock', () => {
     it('liste les inscrits du mode demandé', async () => {
         alerts.listRestockAlerts.mockResolvedValue([{ id: 1, email: 'a@b.fr' }]);
         const url = new URL('http://localhost/api/admin/shop/restock-alerts?mode=live');
-        const body = await (await GET({ url, locals: GRANTED } as unknown as Parameters<typeof GET>[0])).json();
+        const body = await (
+            await GET({ url, locals: GRANTED, cookies: NO_COOKIES } as unknown as Parameters<typeof GET>[0])
+        ).json();
         expect(body.alerts).toEqual([{ id: 1, email: 'a@b.fr' }]);
         expect(alerts.listRestockAlerts).toHaveBeenCalledWith('live');
     });
@@ -97,9 +101,13 @@ describe('API admin des alertes de retour en stock', () => {
     it('signale Turso absent ou en échec', async () => {
         const url = new URL('http://localhost/api/admin/shop/restock-alerts');
         resolveShopDatabase.mockResolvedValueOnce(null);
-        expect((await GET({ url, locals: GRANTED } as unknown as Parameters<typeof GET>[0])).status).toBe(503);
+        expect(
+            (await GET({ url, locals: GRANTED, cookies: NO_COOKIES } as unknown as Parameters<typeof GET>[0])).status,
+        ).toBe(503);
         alerts.listRestockAlerts.mockRejectedValueOnce(new Error('x'));
-        expect((await GET({ url, locals: GRANTED } as unknown as Parameters<typeof GET>[0])).status).toBe(500);
+        expect(
+            (await GET({ url, locals: GRANTED, cookies: NO_COOKIES } as unknown as Parameters<typeof GET>[0])).status,
+        ).toBe(500);
         resolveShopDatabase.mockResolvedValueOnce(null);
         expect((await post({ action: 'notify' })).status).toBe(503);
         alerts.notifyRestockAlerts.mockRejectedValueOnce(new Error('x'));

@@ -29,6 +29,11 @@ vi.mock('@/lib/admin/shared', async (importOriginal) => ({
 
 import { GET } from './dashboard';
 
+/** Cookies d'une requête : seul le choix du sélecteur de la barre du haut compte ici. */
+function cookieJar(shopMode?: string) {
+    return { get: (name: string) => (name === 'admin-shop-mode' && shopMode ? { value: shopMode } : undefined) };
+}
+
 type Sources = {
     shopMode: string;
     shop?: Record<string, () => Promise<unknown>>;
@@ -39,7 +44,7 @@ afterEach(() => vi.clearAllMocks());
 
 describe('GET /api/admin/dashboard', () => {
     it('omet la boutique sans base Turso', async () => {
-        const response = await GET({ locals: {} } as Parameters<typeof GET>[0]);
+        const response = await GET({ locals: {}, cookies: cookieJar('test') } as unknown as Parameters<typeof GET>[0]);
         expect(response.status).toBe(200);
         expect(response.headers.get('Cache-Control')).toBe('no-store');
         const sources = mocks.collectDashboard.mock.calls[0][0] as Sources;
@@ -49,14 +54,19 @@ describe('GET /api/admin/dashboard', () => {
         expect(mocks.readText).toHaveBeenCalledWith('a.json');
     });
 
-    it('lit la boutique du mode courant quand Turso est configuré', async () => {
+    it('lit la boutique du mode choisi dans la barre du haut', async () => {
         mocks.resolveShopDatabase.mockResolvedValueOnce({});
-        await GET({ locals: {} } as Parameters<typeof GET>[0]);
+        await GET({ locals: {}, cookies: cookieJar('test') } as unknown as Parameters<typeof GET>[0]);
         const sources = mocks.collectDashboard.mock.calls[0][0] as Sources;
         await Promise.all(Object.values(sources.shop ?? {}).map((load) => load()));
         expect(mocks.listOrders).toHaveBeenCalledWith('test', 500);
         expect(mocks.getStockSummary).toHaveBeenCalledWith('test');
         expect(mocks.listPickupRequests).toHaveBeenCalledWith('test', 200);
         expect(mocks.listRestockAlerts).toHaveBeenCalledWith('test');
+    });
+
+    it('affiche les ventes réelles tant que rien n’est choisi, malgré la clé de test du déploiement', async () => {
+        await GET({ locals: {}, cookies: cookieJar() } as unknown as Parameters<typeof GET>[0]);
+        expect((mocks.collectDashboard.mock.calls[0][0] as Sources).shopMode).toBe('live');
     });
 });

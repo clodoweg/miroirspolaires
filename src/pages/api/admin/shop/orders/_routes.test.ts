@@ -19,12 +19,19 @@ import { POST } from './[id]';
 const GRANTED = { adminAccess: { mode: 'local' } } as App.Locals;
 const ID = 'cs_test_abcdefghij1';
 
+/** Cookies d'une requête : seul le choix du sélecteur de la barre du haut compte ici. */
+function cookieJar(shopMode?: string) {
+    return { get: (name: string) => (name === 'admin-shop-mode' && shopMode ? { value: shopMode } : undefined) };
+}
+
 function post(body: unknown, id = ID) {
     const request = new Request(`http://localhost/api/admin/shop/orders/${id}`, {
         method: 'POST',
         body: JSON.stringify(body),
     });
-    return POST({ request, params: { id }, locals: GRANTED } as unknown as Parameters<typeof POST>[0]);
+    return POST({ request, params: { id }, locals: GRANTED, cookies: cookieJar() } as unknown as Parameters<
+        typeof POST
+    >[0]);
 }
 
 describe('API admin des commandes', () => {
@@ -40,7 +47,9 @@ describe('API admin des commandes', () => {
     it('liste les commandes du mode demandé', async () => {
         listOrders.mockResolvedValue([{ id: ID }]);
         const url = new URL('http://localhost/api/admin/shop/orders?mode=live');
-        const response = await GET({ url, locals: GRANTED } as unknown as Parameters<typeof GET>[0]);
+        const response = await GET({ url, locals: GRANTED, cookies: cookieJar() } as unknown as Parameters<
+            typeof GET
+        >[0]);
         expect((await response.json()).orders).toEqual([{ id: ID }]);
         expect(listOrders).toHaveBeenCalledWith('live', 500);
     });
@@ -48,9 +57,13 @@ describe('API admin des commandes', () => {
     it('signale Turso absent ou en échec', async () => {
         const url = new URL('http://localhost/api/admin/shop/orders');
         resolveShopDatabase.mockResolvedValueOnce(null);
-        expect((await GET({ url, locals: GRANTED } as unknown as Parameters<typeof GET>[0])).status).toBe(503);
+        expect(
+            (await GET({ url, locals: GRANTED, cookies: cookieJar() } as unknown as Parameters<typeof GET>[0])).status,
+        ).toBe(503);
         listOrders.mockRejectedValueOnce(new Error('x'));
-        expect((await GET({ url, locals: GRANTED } as unknown as Parameters<typeof GET>[0])).status).toBe(500);
+        expect(
+            (await GET({ url, locals: GRANTED, cookies: cookieJar() } as unknown as Parameters<typeof GET>[0])).status,
+        ).toBe(500);
         resolveShopDatabase.mockResolvedValueOnce(null);
         expect((await post({ action: 'ship' })).status).toBe(503);
         updateOrder.mockRejectedValueOnce(new Error('x'));
@@ -64,6 +77,7 @@ describe('API admin des commandes', () => {
         expect(updateOrder).toHaveBeenCalledWith('test', ID, 'ship', { trackingNumber: 'MR1' }, expect.any(Date));
         updateOrder.mockResolvedValue(null);
         expect((await post({ action: 'hand' })).status).toBe(409);
+        expect(updateOrder).toHaveBeenLastCalledWith('live', ID, 'hand', expect.anything(), expect.any(Date));
     });
 
     it.each([

@@ -22,10 +22,17 @@ import { GET, POST, PUT } from './stock';
 
 const GRANTED = { adminAccess: { mode: 'local' } } as App.Locals;
 
-function call(handler: typeof POST, method: string, body?: unknown, query = '') {
+/** Cookies d'une requête : seul le choix du sélecteur de la barre du haut compte ici. */
+function cookieJar(shopMode?: string) {
+    return { get: (name: string) => (name === 'admin-shop-mode' && shopMode ? { value: shopMode } : undefined) };
+}
+
+function call(handler: typeof POST, method: string, body?: unknown, query = '', shopMode?: string) {
     const url = new URL(`http://localhost/api/admin/shop/stock${query}`);
     const request = new Request(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
-    return handler({ request, url, locals: GRANTED } as unknown as Parameters<typeof POST>[0]);
+    return handler({ request, url, locals: GRANTED, cookies: cookieJar(shopMode) } as unknown as Parameters<
+        typeof POST
+    >[0]);
 }
 
 describe('API admin du stock', () => {
@@ -41,14 +48,15 @@ describe('API admin du stock', () => {
         vi.restoreAllMocks();
     });
 
-    it('renvoie le stock du mode demandé, ou celui de la clé Stripe par défaut', async () => {
+    it('renvoie le stock du mode demandé, sinon celui du sélecteur, sinon les ventes réelles', async () => {
         inventory.getStockSummary.mockResolvedValue({ stock: 3 });
         inventory.listStockMovements.mockResolvedValue([]);
         inventory.getPreorderSettings.mockResolvedValue({ enabled: false, estimatedMonth: null, limit: null });
         const body = await (await call(GET, 'GET', undefined, '?mode=live')).json();
         expect(body).toMatchObject({ mode: 'live', environmentMode: 'test', summary: { stock: 3 }, pendingAlerts: 1 });
         expect(inventory.getStockSummary).toHaveBeenCalledWith('live');
-        expect((await (await call(GET, 'GET', undefined, '?mode=autre')).json()).mode).toBe('test');
+        expect((await (await call(GET, 'GET', undefined, '?mode=autre')).json()).mode).toBe('live');
+        expect((await (await call(GET, 'GET', undefined, '', 'test')).json()).mode).toBe('test');
     });
 
     it('signale Turso absent ou en échec', async () => {
@@ -82,6 +90,7 @@ describe('API admin du stock', () => {
         const notJson = await POST({
             request: new Request('http://localhost/x', { method: 'POST', body: 'pas du json' }),
             locals: GRANTED,
+            cookies: cookieJar(),
         } as unknown as Parameters<typeof POST>[0]);
         expect(notJson.status).toBe(400);
     });

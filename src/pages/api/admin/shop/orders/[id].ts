@@ -9,7 +9,8 @@
  */
 import type { APIRoute } from 'astro';
 import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
-import { getShopMode, parseShopMode, updateOrder, type OrderAction } from '@/lib/shop/inventory';
+import { readAdminShopMode } from '@/lib/admin/shop-mode-preference';
+import { updateOrder, type OrderAction } from '@/lib/shop/inventory';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
 
 export const prerender = false;
@@ -17,7 +18,7 @@ export const prerender = false;
 const ACTIONS: OrderAction[] = ['ship', 'hand', 'cancel'];
 const ID_PATTERN = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 
-export const POST: APIRoute = async ({ locals, params, request }) => {
+export const POST: APIRoute = async ({ locals, params, request, cookies }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     const id = params.id ?? '';
@@ -29,7 +30,7 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
         return jsonResponse({ error: 'Turso n’est pas configuré sur ce déploiement.' }, 503);
     }
     try {
-        const mode = parseShopMode(body?.mode) ?? getShopMode();
+        const mode = readAdminShopMode(body?.mode, cookies);
         const order = await updateOrder(mode, id, action, { trackingNumber: body?.trackingNumber }, new Date());
         if (!order) return jsonResponse({ error: 'Commande introuvable ou action impossible dans son état.' }, 409);
         return jsonResponse({ order });
