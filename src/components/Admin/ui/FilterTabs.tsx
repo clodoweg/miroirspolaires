@@ -19,9 +19,11 @@ interface Props<T extends string> {
     tabs: FilterTab<T>[];
     /** Nom de la liste pour les lecteurs d'écran. */
     label: string;
+    /** Sans ligne de base propre : `FilterBar` la porte. */
+    bare?: boolean;
 }
 
-export default function FilterTabs<T extends string>({ value, onChange, tabs, label }: Props<T>) {
+export default function FilterTabs<T extends string>({ value, onChange, tabs, label, bare = false }: Props<T>) {
     const listRef = useRef<HTMLDivElement>(null);
 
     const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -37,7 +39,7 @@ export default function FilterTabs<T extends string>({ value, onChange, tabs, la
             ref={listRef}
             role="tablist"
             aria-label={label}
-            className="flex flex-wrap gap-x-1 border-b border-mp-border"
+            className={`flex flex-wrap gap-x-1 ${bare ? '' : 'border-b border-mp-border'}`}
         >
             {tabs.map((tab, index) => {
                 const isActive = tab.value === value;

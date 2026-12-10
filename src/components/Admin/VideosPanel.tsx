@@ -17,6 +17,7 @@ import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
 import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
+import FilterBar, { FilterSearch } from './ui/FilterBar';
 import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
@@ -173,16 +174,9 @@ function VideosPanelInner({ remote }: Props) {
                 }
             />
 
-            <label className="flex max-w-md flex-col gap-1 text-sm text-mp-text-muted">
-                Rechercher
-                <input
-                    type="search"
-                    placeholder="Titre, slug, catégorie"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    className="admin-input min-h-touch lg:min-h-9"
-                />
-            </label>
+            <FilterBar>
+                <FilterSearch value={search} onChange={setSearch} placeholder="Titre, slug, catégorie" />
+            </FilterBar>
 
             <DataTable
                 caption="Vidéos"

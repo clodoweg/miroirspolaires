@@ -716,6 +716,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                         onCreate={openNew}
                         createLabel="Nouveau voyage"
                         tagLabel="Pays"
+                        allTagsLabel="Tous les pays"
                     />
                 ) : (
                     <>

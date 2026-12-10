@@ -20,7 +20,7 @@ import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
 import EffectHint from './ui/EffectHint';
-import FilterTabs from './ui/FilterTabs';
+import FilterBar, { FilterSearch, FilterSelect } from './ui/FilterBar';
 import ListThumbnail from './ui/ListThumbnail';
 import StatusBadge from './ui/StatusBadge';
 import {
@@ -31,7 +31,8 @@ import {
     type AnnotationInfo,
 } from '@/lib/admin/annotation-source';
 import {
-    ASTRO_LIST_FILTERS,
+    ASTRO_GAP_FILTERS,
+    ASTRO_LIST_TABS,
     getAstroChecks,
     getMissingAstroChecks,
     matchesAstroListFilter,
@@ -104,7 +105,12 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
             ? 'all'
             : parseAstroListFilter(new URLSearchParams(window.location.search).get('filtre')),
     );
-    const [annotationOrigin, setAnnotationOrigin] = useState<AnnotationOriginFilter>('all');
+    // POURQUOI : l'importeur renvoie ici avec `?filtre=annotation-not-miroirs` pour suivre le redessin des calques.
+    const [annotationOrigin, setAnnotationOrigin] = useState<AnnotationOriginFilter>(() => {
+        if (typeof window === 'undefined') return 'all';
+        const requested = new URLSearchParams(window.location.search).get('filtre') ?? '';
+        return requested in ANNOTATION_FILTERS ? (requested as AnnotationFilter) : 'all';
+    });
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -143,11 +149,15 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
     const missingSeo = photos.filter((photo) => !photo.hasSeo).length;
     const selected = photos.find((photo) => photo.ID === selectedId) ?? null;
 
-    const tabs = ASTRO_LIST_FILTERS.map(({ id, label }) => ({
-        value: id,
-        label,
-        count: searched.filter((photo) => matchesAstroListFilter(photo, id)).length,
-    }));
+    const countFor = (id: AstroListFilter) => searched.filter((photo) => matchesAstroListFilter(photo, id)).length;
+    const tabs = ASTRO_LIST_TABS.map(({ id, label }) => ({ value: id, label, count: countFor(id) }));
+    // POURQUOI : un manque précis est un sous-ensemble de « À compléter » : cet onglet reste actif pendant qu'on le
+    // choisit dans la liste.
+    const activeTab: AstroListFilter = filter === 'all' ? 'all' : 'incomplete';
+    const gapOptions = [
+        { value: 'incomplete', label: 'Tous les manques' },
+        ...ASTRO_GAP_FILTERS.map(({ id, label }) => ({ value: id, label: `${label} (${countFor(id)})` })),
+    ];
 
     const columns: DataTableColumn<CsvPhoto>[] = [
         {
@@ -229,35 +239,31 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
                 />
             )}
 
-            <div className="flex flex-col gap-3 md:flex-row md:items-end">
-                <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-mp-text-muted">
-                    Rechercher
-                    <input
-                        type="search"
-                        placeholder="Titre, ID, type, constellation"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        className="admin-input min-h-touch lg:min-h-9"
+            <FilterBar<AstroListFilter>
+                tabs={{ label: 'Filtrer les astrophotos', value: activeTab, onChange: setFilter, tabs }}
+            >
+                <FilterSearch value={search} onChange={setSearch} placeholder="Titre, ID, type, constellation" />
+                {activeTab === 'incomplete' && (
+                    <FilterSelect
+                        label="Manque"
+                        value={filter}
+                        onChange={(value) => setFilter(value as AstroListFilter)}
+                        options={gapOptions}
                     />
-                </label>
-                <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
-                    Origine du calque
-                    <select
-                        value={annotationOrigin}
-                        onChange={(event) => setAnnotationOrigin(event.target.value as AnnotationOriginFilter)}
-                        className="admin-input min-h-touch lg:min-h-9"
-                    >
-                        <option value="all">Toutes</option>
-                        {(Object.keys(ANNOTATION_FILTERS) as AnnotationFilter[]).map((key) => (
-                            <option key={key} value={key}>
-                                {ANNOTATION_FILTERS[key]}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            </div>
-
-            <FilterTabs value={filter} onChange={setFilter} tabs={tabs} label="Filtrer les astrophotos" />
+                )}
+                <FilterSelect
+                    label="Origine du calque"
+                    value={annotationOrigin}
+                    onChange={(value) => setAnnotationOrigin(value as AnnotationOriginFilter)}
+                    options={[
+                        { value: 'all', label: 'Tous les calques' },
+                        ...(Object.keys(ANNOTATION_FILTERS) as AnnotationFilter[]).map((key) => ({
+                            value: key,
+                            label: ANNOTATION_FILTERS[key],
+                        })),
+                    ]}
+                />
+            </FilterBar>
 
             <DataTable
                 caption="Astrophotos du catalogue AstroBin"

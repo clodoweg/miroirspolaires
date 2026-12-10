@@ -857,6 +857,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                         onCreate={openNew}
                         createLabel="Nouvel article"
                         tagLabel="Catégorie"
+                        allTagsLabel="Toutes les catégories"
                     />
                 ) : (
                     <>

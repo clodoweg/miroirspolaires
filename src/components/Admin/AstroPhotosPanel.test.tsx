@@ -42,7 +42,8 @@ describe('AstroPhotosPanel', () => {
         expect(screen.getByText('2 manques')).toBeInTheDocument();
         expect(screen.getByText('Miniature')).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('tab', { name: /Sans Wikipedia/ }));
+        fireEvent.click(screen.getByRole('tab', { name: /À compléter/ }));
+        fireEvent.change(screen.getByLabelText('Manque'), { target: { value: 'missing-wiki' } });
         expect(screen.queryByText('Nébuleuse d’Orion')).not.toBeInTheDocument();
         expect(screen.getByText('Galaxie du Triangle')).toBeInTheDocument();
 
@@ -57,7 +58,15 @@ describe('AstroPhotosPanel', () => {
         render(<AstroPhotosPanel />);
         expect(await screen.findByText('Amas des Pléiades')).toBeInTheDocument();
         expect(screen.queryByText('Nébuleuse d’Orion')).not.toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: /Médias manquants/ })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('tab', { name: /À compléter/ })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByLabelText('Manque')).toHaveValue('missing-media');
+    });
+
+    it('reprend le filtre d’origine du calque demandé par l’importeur', async () => {
+        window.history.replaceState(null, '', '/admin/astrophotos?filtre=annotation-not-miroirs');
+        render(<AstroPhotosPanel />);
+        expect(await screen.findByLabelText('Origine du calque')).toHaveValue('annotation-not-miroirs');
+        expect(screen.getByRole('tab', { name: /Toutes/ })).toHaveAttribute('aria-selected', 'true');
     });
 
     it('ouvre le tiroir avec le détail, la fiche éditable et les actions sur une seule page', async () => {

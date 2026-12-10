@@ -17,7 +17,7 @@ import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
-import FilterTabs from './ui/FilterTabs';
+import FilterBar, { FilterSelect } from './ui/FilterBar';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import { PUBLICATION_KIND_LABELS, type PublicationKind } from '@/lib/newsletter/publication-kinds';
 import type { Publication } from '@/lib/newsletter/publications';
@@ -329,35 +329,34 @@ function NewsletterInner() {
                 </Callout>
             )}
 
-            <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-                <FilterTabs<Filter>
-                    label="Type de publication"
-                    value={filter}
-                    onChange={changeFilter}
-                    tabs={[
+            <FilterBar<Filter>
+                tabs={{
+                    label: 'Type de publication',
+                    value: filter,
+                    onChange: changeFilter,
+                    tabs: [
                         { value: 'all', label: 'Tout', count: counts.all },
                         { value: 'blog', label: 'Blog', count: counts.blog },
                         { value: 'voyage', label: 'Voyages', count: counts.voyage },
                         { value: 'astrophoto', label: 'Astrophotos', count: counts.astrophoto },
                         { value: 'video', label: 'Vidéos', count: counts.video },
+                    ],
+                }}
+            >
+                <FilterSelect
+                    label="État"
+                    value={statusFilter}
+                    onChange={(value) => {
+                        setStatusFilter(value as StatusFilter);
+                        setShownCount(PAGE_SIZE);
+                    }}
+                    options={[
+                        { value: 'all', label: 'Tous les états' },
+                        { value: 'pending', label: 'À diffuser' },
+                        { value: 'sent', label: 'Diffusées' },
                     ]}
                 />
-                <label className="flex flex-col gap-1 text-sm text-mp-text-muted md:w-48">
-                    État
-                    <select
-                        value={statusFilter}
-                        onChange={(event) => {
-                            setStatusFilter(event.target.value as StatusFilter);
-                            setShownCount(PAGE_SIZE);
-                        }}
-                        className="admin-input min-h-touch lg:min-h-9"
-                    >
-                        <option value="all">Toutes</option>
-                        <option value="pending">À diffuser</option>
-                        <option value="sent">Diffusées</option>
-                    </select>
-                </label>
-            </div>
+            </FilterBar>
 
             {loadError ? (
                 <Callout tone="danger" title="Chargement impossible">

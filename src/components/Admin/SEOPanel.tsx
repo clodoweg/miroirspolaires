@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Play, Search } from 'lucide-react';
+import { ExternalLink, Play } from 'lucide-react';
 import { formatInteger } from '@/lib/admin/formats';
 import AdminProviders from './AdminProviders';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
@@ -20,7 +20,8 @@ import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
-import FilterTabs, { type FilterTab } from './ui/FilterTabs';
+import FilterBar, { FilterSearch } from './ui/FilterBar';
+import type { FilterTab } from './ui/FilterTabs';
 import StatTile from './ui/StatTile';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 
@@ -416,24 +417,14 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
             )}
 
             <section className="flex flex-col gap-3" aria-label="Pages auditées">
-                <div className="flex flex-col-reverse gap-3">
-                    <FilterTabs label="Filtrer l'audit" value={activeTab} onChange={setActiveTab} tabs={tabs} />
-                    <div className="relative md:w-80">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted"
-                            aria-hidden
-                        />
-                        {/* POURQUOI pl-8! : .admin-input (style global hors couche) l'emporte sur un utilitaire simple. */}
-                        <input
-                            type="search"
-                            aria-label="Rechercher une page"
-                            placeholder="Rechercher…"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="admin-input pl-8!"
-                        />
-                    </div>
-                </div>
+                <FilterBar tabs={{ label: "Filtrer l'audit", value: activeTab, onChange: setActiveTab, tabs }}>
+                    <FilterSearch
+                        label="Rechercher une page"
+                        value={searchQuery}
+                        onChange={setSearchQuery}
+                        placeholder="Titre ou adresse"
+                    />
+                </FilterBar>
                 <DataTable
                     caption="Descriptions et alts par page"
                     columns={columns}
