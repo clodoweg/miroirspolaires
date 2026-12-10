@@ -287,14 +287,14 @@ export async function runSeoAudit(reader: ContentReader) {
                       : 'Fichier robots.txt manquant dans le dossier public/.',
             },
             {
-                name: 'Configuration de Prefetching',
+                name: 'Préchargement des liens',
                 status: prefetchingEnabled ? 'ok' : 'warning',
                 message: prefetchingEnabled
-                    ? 'Le prefetching natif est activé dans la configuration pour accélérer la navigation entre pages.'
-                    : "Le prefetching de liens n'est pas activé dans astro.config.mjs.",
+                    ? 'Le préchargement natif des liens est activé dans la configuration pour accélérer la navigation entre pages.'
+                    : "Le préchargement des liens n'est pas activé dans astro.config.mjs.",
             },
             {
-                name: 'Structured Data (Schema.org)',
+                name: 'Données structurées (Schema.org)',
                 status: structuredDataFilesCount > 0 ? 'ok' : 'warning',
                 message:
                     structuredDataFilesCount > 0

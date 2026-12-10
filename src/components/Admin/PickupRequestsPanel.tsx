@@ -22,6 +22,7 @@ import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import { formatDateTime, formatRelative } from '@/lib/admin/formats';
 import type { ShopMode } from '@/lib/shop/shop-mode';
 import type { PickupRequest, PickupRequestStatus } from '@/lib/shop/pickup-codes';
+import ConfigurationNotice from './ConfigurationNotice';
 
 type Filter = 'pending' | 'approved' | 'closed' | 'all';
 type Action = 'approve' | 'reject' | 'revoke' | 'resend';
@@ -179,7 +180,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
             if (updated.status === 'approved') {
                 if (body.emailSent) toast.success(`Code ${updated.code} envoyé à ${updated.email}.`);
                 else
-                    toast.error(`E-mail non envoyé : transmettez le code ${updated.code} vous-même.`, {
+                    toast.error(`E-mail non envoyé : transmets le code ${updated.code} toi-même.`, {
                         title: 'Code créé',
                     });
             } else {
@@ -194,10 +195,10 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
 
     const missingConfig = emailStatus
         ? [
-              !emailStatus.apiKey && 'RESEND_API_KEY (aucun e-mail ne part)',
-              !emailStatus.notifyAddress && 'SHOP_NOTIFY_EMAIL (tu ne reçois pas les demandes)',
-              !emailStatus.sender && 'SHOP_EMAIL_FROM (expéditeur de test Resend, qui n’écrit qu’à ton adresse)',
-              !emailStatus.webhook && 'STRIPE_WEBHOOK_SECRET (les codes utilisés ne passent pas en « Commandé »)',
+              !emailStatus.apiKey && 'RESEND_API_KEY',
+              !emailStatus.notifyAddress && 'SHOP_NOTIFY_EMAIL',
+              !emailStatus.sender && 'SHOP_EMAIL_FROM',
+              !emailStatus.webhook && 'STRIPE_WEBHOOK_SECRET',
           ].filter((item): item is string => Boolean(item))
         : [];
 
@@ -239,21 +240,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
         <div className="flex flex-col gap-6">
             <PageHeader page="shop-pickup" help={children} />
 
-            {missingConfig.length > 0 && (
-                <Callout tone="warning" title="Configuration e-mail incomplète sur ce déploiement">
-                    <ul className="list-disc pl-5">
-                        {missingConfig.map((item) => (
-                            <li key={item} className="list-item">
-                                {item}
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="mt-1 text-xs text-mp-text-muted">
-                        Les e-mails partent de l’environnement qui traite l’action : production pour les demandes, admin
-                        pour les codes. Voir docs/conception-boutique.md.
-                    </p>
-                </Callout>
-            )}
+            <ConfigurationNotice missingVariables={missingConfig} effect="e-mails de la boutique" />
 
             {loadError && (
                 <Callout tone="danger" title="Demandes illisibles">

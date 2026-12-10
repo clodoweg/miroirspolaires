@@ -1,5 +1,5 @@
 /**
- * Panneau « Données de test » de `/admin/boutique`.
+ * Panneau « Données de test » de `/admin/boutique/commandes`, affiché seulement en mode « Test ».
  *
  * Responsabilité : afficher ce que les paiements de test ont laissé dans Turso (`GET /api/admin/shop/test-data`),
  * le supprimer après confirmation (`DELETE`), puis, sur l'admin distant, lancer le job

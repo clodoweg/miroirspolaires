@@ -1,22 +1,18 @@
 ---
 /**
  * Demandes de remise en main propre : liste lue dans Turso, acceptation (code envoyé à l'acheteur), refus,
- * révocation. En bas, suppression des données de test de la boutique (`ShopTestDataPanel`). Fonctionne en local et
- * sur l'admin distant.
+ * révocation. Fonctionne en local et sur l'admin distant.
  */
-import { isAdminGranted, isLocalAdmin } from "@/lib/admin/auth/access";
+import { isAdminGranted } from "@/lib/admin/auth/access";
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import AdminHelp from "@/components/Admin/AdminHelp.astro";
 import PickupRequestsPanel from "@/components/Admin/PickupRequestsPanel";
-import ShopTestDataPanel from "@/components/Admin/ShopTestDataPanel";
 
 export const prerender = false;
 
 if (!isAdminGranted(Astro.locals)) {
     return new Response("Not Found", { status: 404 });
 }
-
-const isLocal = isLocalAdmin(Astro.locals);
 ---
 
 <AdminLayout
@@ -70,19 +66,17 @@ const isLocal = isLocalAdmin(Astro.locals);
             <h3>À savoir</h3>
             <ul>
                 <li>
-                    Comme le stock et les commandes, les demandes sont séparées entre « Réel » (reçues par le site en
-                    production) et « Test » (Preview, admin local), au choix du sélecteur de la barre du haut. Un code
-                    de test ne marche pas sur le site en production. Le bouton « Supprimer les données de test », en bas
-                    de page, efface les demandes de test.
+                    Les e-mails partent de l'environnement qui traite l'action : la production pour les demandes,
+                    l'admin pour les codes. Une variable manquante est signalée en tête de page ; le détail est dans le
+                    <a href="/admin/publication/diagnostic#configuration">diagnostic</a>.
                 </li>
                 <li>
-                    L'encadré « Configuration e-mail incomplète » liste les variables Vercel manquantes (Resend,
-                    webhook) sur ce déploiement.
+                    Comme le stock et les commandes, les demandes sont séparées entre « Réel » (reçues par le site en
+                    production) et « Test » (Preview, admin local), au choix du sélecteur de la barre du haut. Un code
+                    de test ne marche pas sur le site en production. En mode « Test », le bas de la page{" "}
+                    <a href="/admin/boutique/commandes">Commandes</a> permet d'effacer toutes les données de test.
                 </li>
             </ul>
         </AdminHelp>
     </PickupRequestsPanel>
-    <div class="mt-8">
-        <ShopTestDataPanel client:only="react" remote={!isLocal} />
-    </div>
 </AdminLayout>

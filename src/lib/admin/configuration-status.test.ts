@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { collectConfigurationStatus } from './configuration-status';
 
 const COMPLETE_ENV = {
+    RESEND_API_KEY: 're_shop',
+    SHOP_NOTIFY_EMAIL: 'boutique@example.org',
+    SHOP_EMAIL_FROM: 'livre@example.org',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test',
     NEWSLETTER_RESEND_API_KEY: 're_full',
     NEWSLETTER_TEST_EMAIL: 'test@example.org',
     NEWSLETTER_SEGMENT_ID: 'segment',
@@ -43,6 +47,12 @@ describe('collectConfigurationStatus', () => {
         ]);
         expect(missing['backups']).toContain('R2_BACKUP_BUCKET_NAME');
         expect(missing['production-redeploy']).toEqual(['VERCEL_PRODUCTION_DEPLOY_HOOK']);
+        expect(missing['shop-email']).toEqual([
+            'RESEND_API_KEY',
+            'SHOP_NOTIFY_EMAIL',
+            'SHOP_EMAIL_FROM',
+            'STRIPE_WEBHOOK_SECRET',
+        ]);
         expect(missing['worker-cache-purge']).toEqual(['IMAGE_WORKER_URL', 'IMAGE_WORKER_PURGE_KEY']);
         expect(missing['cdn-cache-purge']).toEqual(['CLOUDFLARE_ZONE_ID', 'CLOUDFLARE_API_TOKEN', 'PUBLIC_R2_URL']);
     });

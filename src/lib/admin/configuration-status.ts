@@ -13,6 +13,7 @@ import { isRedeployConfigured } from './production-redeploy';
 
 /** Fonctions dont la configuration est vérifiée. */
 export type ConfigurableFeatureId =
+    | 'shop-email'
     | 'newsletter-send'
     | 'newsletter-broadcast'
     | 'backups'
@@ -59,6 +60,19 @@ function missing(env: Env, requirements: readonly Requirement[]): string[] {
 export function collectConfigurationStatus(env: Env = process.env): FeatureConfiguration[] {
     const backupTarget = resolveBackupBucket(env);
     return [
+        {
+            id: 'shop-email',
+            label: 'Boutique : e-mails et webhook',
+            href: '/admin/boutique',
+            effect: 'demandes de remise en main propre non reçues, codes non envoyés, ou commandes qui ne passent pas en « Commandé »',
+            // POURQUOI : SHOP_EMAIL_FROM manquant, Resend n'écrit qu'à l'adresse du compte (expéditeur de test).
+            missingVariables: missing(env, [
+                'RESEND_API_KEY',
+                'SHOP_NOTIFY_EMAIL',
+                'SHOP_EMAIL_FROM',
+                'STRIPE_WEBHOOK_SECRET',
+            ]),
+        },
         {
             id: 'newsletter-send',
             label: 'Lettre d’information : envoi',

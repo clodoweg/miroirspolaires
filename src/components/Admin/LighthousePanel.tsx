@@ -166,7 +166,7 @@ function LighthousePanelInner({ remote }: { remote: boolean }) {
             });
             fetchReport();
         } else {
-            toast.error("Le script d'audit a échoué. Vérifiez la console de sortie pour plus de détails.", {
+            toast.error("Le script d'audit a échoué : le détail est dans la console de sortie.", {
                 title: "Échec de l'audit",
             });
         }

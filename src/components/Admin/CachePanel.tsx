@@ -181,7 +181,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
             void launchRemote('warm-cache');
             return;
         }
-        toast.info(`Lancement du préchauffage pour ${folderLabel}. Suivez la console pour voir la progression.`, {
+        toast.info(`Lancement du préchauffage pour ${folderLabel}. La progression s’affiche dans la console.`, {
             title: 'Préchauffage CDN',
         });
         setActiveScriptId('warm-cache');
