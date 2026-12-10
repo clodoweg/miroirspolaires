@@ -39,7 +39,7 @@ import {
     parseAstroListFilter,
     type AstroListFilter,
 } from '@/lib/admin/astro-completeness';
-import { formatDate, formatInteger } from '@/lib/admin/formats';
+import { formatDate } from '@/lib/admin/formats';
 import { normalizeForSearch } from '@/lib/admin/command-palette';
 
 interface CsvPhoto {

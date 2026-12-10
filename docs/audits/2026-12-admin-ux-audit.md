@@ -235,3 +235,20 @@ Chaque phase passe `npx astro check`, `npx vitest run` et un build, avec des cap
 6. **Astrophotos** : pas d'édition en masse. Le tableau montre le CSV en lecture seule, lisible sans défilement horizontal.
 7. **Protection de `dev.psaltery.org`** : reportée.
 8. **Stockage R2 et Cache** : évalués avec des réponses simulées, sans identifiants.
+
+## 9. Suite : harmonisation des pages (10 décembre 2026)
+
+Relecture des 30 pages après les phases 1 à 7, puis corrections. Décisions de l'utilisateur, appliquées :
+
+1. **Gabarit strict.** Toute page commence par `PageHeader` : titre et description viennent du registre, une page d'un groupe prend le nom du groupe (l'onglet dit la vue). Les deux « Vue d'ensemble » s'appellent « Catalogue » (astrophotos) et « État des données ». Pas de compteur à côté du titre.
+2. **Pas de bouton « Actualiser ».** Les panneaux se rechargent seuls (`useAutoRefresh` : retour sur l'onglet après 30 s, fin d'un script ou d'un job distant par `notifyAdminDataChanged`). Jamais pendant une saisie (fiche ouverte, précommande modifiée, sélection R2).
+3. **Sortie des scripts aux deux endroits.** Console dans la page, qui n'apparaît qu'au lancement (plus de colonne vide « la sortie s'affiche ici »), et dernière ligne dans le centre d'activité pendant l'exécution.
+4. **Éditeurs.** Onglets dans le même ordre (Texte | Galerie). « Envoyer les images sur R2 » et « Supprimer » passent dans un menu « … » de l'en-tête (`ui/OverflowMenu.tsx`), loin de « Sauvegarder ». La colonne de liste à gauche, retirée sur `dev` (commit 454ed72) avant cette relecture, n'est pas rétablie : question ouverte.
+5. **Tout le permanent dans « Mode d'emploi ».** Étapes de l'importeur, rôle des variables, note des routes CDS, rappel Claude Code : dans le tiroir (`AdminHelp.astro`, `ui/HelpText.tsx`). Restent dans la page les états (à faire, erreurs, configuration manquante) et les phrases d'une ligne qui décrivent une carte.
+6. **Données de test de la boutique.** Le bouton de suppression quitte « Remises en main propre » : bas de la page Commandes, seulement quand le sélecteur de la barre du haut est sur « Test ».
+
+Primitives ajoutées : `FilterBar` (onglets à gauche, recherche et listes à droite ; astrophotos ramenées de 8 onglets à 2 plus une liste des manques), `ConfigurationNotice` (une ligne et un lien vers la section « Configuration » de la page Diagnostic, désormais ouverte dans les deux modes, alimentée par `src/lib/admin/configuration-status.ts`), `ui/status-tones.ts` (seul endroit des couleurs vertes et orangées), `EmptyState` dans `ui/`.
+
+Garde-fou : `src/components/Admin/admin-consistency.test.ts` refuse « Actualiser », le vouvoiement, les couleurs Tailwind brutes hors de `status-tones.ts` et tout `<h1>` hors de `PageHeader` et `EditorHeader`.
+
+Exception assumée : la vue « liste » de la galerie des voyages garde un `<table>` à elle, parce que ses lignes se réordonnent au glisser-déposer, ce que `DataTable` ne fait pas.

@@ -24,6 +24,13 @@ export const STATUS_SURFACE_CLASSES: Record<StatusColor, string> = {
     danger: 'border-mp-astro-red/40 bg-mp-astro-red/10',
 };
 
+/** Bordure seule (pastille cliquable de la barre du haut). */
+export const STATUS_BORDER_CLASSES: Record<StatusColor, string> = {
+    success: 'border-emerald-500/40',
+    warning: 'border-amber-500/40',
+    danger: 'border-mp-astro-red/50',
+};
+
 /** Bordure gauche épaisse d'un encadré (`Callout`). */
 export const STATUS_CALLOUT_CLASSES: Record<Exclude<StatusColor, 'success'>, string> = {
     warning: 'border-amber-500/50 border-l-4 border-l-amber-500',

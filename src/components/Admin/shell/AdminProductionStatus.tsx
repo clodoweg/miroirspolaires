@@ -16,15 +16,15 @@ import {
     type ProductionSummary,
     type ProductionTone,
 } from '@/lib/admin/production-status';
-import { STATUS_TEXT_CLASSES } from '../ui/status-tones';
+import { STATUS_BORDER_CLASSES, STATUS_TEXT_CLASSES } from '../ui/status-tones';
 
 const CACHE_MAX_AGE_MS = 60_000;
 
 const TONE_CLASSES: Record<ProductionTone, string> = {
-    success: `border-emerald-500/40 ${STATUS_TEXT_CLASSES.success}`,
+    success: `${STATUS_BORDER_CLASSES.success} ${STATUS_TEXT_CLASSES.success}`,
     pending: 'border-mp-accent/40 text-mp-accent-strong',
-    warning: `border-amber-500/40 ${STATUS_TEXT_CLASSES.warning}`,
-    danger: `border-mp-astro-red/50 ${STATUS_TEXT_CLASSES.danger}`,
+    warning: `${STATUS_BORDER_CLASSES.warning} ${STATUS_TEXT_CLASSES.warning}`,
+    danger: `${STATUS_BORDER_CLASSES.danger} ${STATUS_TEXT_CLASSES.danger}`,
 };
 
 interface Props {
