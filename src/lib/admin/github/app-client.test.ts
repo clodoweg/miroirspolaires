@@ -25,6 +25,8 @@ describe('createAppJwt', () => {
 });
 
 describe('GitHubAppClient', () => {
+    const sleep = vi.fn(async () => {});
+
     function makeClient(fetchImpl: typeof fetch, now = () => NOW_MS) {
         return new GitHubAppClient({
             appId: '123',
@@ -34,8 +36,11 @@ describe('GitHubAppClient', () => {
             repo: 'miroirs polaires',
             fetchImpl,
             now,
+            sleep,
         });
     }
+
+    const tokenResponse = () => Response.json({ token: 't', expires_at: new Date(NOW_MS + 3600_000).toISOString() });
 
     it('obtient, met en cache puis renouvelle le jeton d’installation', async () => {
         let clock = NOW_MS;
@@ -79,5 +84,41 @@ describe('GitHubAppClient', () => {
     it('lève une GitHubApiError si GitHub refuse le jeton', async () => {
         const client = makeClient(vi.fn(async () => new Response('{}', { status: 401 })) as unknown as typeof fetch);
         await expect(client.getInstallationToken()).rejects.toBeInstanceOf(GitHubApiError);
+    });
+
+    it('retente le jeton après une indisponibilité passagère de GitHub', async () => {
+        const statuses = [503, 502];
+        const fetchImpl = vi.fn(async () => {
+            const status = statuses.shift();
+            return status ? new Response('', { status }) : tokenResponse();
+        }) as unknown as typeof fetch;
+        await expect(makeClient(fetchImpl).getInstallationToken()).resolves.toBe('t');
+        expect(fetchImpl).toHaveBeenCalledTimes(3);
+        expect(sleep).toHaveBeenLastCalledWith(1000);
+    });
+
+    it('abandonne après trois réponses 503 et ne retente pas un refus', async () => {
+        const unavailable = vi.fn(async () => new Response('', { status: 503 })) as unknown as typeof fetch;
+        await expect(makeClient(unavailable).getInstallationToken()).rejects.toMatchObject({ status: 503 });
+        expect(unavailable).toHaveBeenCalledTimes(3);
+
+        const refused = vi.fn(async () => new Response('', { status: 401 })) as unknown as typeof fetch;
+        await expect(makeClient(refused).getInstallationToken()).rejects.toMatchObject({ status: 401 });
+        expect(refused).toHaveBeenCalledTimes(1);
+    });
+
+    it('retente une lecture mais jamais une écriture', async () => {
+        const answers: Record<string, number[]> = { GET: [503], PUT: [503] };
+        const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            if (String(input).endsWith('/access_tokens')) return tokenResponse();
+            const status = answers[init?.method ?? 'GET'].shift() ?? 200;
+            return new Response('', { status });
+        }) as unknown as typeof fetch;
+        const client = makeClient(fetchImpl);
+        expect((await client.request('/lecture')).status).toBe(200);
+        expect((await client.request('/ecriture', { method: 'PUT', body: '{}' })).status).toBe(503);
+        const paths = vi.mocked(fetchImpl).mock.calls.map(([url]) => String(url).replace('https://api.github.com', ''));
+        expect(paths.filter((path) => path === '/lecture')).toHaveLength(2);
+        expect(paths.filter((path) => path === '/ecriture')).toHaveLength(1);
     });
 });
