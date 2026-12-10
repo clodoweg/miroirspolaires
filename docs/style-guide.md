@@ -44,6 +44,21 @@ Toujours passer par les classes `mp-*` ; l'opacité Tailwind fonctionne (`bg-mp-
 
 `border-mp-accent` est l'accent **plein**, pas la bordure à 30 %.
 
+### Teintes de domaine (tableau de bord de l'admin)
+
+Une teinte fixe par domaine, sur la pastille du titre des cartes, les tuiles de chiffres clés et les séries des graphiques (`src/components/Admin/dashboard/`). Validées pour la séparation sous daltonisme (deutéranopie, protanopie, tritanopie) dans les deux thèmes, dans cet ordre de voisinage ; en thème clair, certaines restent sous 3:1 sur le blanc, d'où la valeur toujours écrite à côté et le tableau « Données » sous chaque graphique. Le texte ne prend jamais ces teintes, et elles ne servent jamais d'état (succès, alerte) : les états passent par `status-tones.ts`.
+
+| Classe | Clair | Sombre | Domaine |
+|---|---|---|---|
+| `bg-mp-domain-shop` | `#257DE0` | `#338CED` | Boutique |
+| `bg-mp-domain-newsletter` | `#F47230` | `#E76624` | Lettre d'information |
+| `bg-mp-domain-voyages` | `#00B894` | `#00A888` | Voyages |
+| `bg-mp-domain-astro` | `#F2A600` | `#D28E05` | Astrophotos |
+| `bg-mp-domain-audience` | `#EE7FAC` | `#E24D8B` | Audience (Umami) |
+| `bg-mp-domain-blog` | `#6A4CE2` | `#9887EF` | Articles, Publications |
+
+Le Système n'a pas de teinte (`bg-mp-text-muted`) : ses chiffres sont des états.
+
 Une classe `mp-*` inconnue (ex. `bg-mp-background-secondary`, `text-mp-accent-red`) ne génère aucun CSS et ne provoque aucune erreur : vérifier le nom dans `tailwind.config.mjs`.
 
 ## Typographie

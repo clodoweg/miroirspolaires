@@ -10,6 +10,7 @@
  */
 import { resolveBackupBucket } from './backups';
 import { isRedeployConfigured } from './production-redeploy';
+import { resolveUmamiConfig } from './umami-client';
 
 /** Fonctions dont la configuration est vérifiée. */
 export type ConfigurableFeatureId =
@@ -19,7 +20,8 @@ export type ConfigurableFeatureId =
     | 'backups'
     | 'production-redeploy'
     | 'worker-cache-purge'
-    | 'cdn-cache-purge';
+    | 'cdn-cache-purge'
+    | 'audience';
 
 export interface FeatureConfiguration {
     id: ConfigurableFeatureId;
@@ -59,6 +61,7 @@ function missing(env: Env, requirements: readonly Requirement[]): string[] {
  */
 export function collectConfigurationStatus(env: Env = process.env): FeatureConfiguration[] {
     const backupTarget = resolveBackupBucket(env);
+    const umami = resolveUmamiConfig(env);
     return [
         {
             id: 'shop-email',
@@ -117,6 +120,13 @@ export function collectConfigurationStatus(env: Env = process.env): FeatureConfi
             href: '/admin/infra/cache',
             effect: 'le CDN garde l’ancienne image jusqu’à expiration',
             missingVariables: missing(env, ['CLOUDFLARE_ZONE_ID', 'CLOUDFLARE_API_TOKEN', 'PUBLIC_R2_URL']),
+        },
+        {
+            id: 'audience',
+            label: 'Audience (Umami)',
+            href: '/admin',
+            effect: 'pas de carte Audience sur le tableau de bord',
+            missingVariables: 'missingVariables' in umami ? umami.missingVariables : [],
         },
     ];
 }

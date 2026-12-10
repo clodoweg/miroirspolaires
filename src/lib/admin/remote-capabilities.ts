@@ -47,6 +47,7 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'GET', pattern: /^\/api\/admin\/seo\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/todo\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/dashboard\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/dashboard\/metrics\/?$/ },
     // POURQUOI : vidéos lues et écrites par `videos-files.ts` (lecteur et écrivain de contenu, vignette par commit).
     { method: 'GET', pattern: /^\/api\/admin\/videos\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/videos\/?$/ },

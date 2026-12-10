@@ -24,6 +24,9 @@ const COMPLETE_ENV = {
     CLOUDFLARE_ZONE_ID: 'zone',
     CLOUDFLARE_API_TOKEN: 'token',
     PUBLIC_R2_URL: 'https://images.example.org',
+    UMAMI_API_KEY: 'umami_cle',
+    PUBLIC_UMAMI_SCRIPT_URL: 'https://stats.example.org/script.js',
+    PUBLIC_UMAMI_WEBSITE_ID: 'site',
 };
 
 function missingById(env: Record<string, string | undefined>) {
@@ -46,6 +49,11 @@ describe('collectConfigurationStatus', () => {
             'NEWSLETTER_EMAIL_FROM (ou SHOP_EMAIL_FROM)',
         ]);
         expect(missing['backups']).toContain('R2_BACKUP_BUCKET_NAME');
+        expect(missing['audience']).toEqual([
+            'UMAMI_API_KEY',
+            'UMAMI_API_URL (ou PUBLIC_UMAMI_SCRIPT_URL)',
+            'UMAMI_WEBSITE_ID (ou PUBLIC_UMAMI_WEBSITE_ID)',
+        ]);
         expect(missing['production-redeploy']).toEqual(['VERCEL_PRODUCTION_DEPLOY_HOOK']);
         expect(missing['shop-email']).toEqual([
             'RESEND_API_KEY',
