@@ -21,7 +21,7 @@ if (!isAdminGranted(Astro.locals)) {
     active="shop-orders"
 >
     <ShopOrdersPanel client:only="react">
-        <AdminHelp bare summary="ce qu'il reste à envoyer ou à remettre">
+        <AdminHelp>
             <h3>D'où viennent les commandes</h3>
             <p>
                 Elles s'ajoutent toutes seules dès que le paiement Stripe est terminé (webhook Stripe, et en secours la

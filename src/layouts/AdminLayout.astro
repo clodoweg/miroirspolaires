@@ -13,12 +13,15 @@
  *     <BlogEditor client:only="react" />
  *   </AdminLayout>
  *
- * `heading` : affiche le titre de la page (pour les pages sans panneau qui porte déjà son propre titre).
+ * L'en-tête de page (`PageHeader`) est rendu par chaque page ou son panneau ; une page indisponible dans le mode
+ * courant garde le sien, suivi de l'explication.
  * POURQUOI une barre du haut de la hauteur de `navbar` (56 px) : les éditeurs et le tiroir des réglages se calent
  * encore sur `top-navbar` et `top-16`.
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import AdminSidebar from "@/components/Admin/AdminSidebar.astro";
+import PageHeader from "@/components/Admin/PageHeader";
+import Callout from "@/components/Admin/ui/Callout";
 import AdminThemeButton from "@/components/Admin/shell/AdminThemeButton.astro";
 import AdminActivityCenter from "@/components/Admin/shell/AdminActivityCenter";
 import AdminProductionStatus from "@/components/Admin/shell/AdminProductionStatus";
@@ -32,7 +35,6 @@ import { getShopMode, isStripeConfigured } from "@/lib/shop/shop-mode";
 import {
     getAdminGroupTabs,
     getAdminPage,
-    getAdminPageTitle,
     getAdminSectionOf,
     isAdminPageAvailable,
     type AdminPageId,
@@ -42,11 +44,9 @@ interface Props {
     title: string;
     description: string;
     active?: AdminPageId;
-    /** Affiche le libellé de la page en titre (pages sans panneau titré). */
-    heading?: boolean;
 }
 
-const { title, description, active = "dashboard", heading = false } = Astro.props;
+const { title, description, active = "dashboard" } = Astro.props;
 
 const adminAccess = Astro.locals.adminAccess;
 const remoteSession = adminAccess?.mode === "remote" ? adminAccess.session : null;
@@ -60,10 +60,11 @@ const paletteItems = buildPalettePageItems(mode);
 // POURQUOI : une page dont les panneaux exigent le disque ou `spawn` (ou, en local, une page propre à l'admin
 // distant) afficherait des erreurs ; on la remplace par une explication.
 const isUnavailable = !isAdminPageAvailable(page, mode);
+const unavailableTitle = mode === "remote" ? "Page réservée à l’admin local" : "Page réservée à l’admin distant";
 const unavailableMessage =
     mode === "remote"
-        ? "Cette page n’est pas encore disponible sur l’admin distant. Elle reste utilisable en npm run dev."
-        : "Cette page n’existe que sur l’admin distant (Preview de la branche dev).";
+        ? "Elle lit le disque ou lance des scripts sur ta machine : ouvre-la en npm run dev."
+        : "Elle agit sur GitHub et la Preview de la branche dev : ouvre-la sur l’admin distant.";
 const environmentLabel = mode === "remote" ? `distant · ${contentBranch}` : "local";
 const environmentHint =
     mode === "remote"
@@ -244,18 +245,13 @@ const searchButtonClass =
         )}
 
         <main class="admin-main w-full px-4 py-6 md:px-6">
-            {heading && !isUnavailable && (
-                <div class="mb-6">
-                    <h1 class="font-serif text-2xl font-light text-mp-text-heading md:text-3xl">
-                        {getAdminPageTitle(page)}
-                    </h1>
-                    <p class="text-mp-text-muted">{page.description}</p>
-                </div>
-            )}
             {isUnavailable ? (
-                <p class="rounded-md border border-mp-border px-4 py-6 text-center text-mp-text-muted">
-                    {unavailableMessage}
-                </p>
+                <>
+                    <div class="mb-6">
+                        <PageHeader page={active} />
+                    </div>
+                    <Callout title={unavailableTitle}>{unavailableMessage}</Callout>
+                </>
             ) : (
                 <slot />
             )}

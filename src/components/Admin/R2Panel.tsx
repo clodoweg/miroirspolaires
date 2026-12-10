@@ -86,7 +86,7 @@ export function describeCoherence(local: CategoryStats): FolderRow['coherence'] 
 /**
  * Section de synchronisation locale.
  *
- * @param props.refreshKey - Incrémenté par le bouton « Actualiser » de la page pour relire l'état.
+ * @param props.refreshKey - Incrémenté quand la page se recharge (`useAutoRefresh`) pour relire l'état.
  * @returns La carte de synchronisation et le tableau des dossiers.
  */
 export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {

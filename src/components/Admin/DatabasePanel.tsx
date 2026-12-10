@@ -5,9 +5,10 @@
  * GitHub Actions sur l'admin distant). Le contenu des pages de tables est décrit dans `database/DatasetDetails.tsx`.
  */
 import { useEffect, useState, useMemo, type ReactNode } from 'react';
-import { Play, RotateCw } from 'lucide-react';
+import { Play } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import ScriptConsole from './ScriptConsole';
 import CatalogueSnapshotsSection from './CatalogueSnapshotsSection';
 import { useToast } from './Toast';
@@ -186,7 +187,8 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
 
     const fetchStats = async () => {
         try {
-            const res = await fetch('/api/admin/database/stats');
+            // POURQUOI : la page Catalogues ne lit que les instantanés versionnés, sans dépendre de Turso.
+            const res = await fetch(`/api/admin/database/stats${view === 'catalogues' ? '?part=catalogues' : ''}`);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = (await res.json()) as DBStats;
             setStats(data);
@@ -226,6 +228,8 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
         }
         fetchStats();
     }, []);
+
+    useAutoRefresh(fetchStats);
 
     // Polling si une importation est en cours pour rafraîchir en temps réel
     useEffect(() => {
@@ -378,16 +382,14 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
 
     const page = VIEW_PAGES[view];
     const isBusy = activeScript !== null;
-    const refreshButton = (
+    const retryButton = (
         <AdminButton
-            variant="ghost"
             onClick={() => {
                 setLoading(true);
                 void fetchStats();
             }}
         >
-            <RotateCw className="h-4 w-4" aria-hidden="true" />
-            Actualiser
+            Réessayer
         </AdminButton>
     );
 
@@ -406,8 +408,15 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
         return (
             <div className="flex flex-col gap-6 pb-12">
                 <PageHeader page={page} />
-                <Callout tone="danger" title="Statistiques indisponibles" action={refreshButton}>
-                    La base Turso n’a pas répondu. Le détail est dans la notification d’erreur.
+                <Callout
+                    tone="danger"
+                    title={view === 'catalogues' ? 'Instantanés illisibles' : 'Statistiques indisponibles'}
+                    action={retryButton}
+                >
+                    {view === 'catalogues'
+                        ? 'Les fichiers de src/data/catalogues/ n’ont pas pu être lus.'
+                        : 'La base Turso n’a pas répondu.'}{' '}
+                    Le détail est dans la notification d’erreur.
                 </Callout>
             </div>
         );
@@ -510,7 +519,6 @@ function DatabasePanelInner({ view, remote }: { view: DatabaseView; remote: bool
             <PageHeader
                 page={page}
                 meta={remote ? <StatusBadge tone="neutral">scripts dans GitHub Actions</StatusBadge> : undefined}
-                actions={refreshButton}
             />
 
             {remote && remoteJobs.data && (

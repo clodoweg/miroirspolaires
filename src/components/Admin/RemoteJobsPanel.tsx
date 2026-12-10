@@ -9,10 +9,11 @@
  * transite par Turso.
  */
 import { useState } from 'react';
-import { Loader2, Play, RefreshCw } from 'lucide-react';
+import { Loader2, Play } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import RemoteJobHistory from './RemoteJobHistory';
 import ScriptOptionsForm, { previewScriptArgs } from './ScriptOptionsForm';
 import { useToast } from './Toast';
@@ -34,6 +35,7 @@ function RemoteJobsPanelInner() {
     const toast = useToast();
     const confirm = useConfirm();
     const { data, loadError, refresh, selectedJob, logs, selectJob, launch, cancel } = useRemoteJobs();
+    useAutoRefresh(refresh);
     const [busy, setBusy] = useState(false);
 
     const [optionValues, setOptionValues] = useState<Record<string, ScriptOptionValues>>({});
@@ -69,18 +71,7 @@ function RemoteJobsPanelInner() {
         if (error) toast.error(error, { title: 'Annulation impossible' });
     };
 
-    const header = (
-        <PageHeader
-            page="scripts"
-            meta={<StatusBadge tone="muted">GitHub Actions, sur dev</StatusBadge>}
-            actions={
-                <AdminButton onClick={() => void refresh()}>
-                    <RefreshCw className="h-4 w-4" aria-hidden />
-                    Actualiser
-                </AdminButton>
-            }
-        />
-    );
+    const header = <PageHeader page="scripts" meta={<StatusBadge tone="muted">GitHub Actions, sur dev</StatusBadge>} />;
 
     if (loadError) {
         return (

@@ -15,6 +15,7 @@ import Field from './editor/Field';
 import { withAdminProviders } from './editor/withAdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
 import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
@@ -96,6 +97,8 @@ function VideosPanelInner({ remote }: Props) {
     useEffect(() => {
         void load();
     }, [load]);
+    // POURQUOI : pas de rechargement pendant qu'une fiche est ouverte, il écraserait la saisie.
+    useAutoRefresh(load, { enabled: selected === null });
 
     const rows = useMemo(() => {
         const query = normalizeForSearch(search.trim());
@@ -162,17 +165,11 @@ function VideosPanelInner({ remote }: Props) {
         <div className="space-y-6">
             <PageHeader
                 page="videos"
-                meta={<span className="font-mono text-sm text-mp-text-muted">{videos.length} vidéos</span>}
                 actions={
-                    <>
-                        <AdminButton variant="ghost" onClick={() => void load()} disabled={loading}>
-                            {loading ? 'Chargement…' : 'Actualiser'}
-                        </AdminButton>
-                        <AdminButton variant="primary" onClick={() => setSelected(NEW_VIDEO)}>
-                            <Plus className="h-4 w-4" aria-hidden="true" />
-                            Nouvelle vidéo
-                        </AdminButton>
-                    </>
+                    <AdminButton variant="primary" onClick={() => setSelected(NEW_VIDEO)}>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Nouvelle vidéo
+                    </AdminButton>
                 }
             />
 

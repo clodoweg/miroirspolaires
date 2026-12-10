@@ -96,7 +96,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
         pages: [
             {
                 id: 'astrophotos',
-                label: "Vue d'ensemble",
+                label: 'Catalogue',
                 group: 'Astrophotos',
                 href: '/admin/astrophotos',
                 description: 'Catalogue des astrophotos, complétude et fiches.',
@@ -236,7 +236,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
         pages: [
             {
                 id: 'database',
-                label: "Vue d'ensemble",
+                label: 'État des données',
                 href: '/admin/donnees',
                 description: 'Tables Turso et instantanés de catalogues : volumes et dernières mises à jour.',
                 availability: 'both',

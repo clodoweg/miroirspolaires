@@ -13,9 +13,10 @@
  */
 
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
-import { RefreshCw, RotateCw, Zap } from 'lucide-react';
+import { RotateCw, Zap } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
@@ -113,6 +114,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
             setLoading(false);
         }
     }, [toast]);
+    useAutoRefresh(fetchStatus);
 
     useEffect(() => {
         const saved = remote ? null : sessionStorage.getItem('script-console-cache');
@@ -237,12 +239,6 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                             worker injoignable
                         </StatusBadge>
                     ))
-                }
-                actions={
-                    <AdminButton onClick={() => void fetchStatus()} disabled={loading}>
-                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-                        Actualiser
-                    </AdminButton>
                 }
             />
 

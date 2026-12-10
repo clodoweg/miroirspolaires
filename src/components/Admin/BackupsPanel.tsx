@@ -7,11 +7,11 @@
  * distant. La restauration reste en ligne de commande (`scripts/db/restore-db.mjs`) : elle est destructive.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
 import type { BackupStatus } from '@/lib/admin/backups';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import RemoteJobHistory from './RemoteJobHistory';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
@@ -93,6 +93,7 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
     useEffect(() => {
         void fetchStatus();
     }, [fetchStatus]);
+    useAutoRefresh(fetchStatus);
 
     // POURQUOI : relire le bucket quand le dernier job distant se termine, pour y voir la nouvelle sauvegarde.
     const latestJob = remoteJobs.data?.jobs[0];
@@ -141,18 +142,6 @@ function BackupsPanelInner({ remote }: { remote: boolean }) {
                     )
                 }
                 help={<BackupsHelp />}
-                actions={
-                    <AdminButton
-                        onClick={() => {
-                            setLoading(true);
-                            void fetchStatus();
-                        }}
-                        disabled={loading}
-                    >
-                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-                        Actualiser
-                    </AdminButton>
-                }
             />
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -327,7 +316,7 @@ function StatusSection({
                     ]}
                     rows={backups}
                     getRowId={(backup) => backup.key}
-                    empty={<p className="text-sm text-mp-text-muted">Aucune sauvegarde dans le bucket.</p>}
+                    empty="Aucune sauvegarde dans le bucket."
                 />
             </Card>
         </>

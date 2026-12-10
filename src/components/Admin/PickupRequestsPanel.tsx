@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -121,6 +122,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
     const reload = () => {
         void fetchPickupRequests(mode).then(applyResult);
     };
+    useAutoRefresh(reload);
 
     const counts = useMemo(() => {
         const list = requests ?? [];
@@ -235,11 +237,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
 
     return (
         <div className="flex flex-col gap-6">
-            <PageHeader
-                page="shop-pickup"
-                help={children}
-                actions={<AdminButton onClick={reload}>Actualiser</AdminButton>}
-            />
+            <PageHeader page="shop-pickup" help={children} />
 
             {missingConfig.length > 0 && (
                 <Callout tone="warning" title="Configuration e-mail incomplète sur ce déploiement">
@@ -287,7 +285,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         onRowSelect={(request) => setSelectedId(request.id)}
                         selectedId={selectedId}
                         rowLabel={(request) => `Ouvrir la demande de ${request.name}`}
-                        empty={<p className="text-sm text-mp-text-muted">Aucune demande dans cet onglet.</p>}
+                        empty="Aucune demande dans cet onglet."
                     />
                 )
             )}

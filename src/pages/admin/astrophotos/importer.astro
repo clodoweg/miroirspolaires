@@ -19,11 +19,11 @@ const isLocal = isLocalAdmin(Astro.locals);
     title="Admin · Astrophotos · Importer"
     description="Mise à jour des astrophotos depuis AstroBin."
     active="astro-import"
-    heading
 >
-    {
-        // POURQUOI : le rappel lance un script local ; à distance, le job génère lui-même les versions web.
-        isLocal && <WebImagesReminder scope="astro" client:only="react" />
-    }
-    <AstroImportPanel client:only="react" remote={!isLocal} />
+    <AstroImportPanel client:only="react" remote={!isLocal}>
+        {
+            // POURQUOI : le rappel lance un script local ; à distance, le job génère lui-même les versions web.
+            isLocal && <WebImagesReminder slot="notices" scope="astro" client:only="react" />
+        }
+    </AstroImportPanel>
 </AdminLayout>

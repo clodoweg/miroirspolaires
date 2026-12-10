@@ -9,17 +9,25 @@
  *    suivi du job et de son journal (`useRemoteJobs`). Le scrape fait partie du job. Un second bouton redessine
  *    seulement les calques d'annotations (`update-annotations-ci`, case `--all`), sans retélécharger les photos.
  *
+ * Le gabarit est celui de toutes les pages : `PageHeader` en tête, et les explications permanentes (scrape préalable,
+ * étapes du script, suite du travail) dans son « Mode d'emploi ».
+ *
  * POURQUOI une case plutôt que deux boutons : « Tout recopier » n'est que la même mise à jour avec une option,
  * à cocher après avoir retraité des photos sur AstroBin ; deux boutons laissaient croire à deux workflows.
  */
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Loader2, RefreshCw } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
+import PageHeader from './PageHeader';
 import RemoteJobHistory from './RemoteJobHistory';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { useRemoteJobs } from './useRemoteJobs';
+import AdminButton from './ui/AdminButton';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import HelpText from './ui/HelpText';
 import { WEB_IMAGES_CHANGED_EVENT } from './WebImagesReminder';
 
 /** Entrées de `SCRIPTS` lancées par ce panneau à distance. */
@@ -28,31 +36,27 @@ export const ASTRO_IMPORT_JOB_IDS = ['update-photos-ci', 'update-photos-ci-force
 const LOCAL_SCRIPT_ID = 'update-photos';
 const PANEL_ID = 'astro-import';
 
-const IMPORT_STEPS = [
-    'Import du CSV, du HTML et des médias absents ou modifiés',
-    'Déplacement des photos dont l’année a changé',
-    'Miniatures, alts (depuis le CSV), fiches techniques et descriptions Wikipedia',
-    'Envoi sur R2 (absents ou modifiés, rien n’est supprimé)',
-    'Dimensions et versions web',
-];
-
 interface Props {
     /** Admin distant : le panneau lance un job GitHub Actions au lieu d'un script local. */
     remote: boolean;
+    /** Rappels placés sous l'en-tête (slot `notices` de la page Astro). */
+    notices?: ReactNode;
 }
 
 /**
  * Panneau d'import, avec ses propres fournisseurs (îlot autonome).
  *
  * @param props.remote - Mode de l'admin.
+ * @param props.notices - Rappels affichés sous l'en-tête.
  * @returns Le panneau.
  */
-export default function AstroImportPanel({ remote }: Props) {
+export default function AstroImportPanel({ remote, notices }: Props) {
     return (
         <AdminProviders>
             <div className="flex flex-col gap-6">
+                <PageHeader page="astro-import" help={<ImportHelp remote={remote} />} />
+                {notices}
                 {remote ? <RemoteImport /> : <LocalImport />}
-                <NextSteps remote={remote} />
             </div>
         </AdminProviders>
     );
@@ -76,8 +80,8 @@ function OptionCheckbox({
     const id = useId();
     return (
         <div
-            className={`flex flex-col gap-2 rounded-xl border p-4 ${
-                checked && warning ? 'border-mp-astro-red/50' : 'border-mp-glass-border'
+            className={`flex flex-col gap-2 rounded-lg border p-4 ${
+                checked && warning ? 'border-mp-astro-red/50' : 'border-mp-border'
             }`}
         >
             <label htmlFor={id} className="flex min-h-touch cursor-pointer items-center gap-3">
@@ -120,7 +124,7 @@ function RefreshIdsField({
 }) {
     const id = useId();
     return (
-        <div className="flex flex-col gap-2 rounded-xl border border-mp-glass-border p-4">
+        <div className="flex flex-col gap-2 rounded-lg border border-mp-border p-4">
             <label htmlFor={id} className="flex flex-wrap items-center gap-3">
                 <code className="font-mono text-sm text-mp-accent-strong">--refresh-ids</code>
                 <span className="text-sm text-mp-text-primary">Photos retraitées (ID AstroBin)</span>
@@ -144,19 +148,6 @@ function RefreshIdsField({
     );
 }
 
-function StepsList({ firstStep }: { firstStep: string }) {
-    return (
-        <ol className="grid list-decimal gap-1 pl-5 text-sm text-mp-text-secondary md:grid-cols-2">
-            {[firstStep, ...IMPORT_STEPS].map((step) => (
-                <li key={step}>{step}</li>
-            ))}
-        </ol>
-    );
-}
-
-const primaryButtonClass =
-    'inline-flex min-h-touch items-center justify-center gap-2 rounded-md bg-mp-accent-strong px-5 text-sm font-semibold text-mp-bg transition-opacity hover:opacity-90 disabled:opacity-50';
-
 function LocalImport() {
     const toast = useToast();
     const confirm = useConfirm();
@@ -179,15 +170,10 @@ function LocalImport() {
     };
 
     return (
-        <section className="flex flex-col gap-4 rounded-xl border border-mp-border-accent bg-mp-accent/5 p-5">
-            <h2 className="font-serif text-xl font-light text-mp-text-heading">Mettre à jour les photos</h2>
-            <div className="flex flex-col gap-1 text-sm text-mp-text-secondary">
-                <p>Avant, dans le dépôt astrobin, à la main :</p>
-                <code className="self-start rounded bg-mp-ui-black/40 px-2 py-1 font-mono text-mp-text-primary">
-                    python3 scrape_astrobin.py --incremental
-                </code>
-            </div>
-            <StepsList firstStep="Import depuis le dépôt astrobin voisin" />
+        <Card title="Mettre à jour les photos">
+            <p className="text-sm text-mp-text-secondary">
+                Le scrape AstroBin se lance d’abord à la main, dans le dépôt astrobin (voir le mode d’emploi).
+            </p>
             <OptionCheckbox
                 flag="--dry-run"
                 label="Simulation"
@@ -196,14 +182,14 @@ function LocalImport() {
                 onChange={setDryRun}
             />
             <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={() => void start()} disabled={isRunning} className={primaryButtonClass}>
+                <AdminButton variant="primary" onClick={() => void start()} disabled={isRunning}>
                     <RefreshCw
                         className={`h-4 w-4 ${isRunning ? 'motion-safe:animate-spin' : ''}`}
                         aria-hidden="true"
                     />
                     {dryRun ? 'Simuler la mise à jour' : 'Mettre à jour les photos'}
-                </button>
-                <code className="font-mono text-xs text-mp-text-body">
+                </AdminButton>
+                <code className="font-mono text-xs text-mp-text-muted">
                     node scripts/pipeline/update-photos.mjs{dryRun ? ' --dry-run' : ''}
                 </code>
             </div>
@@ -218,11 +204,11 @@ function LocalImport() {
                         // POURQUOI : le rappel des versions web est un îlot séparé, à rafraîchir lui aussi.
                         window.dispatchEvent(new Event(WEB_IMAGES_CHANGED_EVENT));
                         if (code === 0) {
-                            toast.success('Pensez à committer les fichiers listés dans la console.', {
+                            toast.success('Committe les fichiers listés dans la console.', {
                                 title: 'Photos à jour',
                             });
                         } else {
-                            toast.error('Voir le détail dans la console.', { title: 'Mise à jour incomplète' });
+                            toast.error('Le détail est dans la console.', { title: 'Mise à jour incomplète' });
                         }
                     }}
                     onClose={() => {
@@ -231,7 +217,7 @@ function LocalImport() {
                     }}
                 />
             )}
-        </section>
+        </Card>
     );
 }
 
@@ -303,11 +289,17 @@ function RemoteImport() {
         if (error) toast.error(error, { title: 'Annulation impossible' });
     };
 
-    if (loadError) return <p className="text-sm text-red-700 dark:text-red-400">Chargement impossible : {loadError}</p>;
+    if (loadError) {
+        return (
+            <Callout tone="danger" title="Chargement impossible">
+                {loadError}
+            </Callout>
+        );
+    }
     if (!data) {
         return (
             <p className="flex items-center gap-2 text-sm text-mp-text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" /> Chargement…
+                <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Chargement…
             </p>
         );
     }
@@ -316,13 +308,7 @@ function RemoteImport() {
 
     return (
         <>
-            <section className="flex flex-col gap-4 rounded-xl border border-mp-border-accent bg-mp-accent/5 p-5">
-                <h2 className="font-serif text-xl font-light text-mp-text-heading">Mettre à jour les photos</h2>
-                <p className="text-sm text-mp-text-secondary">
-                    Tout se fait dans GitHub Actions ; le CSV et les manifestes sont committés sur dev si le job
-                    réussit.
-                </p>
-                <StepsList firstStep="Scrape AstroBin (photos absentes de R2)" />
+            <Card title="Mettre à jour les photos">
                 <OptionCheckbox
                     flag="--force-media"
                     label="Tout recopier depuis AstroBin"
@@ -341,18 +327,21 @@ function RemoteImport() {
                     checked={astrobinAnnotations}
                     onChange={setAstrobinAnnotations}
                 />
-                {data.error && <p className="text-sm text-red-700 dark:text-red-400">{data.error}</p>}
+                {data.error && (
+                    <Callout tone="danger" title="Lancement indisponible">
+                        {data.error}
+                    </Callout>
+                )}
                 <div className="flex flex-wrap items-center gap-3">
-                    <button
-                        type="button"
+                    <AdminButton
+                        variant="primary"
                         onClick={() => void start()}
                         disabled={busy || hasActiveJob || Boolean(data.error) || (!forceMedia && hasInvalidIds)}
-                        className={primaryButtonClass}
                     >
                         <RefreshCw className="h-4 w-4" aria-hidden="true" />
                         {forceMedia ? 'Tout recopier (30 min à 1 h)' : 'Mettre à jour les photos'}
-                    </button>
-                    <code className="font-mono text-xs text-mp-text-body">
+                    </AdminButton>
+                    <code className="font-mono text-xs text-mp-text-muted">
                         update-photos.mjs --ci{forceMedia ? ' --force-media' : ''}
                         {!forceMedia && refreshIds && refreshIds.length > 0
                             ? ` --refresh-ids=${refreshIds.join(',')}`
@@ -361,9 +350,8 @@ function RemoteImport() {
                     </code>
                     {hasActiveJob && <span className="text-sm text-mp-text-muted">Un import est déjà en cours.</span>}
                 </div>
-            </section>
-            <section className="flex flex-col gap-4 rounded-xl border border-mp-glass-border p-5">
-                <h2 className="font-serif text-xl font-light text-mp-text-heading">Redessiner les annotations</h2>
+            </Card>
+            <Card title="Redessiner les annotations">
                 <p className="text-sm text-mp-text-secondary">
                     Seulement les calques d’annotations, sans retélécharger les photos : utile après un import où
                     nova.astrometry.net a refusé des requêtes. Le résultat de chaque photo apparaît dans la colonne «
@@ -384,21 +372,19 @@ function RemoteImport() {
                     onChange={setRedrawAll}
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                    <button
-                        type="button"
+                    <AdminButton
                         onClick={() => void startAnnotations()}
                         disabled={busy || hasActiveJob || Boolean(data.error)}
-                        className={primaryButtonClass}
                     >
                         <RefreshCw className="h-4 w-4" aria-hidden="true" />
                         {redrawAll ? 'Redessiner toutes les annotations' : 'Redessiner les annotations manquantes'}
-                    </button>
-                    <code className="font-mono text-xs text-mp-text-body">
+                    </AdminButton>
+                    <code className="font-mono text-xs text-mp-text-muted">
                         update-annotations.mjs{redrawAll ? ' --all' : ''}
                     </code>
                     {hasActiveJob && <span className="text-sm text-mp-text-muted">Un job est déjà en cours.</span>}
                 </div>
-            </section>
+            </Card>
             <RemoteJobHistory
                 title="Derniers imports"
                 jobs={data.jobs}
@@ -412,32 +398,55 @@ function RemoteImport() {
     );
 }
 
-function NextSteps({ remote }: { remote: boolean }) {
+/** Étapes communes du script, après la récupération des données d'AstroBin. */
+const IMPORT_STEPS = [
+    'Import du CSV, du HTML et des médias absents ou modifiés',
+    'Déplacement des photos dont l’année a changé',
+    'Miniatures, alts (depuis le CSV), fiches techniques et descriptions Wikipedia',
+    'Envoi sur R2 (absents ou modifiés, rien n’est supprimé)',
+    'Dimensions et versions web',
+];
+
+function ImportHelp({ remote }: { remote: boolean }) {
     return (
-        <section className="grid gap-4 md:grid-cols-2">
-            <div className="flex flex-col gap-2 rounded-xl border border-mp-glass-border p-4">
-                <h2 className="font-serif text-lg font-light text-mp-text-heading">Ensuite : compléter les textes</h2>
-                <p className="text-sm text-mp-text-secondary">
-                    Le bilan liste les photos incomplètes. Les descriptions SEO s’écrivent dans Claude Code
-                    {remote ? ', sur la branche dev' : ''} :
+        <HelpText>
+            {remote ? (
+                <p>
+                    Tout se fait dans GitHub Actions, scrape AstroBin compris. Si le job réussit, le CSV et les
+                    manifestes sont committés sur dev.
                 </p>
-                <code className="self-start rounded bg-mp-ui-black/40 px-2 py-1 font-mono text-sm text-mp-text-primary">
-                    /generate-seo astro
-                </code>
-            </div>
-            <div className="flex flex-col gap-2 rounded-xl border border-mp-glass-border p-4">
-                <h2 className="font-serif text-lg font-light text-mp-text-heading">Puis : mettre en production</h2>
-                <p className="text-sm text-mp-text-secondary">
-                    {remote
-                        ? 'Le job a déjà committé sur dev : il ne reste qu’à publier.'
-                        : 'Committer le CSV et les fichiers modifiés de src/data/, puis publier.'}
-                </p>
-                {remote && (
-                    <a href="/admin/publication" className="text-sm text-mp-accent-strong underline">
-                        Mise en production
-                    </a>
+            ) : (
+                <>
+                    <h3>Avant : le scrape AstroBin</h3>
+                    <p>Dans le dépôt astrobin voisin, à la main :</p>
+                    <pre>python3 scrape_astrobin.py --incremental</pre>
+                </>
+            )}
+            <h3>Ce que fait la mise à jour</h3>
+            <ol>
+                {[
+                    remote ? 'Scrape AstroBin (photos absentes de R2)' : 'Import depuis le dépôt astrobin voisin',
+                    ...IMPORT_STEPS,
+                ].map((step) => (
+                    <li key={step}>{step}</li>
+                ))}
+            </ol>
+            <h3>Ensuite : compléter les textes</h3>
+            <p>
+                La liste des astrophotos signale les photos incomplètes. Les descriptions SEO s’écrivent dans Claude
+                Code{remote ? ', sur la branche dev' : ''} : <code>/generate-seo astro</code>.
+            </p>
+            <h3>Puis : mettre en production</h3>
+            <p>
+                {remote ? (
+                    <>
+                        Le job a déjà committé sur dev : il ne reste qu’à publier depuis la{' '}
+                        <a href="/admin/publication">mise en production</a>.
+                    </>
+                ) : (
+                    'Committe le CSV et les fichiers modifiés de src/data/, puis publie.'
                 )}
-            </div>
-        </section>
+            </p>
+        </HelpText>
     );
 }

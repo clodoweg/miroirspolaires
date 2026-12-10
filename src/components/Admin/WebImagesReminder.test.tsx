@@ -61,11 +61,12 @@ describe('WebImagesReminder', () => {
     it("n'affiche aucun bouton sur un domaine à jour, même si un autre domaine a des images en attente", async () => {
         mockStatus(mixedStatus);
         render(<WebImagesReminder scope="astro" />);
-        expect(await screen.findByText('Toutes les images (4) ont leurs versions web.')).toBeInTheDocument();
+        await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+        expect(screen.queryByText(/sans version web/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Générer/ })).not.toBeInTheDocument();
     });
 
-    it('confirme quand toutes les images ont leurs versions web', async () => {
+    it("n'affiche rien quand toutes les images ont leurs versions web", async () => {
         mockStatus({
             total: 10,
             pending: 0,
@@ -74,13 +75,14 @@ describe('WebImagesReminder', () => {
             pendingSamples: [],
         });
         render(<WebImagesReminder />);
-        expect(await screen.findByText('Toutes les images (10) ont leurs versions web.')).toBeInTheDocument();
+        await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+        expect(screen.queryByText(/sans version web/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /Générer/ })).not.toBeInTheDocument();
     });
 
     it('indique quand l’état est indisponible', async () => {
         mockStatus({}, false);
         render(<WebImagesReminder />);
-        expect(await screen.findByText(/État des versions web indisponible/)).toBeInTheDocument();
+        expect(await screen.findByText(/État des versions web illisible/)).toBeInTheDocument();
     });
 });

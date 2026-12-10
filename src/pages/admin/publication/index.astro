@@ -6,6 +6,8 @@ import { isAdminGranted, isLocalAdmin } from "@/lib/admin/auth/access";
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import ReleasePanel from "@/components/Admin/ReleasePanel";
 import ProductionRedeployPanel from "@/components/Admin/ProductionRedeployPanel";
+import PageHeader from "@/components/Admin/PageHeader";
+import Callout from "@/components/Admin/ui/Callout";
 
 export const prerender = false;
 
@@ -15,17 +17,16 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Mise en production"
-    description="Publier dev sur le site public."
-    active="publication"
-    heading={isLocal}
->
+<AdminLayout title="Admin · Mise en production" description="Publier dev sur le site public." active="publication">
     {isLocal ? (
-        <p class="text-mp-text-body">
-            En local, la mise en production reste une fusion de <code>dev</code> dans <code>main</code> sur GitHub. Ce
-            bouton est disponible sur l'admin distant.
-        </p>
+        <>
+            <div class="mb-6">
+                <PageHeader page="publication" />
+            </div>
+            <Callout title="Disponible sur l’admin distant">
+                En local, la mise en production reste une fusion de <code>dev</code> dans <code>main</code> sur GitHub.
+            </Callout>
+        </>
     ) : (
         <div class="flex flex-col gap-8">
             <ReleasePanel client:only="react" />

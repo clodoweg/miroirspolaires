@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { copyToClipboard } from './clipboard';
-import { recordActivity, updateActivity } from '@/lib/admin/activity-log';
+import { notifyAdminDataChanged, recordActivity, updateActivity } from '@/lib/admin/activity-log';
 
 interface LogLine {
     kind: 'stdout' | 'stderr' | 'meta';
@@ -112,6 +112,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
             } else {
                 updateActivity(activityId, { tone: 'error', detail: `Échec (exit ${code ?? '?'}).` });
             }
+            notifyAdminDataChanged();
         };
 
         let url = `/api/admin/scripts/run?id=${encodeURIComponent(runId)}`;

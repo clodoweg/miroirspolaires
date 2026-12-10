@@ -12,6 +12,7 @@ import { useConfirm } from './ConfirmDialog';
 import NewsletterSubscribers from './NewsletterSubscribers';
 import PageHeader from './PageHeader';
 import { useToast } from './Toast';
+import { useAutoRefresh } from './useAutoRefresh';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
@@ -110,6 +111,7 @@ function NewsletterInner() {
     const load = useCallback(async () => {
         applyResult(await fetchNewsletterData());
     }, [applyResult]);
+    useAutoRefresh(load);
 
     useEffect(() => {
         let cancelled = false;
@@ -272,11 +274,6 @@ function NewsletterInner() {
                             {data.mode === 'test' ? 'tests seulement' : 'diffusion ouverte'}
                         </StatusBadge>
                     )
-                }
-                actions={
-                    <AdminButton variant="ghost" onClick={() => void load()}>
-                        Actualiser
-                    </AdminButton>
                 }
             />
 

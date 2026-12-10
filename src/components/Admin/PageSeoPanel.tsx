@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
-import { RefreshCw } from 'lucide-react';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -86,8 +85,6 @@ function PageSeoContent({ children }: { children?: ReactNode }) {
         };
     }, [applyResult]);
 
-    const reload = async () => applyResult(await fetchPageSeo());
-
     const save = async (path: string, title: string, description: string): Promise<boolean> => {
         if (!state) return false;
         try {
@@ -114,16 +111,8 @@ function PageSeoContent({ children }: { children?: ReactNode }) {
 
     return (
         <div className="flex flex-col gap-6">
-            <PageHeader
-                page="pages"
-                actions={
-                    <AdminButton onClick={() => void reload()}>
-                        <RefreshCw className="h-4 w-4" aria-hidden />
-                        Actualiser
-                    </AdminButton>
-                }
-            />
-            {children}
+            {/* POURQUOI sans rechargement automatique : chaque carte est un formulaire, le relire effacerait la saisie. */}
+            <PageHeader page="pages" help={children} />
             {loadError && (
                 <Callout tone="danger" title="Chargement impossible">
                     {loadError}

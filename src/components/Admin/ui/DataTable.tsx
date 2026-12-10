@@ -5,6 +5,7 @@
  * Linear. Une ligne cliquable se choisit aussi au clavier : Tab jusqu'à elle, puis Entrée ou Espace.
  */
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import EmptyState from './EmptyState';
 
 export interface DataTableColumn<Row> {
     id: string;
@@ -75,7 +76,11 @@ export default function DataTable<Row>({
         onRowSelect?.(row);
     };
 
-    if (rows.length === 0 && empty) return <>{empty}</>;
+    // POURQUOI : une phrase seule devient un `EmptyState`, pour que toutes les listes vides se ressemblent.
+    if (rows.length === 0) {
+        if (empty === undefined || typeof empty === 'string') return <EmptyState title={empty ?? 'Rien à afficher.'} />;
+        return <>{empty}</>;
+    }
 
     return (
         <div className="overflow-x-auto rounded-lg border border-mp-border">

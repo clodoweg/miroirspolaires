@@ -104,7 +104,9 @@ describe('AdminDashboard', () => {
             '/api/admin/todo': { status: 500, body: { error: 'audit en panne' } },
         });
         render(<AdminDashboard />);
-        expect(await screen.findByText('Non lu : contenus : X')).toBeInTheDocument();
+        expect(await screen.findByText('Une partie du tableau de bord n’a pas pu être lue')).toBeInTheDocument();
+        expect(screen.getByText('Contenus')).toBeInTheDocument();
+        expect(screen.getByText('X')).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: /Commandes à traiter/ })).not.toBeInTheDocument();
         expect(await screen.findByText('Liste indisponible : audit en panne')).toBeInTheDocument();
     });

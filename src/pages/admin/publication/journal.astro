@@ -5,71 +5,30 @@
 import { isAdminGranted, isLocalAdmin } from "@/lib/admin/auth/access";
 import AdminLayout from "@/layouts/AdminLayout.astro";
 import { listAdminActions, type AuditEntry } from "@/lib/admin/audit-log";
-import StatusBadge from "@/components/Admin/ui/StatusBadge";
+import AuditJournalTable from "@/components/Admin/AuditJournalTable";
+import PageHeader from "@/components/Admin/PageHeader";
+import Callout from "@/components/Admin/ui/Callout";
 
 export const prerender = false;
 
 if (!isAdminGranted(Astro.locals)) {
     return new Response("Not Found", { status: 404 });
 }
-const isLocal = isLocalAdmin(Astro.locals);
-const journal: { entries: AuditEntry[]; error?: string } = isLocal ? { entries: [] } : await listAdminActions(200);
-const dateFormat = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "Europe/Paris",
-});
+// POURQUOI : la page n'existe qu'à distance (registre) ; en local, la coque affiche l'explication à sa place.
+const journal: { entries: AuditEntry[]; error?: string } = isLocalAdmin(Astro.locals)
+    ? { entries: [] }
+    : await listAdminActions(200);
 ---
 
-<AdminLayout title="Admin · Journal" description="Écritures faites depuis l'admin distant." active="journal" heading>
-    {isLocal ? (
-        <p class="text-mp-text-body">Le journal ne concerne que l'admin distant ; rien n'est enregistré en local.</p>
-    ) : journal.error ? (
-        <p role="alert" class="text-mp-astro-red">
+<AdminLayout title="Admin · Journal" description="Écritures faites depuis l'admin distant." active="journal">
+    <div class="mb-6">
+        <PageHeader page="journal" />
+    </div>
+    {journal.error ? (
+        <Callout tone="danger" title="Journal illisible">
             {journal.error}
-        </p>
-    ) : journal.entries.length === 0 ? (
-        <p class="text-mp-text-muted">Aucune écriture enregistrée pour l'instant.</p>
+        </Callout>
     ) : (
-        <div class="overflow-x-auto rounded-lg border border-mp-border">
-            <table class="w-full text-left text-sm">
-                <caption class="sr-only">Dernières écritures de l'admin distant</caption>
-                <thead class="bg-mp-bg-secondary text-xs text-mp-text-muted">
-                    <tr>
-                        <th scope="col" class="px-3 py-2 font-medium">
-                            Date
-                        </th>
-                        <th scope="col" class="px-3 py-2 font-medium">
-                            Compte
-                        </th>
-                        <th scope="col" class="px-3 py-2 font-medium">
-                            Action
-                        </th>
-                        <th scope="col" class="px-3 py-2 font-medium">
-                            Résultat
-                        </th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-mp-border">
-                    {journal.entries.map((entry) => (
-                        <tr>
-                            <td class="h-10 px-3 py-1.5 whitespace-nowrap text-mp-text-body">
-                                {dateFormat.format(new Date(entry.at))}
-                            </td>
-                            <td class="px-3 py-1.5 text-mp-text-body">@{entry.actor}</td>
-                            <td class="px-3 py-1.5 font-mono text-xs break-all text-mp-text-body">
-                                {entry.method} {entry.path}
-                            </td>
-                            <td class="px-3 py-1.5">
-                                {/* POURQUOI : le code HTTP seul ne dit rien à l'œil ni au lecteur d'écran ; le libellé porte le sens, la couleur le double. */}
-                                <StatusBadge tone={entry.status < 400 ? "success" : "danger"}>
-                                    {entry.status < 400 ? "réussi" : "refusé"} · {entry.status}
-                                </StatusBadge>
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <AuditJournalTable client:load entries={journal.entries} />
     )}
 </AdminLayout>

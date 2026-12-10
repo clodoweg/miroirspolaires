@@ -14,6 +14,7 @@ import ContentUpdatePanel from "@/components/Admin/ContentUpdatePanel";
 import ContentGapsPanel from "@/components/Admin/ContentGapsPanel";
 import RefreshEntryImagesPanel from "@/components/Admin/RefreshEntryImagesPanel";
 import ContentImagesSteps from "@/components/Admin/ContentImagesSteps.astro";
+import PageHeader from "@/components/Admin/PageHeader";
 
 export const prerender = false;
 
@@ -27,9 +28,12 @@ const isLocal = isLocalAdmin(Astro.locals);
     title="Admin · Blog · Images et textes"
     description="Images et textes du domaine blog."
     active="blog-images"
-    heading
 >
-    <ContentImagesSteps scope="blog" remote={!isLocal} />
+    <div class="mb-6">
+        <PageHeader page="blog-images" client:load>
+            <ContentImagesSteps scope="blog" remote={!isLocal} />
+        </PageHeader>
+    </div>
     {isLocal && (
         <>
             <WebImagesReminder scope="blog" client:only="react" />

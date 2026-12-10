@@ -12,6 +12,7 @@ import AstroAnnotationCell from './AstroAnnotationCell';
 import AstroRefreshButton from './AstroRefreshButton';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
 import { WEB_IMAGES_CHANGED_EVENT } from './WebImagesReminder';
 import Field from './editor/Field';
@@ -125,6 +126,8 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
         window.addEventListener(WEB_IMAGES_CHANGED_EVENT, reload);
         return () => window.removeEventListener(WEB_IMAGES_CHANGED_EVENT, reload);
     }, [load]);
+    // POURQUOI : pas de rechargement pendant qu'une fiche est ouverte, il écraserait la saisie.
+    useAutoRefresh(load, { enabled: selectedId === null });
 
     const searched = useMemo(() => {
         const query = normalizeForSearch(search.trim());
@@ -212,20 +215,14 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
         <div className="flex flex-col gap-5">
             <PageHeader
                 page="astrophotos"
-                meta={<span className="font-mono">{formatInteger(photos.length)} photos</span>}
                 actions={
-                    <>
-                        <AdminButton variant="ghost" onClick={() => void load()} disabled={loading}>
-                            {loading ? 'Lecture…' : 'Actualiser'}
-                        </AdminButton>
-                        <a href="/admin/astrophotos/importer" className={adminButtonClasses('primary')}>
-                            Importer depuis AstroBin
-                        </a>
-                    </>
+                    <a href="/admin/astrophotos/importer" className={adminButtonClasses('primary')}>
+                        Importer depuis AstroBin
+                    </a>
                 }
             />
 
-            {!loading && missingSeo > 0 && (
+            {photos.length > 0 && missingSeo > 0 && (
                 <ClaudeCodeNotice
                     message={`${missingSeo} photo(s) sans description SEO`}
                     commands={['/generate-seo astro']}

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    DATA_CHANGED_EVENT,
+    notifyAdminDataChanged,
     ACTIVITY_EVENT,
     ACTIVITY_STORAGE_KEY,
     MAX_ACTIVITY_ENTRIES,
@@ -119,6 +121,16 @@ describe('notifyJobsChanged', () => {
         notifyJobsChanged();
         window.removeEventListener(JOBS_CHANGE_EVENT, listener);
         expect(window.sessionStorage.getItem(JOBS_CACHE_KEY)).toBeNull();
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('notifyAdminDataChanged', () => {
+    it('prévient les panneaux de la page', () => {
+        const listener = vi.fn();
+        window.addEventListener(DATA_CHANGED_EVENT, listener);
+        notifyAdminDataChanged();
+        window.removeEventListener(DATA_CHANGED_EVENT, listener);
         expect(listener).toHaveBeenCalledTimes(1);
     });
 });

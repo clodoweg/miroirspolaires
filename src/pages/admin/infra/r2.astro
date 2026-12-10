@@ -21,9 +21,10 @@ const isLocal = isLocalAdmin(Astro.locals);
     description="Inventaire du bucket R2, fichiers orphelins et synchronisation des images."
     active="r2"
 >
-    {
-        // POURQUOI : le rappel lance generate-web-images, qui lit src/assets ; à distance, il n'y a pas de disque.
-        isLocal && <WebImagesReminder client:only="react" />
-    }
-    <R2InventoryPanel client:only="react" local={isLocal} />
+    <R2InventoryPanel client:only="react" local={isLocal}>
+        {
+            // POURQUOI : le rappel lance generate-web-images, qui lit src/assets ; à distance, il n'y a pas de disque.
+            isLocal && <WebImagesReminder slot="notices" client:only="react" />
+        }
+    </R2InventoryPanel>
 </AdminLayout>

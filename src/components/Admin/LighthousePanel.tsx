@@ -395,11 +395,7 @@ function LighthousePanelInner({ remote }: { remote: boolean }) {
                             columns={columns}
                             rows={filteredResults}
                             getRowId={(r) => r.path}
-                            empty={
-                                <p className="rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
-                                    Aucune page ne correspond.
-                                </p>
-                            }
+                            empty="Aucune page ne correspond."
                         />
                     </section>
                 </>

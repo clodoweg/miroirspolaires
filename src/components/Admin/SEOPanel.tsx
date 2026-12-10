@@ -7,11 +7,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Play, RefreshCw, Search } from 'lucide-react';
+import { ExternalLink, Play, Search } from 'lucide-react';
 import { formatInteger } from '@/lib/admin/formats';
 import AdminProviders from './AdminProviders';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
@@ -149,6 +150,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
         }
         fetchSeoReport();
     }, [fetchSeoReport]);
+    useAutoRefresh(fetchSeoReport);
 
     const handleRunAudit = async () => {
         const ok = await confirm({
@@ -178,7 +180,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
             toast.success("L'analyse SEO est terminée. Les données ont été rafraîchies.", { title: 'Analyse réussie' });
             fetchSeoReport();
         } else {
-            toast.error("Le script d'analyse SEO a échoué. Vérifiez la console de sortie pour plus de détails.", {
+            toast.error("Le script d'analyse SEO a échoué. Le détail est dans la console de sortie.", {
                 title: "Échec de l'analyse",
             });
         }
@@ -216,14 +218,10 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
             page={scope === 'astrophoto' ? 'astro-textes' : 'seo'}
             actions={
                 <>
-                    <AdminButton variant="ghost" onClick={() => void fetchSeoReport()} disabled={loading}>
-                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-                        Actualiser
-                    </AdminButton>
                     {
                         // POURQUOI : l'audit affiché est recalculé à chaque chargement ; le script ne sert qu'en local.
                         scope === 'all' && !remote && (
-                            <AdminButton disabled={isRunning} onClick={() => void handleRunAudit()}>
+                            <AdminButton variant="primary" disabled={isRunning} onClick={() => void handleRunAudit()}>
                                 <Play className="h-4 w-4" aria-hidden />
                                 {isRunning ? 'Analyse en cours…' : 'Lancer le script d’audit'}
                             </AdminButton>
@@ -441,11 +439,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
                     columns={columns}
                     rows={filteredItems}
                     getRowId={(item) => `${item.type}:${item.id}`}
-                    empty={
-                        <p className="rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
-                            Aucune page ne correspond.
-                        </p>
-                    }
+                    empty="Aucune page ne correspond."
                 />
             </section>
         </div>

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
 import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -116,6 +117,13 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
     const reload = () => {
         void fetchStock(mode).then(apply);
     };
+    const isPreorderDirty =
+        data !== null &&
+        (preorderDraft.enabled !== data.preorder.enabled ||
+            preorderDraft.date !== (data.preorder.estimatedMonth ?? '') ||
+            preorderDraft.limit !== (data.preorder.limit === null ? '' : String(data.preorder.limit)));
+    // POURQUOI : le rechargement réécrit le brouillon de précommande ; on l'arrête tant qu'il est modifié.
+    useAutoRefresh(reload, { enabled: !isPreorderDirty });
 
     const send = async (method: 'POST' | 'PUT', payload: Record<string, unknown>): Promise<boolean> => {
         setBusy(true);
@@ -211,11 +219,7 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
 
     return (
         <div className="flex flex-col gap-6">
-            <PageHeader
-                page="shop-stock"
-                help={children}
-                actions={<AdminButton onClick={reload}>Actualiser</AdminButton>}
-            />
+            <PageHeader page="shop-stock" help={children} />
 
             {loadError && (
                 <Callout tone="danger" title="Stock illisible">
@@ -405,11 +409,7 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                         columns={movementColumns}
                         rows={data.movements}
                         getRowId={(movement) => String(movement.id)}
-                        empty={
-                            <p className="text-sm text-mp-text-muted">
-                                Aucun mouvement. Commence par enregistrer une arrivée de livres.
-                            </p>
-                        }
+                        empty="Aucun mouvement. Commence par enregistrer une arrivée de livres."
                     />
                 </section>
             )}

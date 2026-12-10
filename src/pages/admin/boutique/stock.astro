@@ -21,7 +21,7 @@ if (!isAdminGranted(Astro.locals)) {
     active="shop-stock"
 >
     <ShopStockPanel client:only="react">
-        <AdminHelp bare summary="ce qui est disponible, et ce que la page du livre affiche">
+        <AdminHelp>
             <h3>Comment le stock est calculé</h3>
             <p>
                 Le stock est la somme du <strong>registre</strong> en bas de page. On ne le modifie jamais directement :

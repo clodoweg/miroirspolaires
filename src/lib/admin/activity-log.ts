@@ -216,3 +216,16 @@ export function notifyJobsChanged(): void {
     }
     window.dispatchEvent(new CustomEvent(JOBS_CHANGE_EVENT));
 }
+
+/** Événement `window` : un script local ou un job distant vient de finir, les données affichées ont pu changer. */
+export const DATA_CHANGED_EVENT = 'admin-data-changed';
+
+/**
+ * Prévient les panneaux de la page qu'un traitement vient de finir, pour qu'ils relisent leurs données.
+ *
+ * POURQUOI : l'admin n'a plus de bouton « Actualiser » ; les panneaux se rechargent seuls (`useAutoRefresh`).
+ */
+export function notifyAdminDataChanged(): void {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
+}
