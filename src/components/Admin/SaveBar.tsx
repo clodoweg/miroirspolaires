@@ -17,8 +17,6 @@ interface Props {
     onDiscard?: () => void;
     /** Optional R2 sync status indicator. */
     sync?: SyncState;
-    /** Optional extra controls (delete, sync now, etc). */
-    extras?: ReactNode;
     /** Tip shown next to the save button (keyboard shortcut, last saved at, …). */
     hint?: ReactNode;
 }
@@ -36,7 +34,6 @@ export default function SaveBar({
     onSave,
     onDiscard,
     sync,
-    extras,
     hint,
 }: Props) {
     if (!visible) return null;
@@ -58,7 +55,6 @@ export default function SaveBar({
                         </div>
                     </div>
                     <div className="flex items-center gap-2">
-                        {extras}
                         {onDiscard && dirty && !saving && (
                             <button type="button" onClick={onDiscard} className={adminButtonClasses('secondary')}>
                                 Annuler

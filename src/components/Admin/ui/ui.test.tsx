@@ -7,6 +7,7 @@ import Drawer from './Drawer';
 import FilterBar, { FilterSearch, FilterSelect } from './FilterBar';
 import FilterTabs from './FilterTabs';
 import ListThumbnail from './ListThumbnail';
+import OverflowMenu from './OverflowMenu';
 import StatusBadge from './StatusBadge';
 
 beforeAll(() => {
@@ -169,6 +170,37 @@ describe('FilterBar', () => {
         );
         expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
         expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Titre');
+    });
+});
+
+describe('OverflowMenu', () => {
+    it('ouvre ses actions, se parcourt au clavier et se ferme par Échap', () => {
+        const onDelete = vi.fn();
+        render(
+            <OverflowMenu
+                label="Autres actions"
+                items={[
+                    { label: 'Envoyer sur R2', onSelect: () => {} },
+                    { label: 'Supprimer', onSelect: onDelete, tone: 'danger' },
+                ]}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Autres actions' });
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(trigger);
+        const menu = screen.getByRole('menu', { name: 'Autres actions' });
+        const [first, second] = within(menu).getAllByRole('menuitem');
+        expect(first).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        expect(second).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'Escape' });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(trigger).toHaveFocus();
+
+        fireEvent.click(trigger);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+        expect(onDelete).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 });
 

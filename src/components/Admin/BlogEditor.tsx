@@ -886,6 +886,23 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                             onPreview={previewArticle}
                             previewHint="Rendu avec les plugins du site, sans enregistrer"
                             siteHref={mode.kind === 'edit' ? `/blog/${mode.year}/${mode.slug}` : null}
+                            menuItems={
+                                mode.kind === 'edit'
+                                    ? [
+                                          {
+                                              label: 'Envoyer les images sur R2',
+                                              hint: 'Envoie sur R2 les images de l’article absentes ou modifiées ; rien n’est supprimé.',
+                                              disabled: saving || syncState.kind === 'syncing',
+                                              onSelect: () => void syncR2(mode.year, mode.slug),
+                                          },
+                                          {
+                                              label: 'Supprimer l’article',
+                                              tone: 'danger',
+                                              onSelect: () => void removePost(),
+                                          },
+                                      ]
+                                    : []
+                            }
                         />
 
                         <div className="flex flex-wrap items-center gap-3">
@@ -1160,34 +1177,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                 )}
             </div>
 
-            <SaveBar
-                visible={showSaveBar}
-                dirty={dirty}
-                saving={saving}
-                onSave={save}
-                sync={syncState}
-                extras={
-                    mode.kind === 'edit' && (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => syncR2(mode.year, mode.slug)}
-                                disabled={saving || syncState.kind === 'syncing'}
-                                className="rounded-md border border-mp-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-50"
-                            >
-                                Sync R2
-                            </button>
-                            <button
-                                type="button"
-                                onClick={removePost}
-                                className="rounded-md border border-mp-astro-red/50 px-3 py-1.5 text-xs font-medium text-mp-astro-red hover:bg-mp-astro-red/10"
-                            >
-                                Supprimer
-                            </button>
-                        </>
-                    )
-                }
-            />
+            <SaveBar visible={showSaveBar} dirty={dirty} saving={saving} onSave={save} sync={syncState} />
         </div>
     );
 }
