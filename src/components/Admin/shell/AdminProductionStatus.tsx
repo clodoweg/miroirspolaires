@@ -30,6 +30,8 @@ const TONE_CLASSES: Record<ProductionTone, string> = {
 interface Props {
     /** Page de mise en production. */
     href: string;
+    /** Affiché à toute largeur (menu mobile) ; sinon seulement à partir de 768 px, faute de place dans la barre. */
+    alwaysVisible?: boolean;
 }
 
 type State = { kind: 'loading' } | { kind: 'ready'; summary: ProductionSummary } | { kind: 'error'; message: string };
@@ -52,7 +54,7 @@ async function loadStatus(): Promise<State> {
  * @param props.href - Page de mise en production.
  * @returns La pastille, ou rien pendant le premier chargement.
  */
-export default function AdminProductionStatus({ href }: Props) {
+export default function AdminProductionStatus({ href, alwaysVisible = false }: Props) {
     const [state, setState] = useState<State>(() => {
         const cached = readFreshCache<ReleaseStatus>(PRODUCTION_STATUS_CACHE_KEY, CACHE_MAX_AGE_MS);
         return cached ? { kind: 'ready', summary: summarizeProductionStatus(cached) } : { kind: 'loading' };
@@ -87,7 +89,7 @@ export default function AdminProductionStatus({ href }: Props) {
         <a
             href={href}
             title={detail}
-            className={`hidden min-h-touch items-center gap-1.5 rounded-full border px-2.5 font-mono text-xs md:inline-flex lg:min-h-7 mouse:hover:bg-mp-accent/10 ${toneClasses}`}
+            className={`${alwaysVisible ? 'inline-flex' : 'hidden md:inline-flex'} min-h-touch items-center gap-1.5 rounded-full border px-2.5 font-mono text-xs lg:min-h-7 mouse:hover:bg-mp-accent/10 ${toneClasses}`}
         >
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
             {label}

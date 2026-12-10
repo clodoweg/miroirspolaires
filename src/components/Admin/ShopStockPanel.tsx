@@ -211,6 +211,7 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
         {
             id: 'detail',
             header: 'Détail',
+            mobileBlock: true,
             cell: (movement) =>
                 [movement.recipient && `Pour ${movement.recipient}`, movement.note].filter(Boolean).join(' · '),
             className: 'text-mp-text-muted',

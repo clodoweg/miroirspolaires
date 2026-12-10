@@ -7,8 +7,8 @@
  * l'en-tête (`AdminLayout.astro`). Les entrées qui ne fonctionnent pas dans le mode courant restent listées, grisées
  * avec un badge (« distant » en local, « local » à distance).
  *
- * Rendu côté serveur. Monté deux fois par `AdminLayout` : barre fixe sur grand écran, menu repliable sinon ;
- * `idPrefix` garde les identifiants uniques.
+ * Rendu côté serveur, dans la barre fixe d'`AdminLayout` (1024 px et plus ; en dessous, menu plein écran
+ * `shell/AdminMobileMenu.astro`). `idPrefix` préfixe les identifiants des titres de section.
  * Chaque section (Publications, Boutique…) se replie (`<details>`). Les sections repliées viennent du cookie de
  * `src/lib/admin/nav-collapse.ts`, que le script d'`AdminLayout.astro` met à jour ; la section de la page courante
  * reste toujours dépliée.

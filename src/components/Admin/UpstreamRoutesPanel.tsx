@@ -277,7 +277,7 @@ function UpstreamRoutesPanelInner() {
                                 return (
                                     <li
                                         key={route.id}
-                                        className="flex flex-col gap-2 px-3 py-2 md:flex-row md:items-center md:justify-between"
+                                        className="flex flex-col items-stretch gap-2 px-3 py-2 md:flex-row md:items-center md:justify-between"
                                     >
                                         <div className={`min-w-0 flex-1 ${route.enabled ? '' : 'opacity-60'}`}>
                                             <p className="flex flex-wrap items-center gap-2 text-sm text-mp-text-heading">
@@ -288,6 +288,11 @@ function UpstreamRoutesPanelInner() {
                                                 {route.isInsecure && (
                                                     <StatusBadge tone="warning">HTTP sans TLS</StatusBadge>
                                                 )}
+                                                {/* POURQUOI à côté du nom : dans la rangée des boutons, il la faisait
+                                                    passer sur deux lignes sur un téléphone. */}
+                                                <StatusBadge tone={testState.tone} title={testState.label}>
+                                                    {testState.label}
+                                                </StatusBadge>
                                             </p>
                                             <p className="truncate font-mono text-xs text-mp-text-muted">
                                                 {route.baseUrl}
@@ -295,9 +300,6 @@ function UpstreamRoutesPanelInner() {
                                             {route.note && <p className="text-xs text-mp-text-body">{route.note}</p>}
                                         </div>
                                         <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                            <StatusBadge tone={testState.tone} title={testState.label}>
-                                                {testState.label}
-                                            </StatusBadge>
                                             <AdminButton
                                                 variant="ghost"
                                                 disabled={testStates[key] === 'pending'}
@@ -325,24 +327,26 @@ function UpstreamRoutesPanelInner() {
                                                 />
                                                 {route.enabled ? 'Active' : 'Inactive'}
                                             </button>
-                                            <AdminButton
-                                                variant="ghost"
-                                                className="px-2"
-                                                disabled={isSaving || index === 0}
-                                                onClick={() => moveRoute(service, index, -1)}
-                                                aria-label={`Monter ${route.label}`}
-                                            >
-                                                <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                                            </AdminButton>
-                                            <AdminButton
-                                                variant="ghost"
-                                                className="px-2"
-                                                disabled={isSaving || index === service.routes.length - 1}
-                                                onClick={() => moveRoute(service, index, 1)}
-                                                aria-label={`Descendre ${route.label}`}
-                                            >
-                                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                                            </AdminButton>
+                                            <div className="ml-auto flex items-center gap-1">
+                                                <AdminButton
+                                                    variant="ghost"
+                                                    className="px-2"
+                                                    disabled={isSaving || index === 0}
+                                                    onClick={() => moveRoute(service, index, -1)}
+                                                    aria-label={`Monter ${route.label}`}
+                                                >
+                                                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                                                </AdminButton>
+                                                <AdminButton
+                                                    variant="ghost"
+                                                    className="px-2"
+                                                    disabled={isSaving || index === service.routes.length - 1}
+                                                    onClick={() => moveRoute(service, index, 1)}
+                                                    aria-label={`Descendre ${route.label}`}
+                                                >
+                                                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                                                </AdminButton>
+                                            </div>
                                         </div>
                                     </li>
                                 );

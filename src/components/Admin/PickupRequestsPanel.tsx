@@ -222,6 +222,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
         {
             id: 'message',
             header: 'Message',
+            mobileBlock: true,
             cell: (request) => <span className="text-mp-text-muted">{request.message}</span>,
             className: 'max-w-md truncate',
         },

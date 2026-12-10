@@ -928,7 +928,9 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
 
                         {tab === 'gallery' && (
                             <div className="flex flex-col gap-4">
-                                <div className="flex items-center justify-between rounded-lg border border-mp-border bg-mp-bg-secondary px-4 py-2.5 text-xs text-mp-text-secondary">
+                                {/* POURQUOI flex-wrap : sur un téléphone, la case, le compteur et les vues tenaient sur une
+                                    ligne de 330 px et le compteur s'écrasait en colonne. */}
+                                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-mp-border bg-mp-bg-secondary px-4 py-2.5 text-xs text-mp-text-secondary">
                                     <label className="flex cursor-pointer items-center gap-2 select-none">
                                         <input
                                             type="checkbox"
@@ -941,7 +943,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                         />
                                         <span>Synchroniser auto la galerie avec les fichiers présents</span>
                                     </label>
-                                    <div className="flex items-center gap-4">
+                                    <div className="ml-auto flex items-center gap-4">
                                         {fm.gallery.length > 0 && (
                                             <button
                                                 type="button"
@@ -952,7 +954,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                 Mélanger 🎲
                                             </button>
                                         )}
-                                        <span className="font-mono text-[11px] text-mp-text-muted">
+                                        <span className="font-mono text-[11px] whitespace-nowrap text-mp-text-muted">
                                             Galerie : {fm.gallery.length} / {images.length} images
                                         </span>
                                         <div className="flex items-center rounded-sm border border-mp-border bg-mp-surface p-0.5">

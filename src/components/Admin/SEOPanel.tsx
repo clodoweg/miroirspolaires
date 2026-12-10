@@ -342,6 +342,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
         {
             id: 'description',
             header: 'Description',
+            mobileBlock: true,
             sortValue: (item) => item.descriptionLength,
             cell: (item) =>
                 item.hasDescription ? (
@@ -360,6 +361,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
                   {
                       id: 'alt',
                       header: 'Alt',
+                      mobileBlock: true,
                       className: 'w-48',
                       cell: (item: AuditedItem) =>
                           item.type !== 'astrophoto' ? (
