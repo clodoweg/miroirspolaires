@@ -7,12 +7,13 @@
  *   (tirage commandé à l'imprimeur) sont obligatoires pour activer la précommande.
  *
  * Admin local et distant (Turso partagé avec la production). `mode` sépare les paiements de test des ventes réelles ;
- * absent, c'est celui de la clé Stripe du déploiement.
+ * absent, c'est celui du sélecteur de la barre du haut (`readAdminShopMode`).
  *
  * WARNING: la précommande et le stock décident aussitôt de ce que le site public accepte de vendre.
  */
 import type { APIRoute } from 'astro';
 import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
+import { readAdminShopMode } from '@/lib/admin/shop-mode-preference';
 import {
     addStockMovement,
     getPreorderSettings,
@@ -22,9 +23,7 @@ import {
     normalizeEstimatedMonth,
     parsePreorderLimit,
     listStockMovements,
-    parseShopMode,
     savePreorderSettings,
-    type ShopMode,
 } from '@/lib/shop/inventory';
 import { listRestockAlerts } from '@/lib/shop/restock-alerts';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
@@ -33,20 +32,16 @@ export const prerender = false;
 
 const TURSO_MISSING = { error: 'Turso n’est pas configuré sur ce déploiement.' };
 
-function modeFrom(value: unknown): ShopMode {
-    return parseShopMode(value) ?? getShopMode();
-}
-
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
     const body: unknown = await request.json().catch(() => null);
     return body && typeof body === 'object' ? (body as Record<string, unknown>) : null;
 }
 
-export const GET: APIRoute = async ({ locals, url }) => {
+export const GET: APIRoute = async ({ locals, url, cookies }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
-    const mode = modeFrom(url.searchParams.get('mode'));
+    const mode = readAdminShopMode(url.searchParams.get('mode'), cookies);
     try {
         const [summary, movements, preorder, alerts] = await Promise.all([
             getStockSummary(mode),
@@ -68,7 +63,7 @@ export const GET: APIRoute = async ({ locals, url }) => {
     }
 };
 
-export const POST: APIRoute = async ({ locals, request }) => {
+export const POST: APIRoute = async ({ locals, request, cookies }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     const body = await readBody(request);
@@ -77,7 +72,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     let movement;
     try {
         movement = await addStockMovement(
-            modeFrom(body.mode),
+            readAdminShopMode(body.mode, cookies),
             { kind: body.kind, quantity: body.quantity, note: body.note, recipient: body.recipient },
             new Date(),
         );
@@ -91,7 +86,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     return jsonResponse({ movement }, 201);
 };
 
-export const PUT: APIRoute = async ({ locals, request }) => {
+export const PUT: APIRoute = async ({ locals, request, cookies }) => {
     const blocked = requireAdmin(locals);
     if (blocked) return blocked;
     const body = await readBody(request);
@@ -120,7 +115,7 @@ export const PUT: APIRoute = async ({ locals, request }) => {
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
     try {
         const preorder = await savePreorderSettings(
-            modeFrom(body.mode),
+            readAdminShopMode(body.mode, cookies),
             { enabled: body.preorderEnabled, estimatedMonth: month, limit },
             new Date(),
         );

@@ -26,6 +26,8 @@ import { SCRIPTS } from "@/lib/admin/scripts";
 import AdminCommandPalette from "@/components/Admin/shell/AdminCommandPalette";
 import { getRemoteAdminConfig } from "@/lib/admin/auth/config";
 import { buildPalettePageItems } from "@/lib/admin/command-palette";
+import AdminShopModeSwitch from "@/components/Admin/shell/AdminShopModeSwitch";
+import { ADMIN_SHOP_MODE_COOKIE, resolveAdminShopMode } from "@/lib/admin/shop-mode-preference";
 import { getShopMode, isStripeConfigured } from "@/lib/shop/shop-mode";
 import {
     getAdminGroupTabs,
@@ -67,8 +69,8 @@ const environmentHint =
     mode === "remote"
         ? `Admin distant : chaque enregistrement est un commit sur ${contentBranch}.`
         : "npm run dev : enregistrements sur le disque, scripts lancés sur cette machine.";
-// POURQUOI dans la coque : le mode Stripe vaut pour tout le déploiement ; il était répété sur chaque page Boutique.
-const stripeMode = isStripeConfigured() ? getShopMode() : null;
+// POURQUOI dans la coque : le jeu de données de la boutique (réel ou test) vaut pour tout l'admin, tableau de bord compris.
+const shopMode = isStripeConfigured() ? resolveAdminShopMode(Astro.cookies.get(ADMIN_SHOP_MODE_COOKIE)?.value) : null;
 const scriptLabels = Object.fromEntries(SCRIPTS.map((script) => [script.id, script.label]));
 const releaseHref = getAdminPage("publication").href;
 const jobsHref = getAdminPage("scripts").href;
@@ -131,6 +133,11 @@ const searchButtonClass =
                     <button type="button" data-admin-palette-open class:list={[searchButtonClass, "mb-4"]}>
                         Aller à… (⌘K)
                     </button>
+                    {shopMode && (
+                        <div class="mb-4 sm:hidden">
+                            <AdminShopModeSwitch client:load mode={shopMode} deploymentMode={getShopMode()} />
+                        </div>
+                    )}
                     <AdminSidebar active={active} mode={mode} idPrefix="menu" />
                 </div>
             </details>
@@ -172,23 +179,14 @@ const searchButtonClass =
                 <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>
                 {environmentLabel}
             </span>
-            {stripeMode && (
-                <span
-                    title={
-                        stripeMode === "live"
-                            ? "Clé Stripe live : ce déploiement encaisse de vrais paiements."
-                            : "Clé Stripe de test : aucun paiement réel sur ce déploiement."
-                    }
-                    class:list={[
-                        "hidden items-center rounded-full border px-2.5 py-0.5 font-mono text-xs md:inline-flex",
-                        stripeMode === "live"
-                            ? "border-mp-astro-red/50 text-mp-astro-red"
-                            : "border-mp-border-light text-mp-text-muted",
-                    ]}
-                >
-                    Stripe : {stripeMode === "live" ? "réel" : "test"}
-                </span>
-            )}
+            {
+                // POURQUOI dans le menu sous 640 px : la barre n'a pas la place (cloche et thème poussés hors écran).
+                shopMode && (
+                    <div class="hidden sm:block">
+                        <AdminShopModeSwitch client:load mode={shopMode} deploymentMode={getShopMode()} />
+                    </div>
+                )
+            }
             {mode === "remote" && <AdminProductionStatus client:only="react" href={releaseHref} />}
             <a
                 href="/"

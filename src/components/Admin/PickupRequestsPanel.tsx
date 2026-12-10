@@ -1,16 +1,15 @@
 /**
  * Tableau de bord des remises en main propre (`/admin/boutique`).
  *
- * Responsabilité : lister les demandes lues dans Turso (`GET /api/admin/shop/pickup-requests`), séparées entre
- * ventes réelles et paiements de test (`ShopModeToggle`), les filtrer par statut dans un tableau, et, depuis le tiroir de
- * détail, les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
+ * Responsabilité : lister les demandes lues dans Turso (`GET /api/admin/shop/pickup-requests`) pour le jeu de données
+ * choisi dans la barre du haut (ventes réelles ou paiements de test, `AdminShopModeSwitch`), les filtrer par statut
+ * dans un tableau, et, depuis le tiroir de détail, les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
  * (`POST /api/admin/shop/pickup-requests/:id`). Signale aussi la configuration e-mail manquante.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
-import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -121,11 +120,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
 
     const reload = () => {
         void fetchPickupRequests(mode).then(applyResult);
-    };
-
-    const changeMode = (next: ShopMode) => {
-        setRequests(null);
-        setMode(next);
     };
 
     const counts = useMemo(() => {
@@ -244,7 +238,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
             <PageHeader
                 page="shop-pickup"
                 help={children}
-                meta={mode && <ShopModeToggle value={mode} onChange={changeMode} />}
                 actions={<AdminButton onClick={reload}>Actualiser</AdminButton>}
             />
 

@@ -22,10 +22,14 @@ const PENDING = { id: ID, status: 'pending', email: 'camille@example.org', code:
 const APPROVED = { ...PENDING, status: 'approved', code: 'MP-7K4Q-X9RT', expiresAt: '2026-12-28T00:00:00Z' };
 const GRANTED = { adminAccess: { mode: 'local' } } as App.Locals;
 
-function list(query = '') {
-    return { locals: GRANTED, url: new URL(`http://localhost/api/admin/shop/pickup-requests${query}`) } as Parameters<
-        typeof GET
-    >[0];
+/** Cookies d'une requête : seul le choix du sélecteur de la barre du haut compte ici. */
+function cookieJar(shopMode?: string) {
+    return { get: (name: string) => (name === 'admin-shop-mode' && shopMode ? { value: shopMode } : undefined) };
+}
+
+function list(query = '', shopMode?: string) {
+    const url = new URL(`http://localhost/api/admin/shop/pickup-requests${query}`);
+    return { locals: GRANTED, cookies: cookieJar(shopMode), url } as unknown as Parameters<typeof GET>[0];
 }
 
 function post(action: unknown, id = ID, locals: App.Locals = GRANTED) {
@@ -63,11 +67,13 @@ describe('API admin des remises en main propre', () => {
         expect(body.email).toMatchObject({ apiKey: true, notifyAddress: false });
     });
 
-    it('liste par défaut les demandes du mode de la clé Stripe', async () => {
+    it('liste par défaut les demandes du mode choisi dans la barre du haut, sinon les ventes réelles', async () => {
         vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy');
         store.listPickupRequests.mockResolvedValue([]);
-        expect((await (await GET(list('?mode=autre'))).json()).mode).toBe('test');
-        expect(store.listPickupRequests).toHaveBeenCalledWith('test', 200);
+        expect((await (await GET(list('?mode=autre'))).json()).mode).toBe('live');
+        expect(store.listPickupRequests).toHaveBeenCalledWith('live', 200);
+        expect((await (await GET(list('', 'test'))).json()).mode).toBe('test');
+        expect(store.listPickupRequests).toHaveBeenLastCalledWith('test', 200);
     });
 
     it('signale Turso absent ou en échec', async () => {

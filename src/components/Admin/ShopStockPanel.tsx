@@ -9,7 +9,6 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
-import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
 import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -215,7 +214,6 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
             <PageHeader
                 page="shop-stock"
                 help={children}
-                meta={mode && <ShopModeToggle value={mode} onChange={setMode} />}
                 actions={<AdminButton onClick={reload}>Actualiser</AdminButton>}
             />
 
