@@ -170,6 +170,7 @@ describe('listPosts et readPost', () => {
                 image: 'img.jpg',
                 categories: ['Nuit'],
                 draft: true,
+                thumbnailUrls: [],
             },
             {
                 year: '2025',
@@ -180,6 +181,7 @@ describe('listPosts et readPost', () => {
                 image: '',
                 categories: [],
                 draft: false,
+                thumbnailUrls: [],
             },
         ]);
     });

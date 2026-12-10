@@ -11,7 +11,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
-import ShopModeToggle from './ShopModeToggle';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -208,7 +207,6 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
             <PageHeader
                 page="shop-orders"
                 help={children}
-                meta={mode && <ShopModeToggle value={mode} onChange={setMode} />}
                 actions={<AdminButton onClick={() => void fetchOrders(mode).then(apply)}>Actualiser</AdminButton>}
             />
 

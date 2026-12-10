@@ -13,6 +13,7 @@ import path from 'node:path';
 import Papa from 'papaparse';
 import { sanitizeFilename, createUniqueHeaderTransform } from './shared';
 import { loadAstroAssetIndex, type AstroAssetIndex } from './astro-asset-index';
+import { getAstroThumbnailUrls } from './list-thumbnails';
 import {
     ANNOTATION_HEAD_BYTES,
     classifyAnnotationSvg,
@@ -68,6 +69,8 @@ export interface CsvPhoto {
     /** Nombre de passages connus du script d'annotation (5 au plus sont gardés). */
     annotationRunCount?: number;
     draft?: boolean;
+    /** Miniature pour la liste de l'admin, URL par ordre de préférence (`list-thumbnails.ts`). */
+    thumbnailUrls?: string[];
 }
 
 const ALT_PATH = 'src/data/alt.json';
@@ -240,6 +243,9 @@ export async function listRecentPhotos(limit = 25, sources: AstroPhotoSources = 
             annotationRun: latestAnnotationAttempt(annotationRuns, id),
             annotationRunCount: Array.isArray(annotationRuns[id]) ? annotationRuns[id].length : undefined,
             draft: draftsData[id] === true,
+            // POURQUOI : pas de condition sur `hasMini`, qui ne regarde que le disque en local alors que la mini est sur R2 ;
+            // `ListThumbnail` affiche un emplacement vide si elle manque.
+            thumbnailUrls: getAstroThumbnailUrls(year, id),
         });
     }
     return out;

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid, List, Settings } from 'lucide-react';
 import { getLocalImageDimensions } from '@/utils/imageService';
-import PostList, { type PostListItem } from './PostList';
 import EditorHeader from './editor/EditorHeader';
 import { adminButtonClasses } from './ui/AdminButton';
 import ContentTableView from './editor/ContentTableView';
@@ -10,12 +9,10 @@ import SaveBar, { type SyncState } from './SaveBar';
 import DropZone from './DropZone';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
-import EditorSidebar from './editor/EditorSidebar';
 import Field from './editor/Field';
 import { rewritePreviewSrc, slugifyTitle as slugify } from './editor/preview';
 import RichMarkdownEditor from './editor/rich/RichMarkdownEditor';
 import type { UploadedImage } from './editor/rich/richEditorOptions';
-import { useSidebarCollapsed } from './editor/useSidebarCollapsed';
 import { withAdminProviders } from './editor/withAdminProviders';
 import { uploadAdminImages } from './editor/uploadImages';
 import SettingsDrawer from './editor/SettingsDrawer';
@@ -35,6 +32,7 @@ interface VoyageListEntry {
     season?: Season;
     yearMeta?: number;
     draft?: boolean;
+    thumbnailUrls?: string[];
 }
 
 interface VoyageFrontmatter {
@@ -211,15 +209,6 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
     const revisionRef = useRef<string | null>(null);
     /** Convertit un chemin `../../../assets/voyages/…` en URL de la route admin qui lit `src/assets`. */
     const resolveImageSrc = useCallback((src: string) => rewritePreviewSrc(src, VOYAGES_PREVIEW_SRC), []);
-
-    // POURQUOI : Permet de replier la sidebar pour maximiser l'espace d'édition, ce qui est particulièrement utile en mode Markdown.
-    // L'état est persistant via le stockage local (localStorage) sous la clé 'admin_sidebar_collapsed'.
-    //
-    // OPTIONS & EXEMPLES :
-    // - Option A : Initialiser à false inconditionnellement (la sidebar est toujours visible au premier chargement).
-    // - Option B (retenue) : Lire depuis localStorage au chargement initial pour conserver les préférences de l'utilisateur.
-    //   Exemple: isSidebarCollapsed = true (si l'utilisateur a précédemment masqué la sidebar)
-    const [isSidebarCollapsed, handleToggleSidebar] = useSidebarCollapsed();
 
     // POURQUOI: Permet d'alterner entre l'affichage en liste et en grille des galeries photos,
     // et de persister le choix de l'utilisateur dans localStorage.
@@ -706,52 +695,11 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
         );
     };
 
-    const items: PostListItem[] = useMemo(
-        () =>
-            posts.map((p) => ({
-                year: p.year,
-                slug: p.slug,
-                title: p.title || p.slug,
-                subtitle: Array.isArray(p.country) ? p.country.join(', ') : (p.country ?? p.season ?? p.slug),
-                thumb:
-                    p.image && p.image.startsWith('../../../assets/voyages/')
-                        ? p.image.replace('../../../assets/voyages/', '/api/admin/voyages-images/')
-                        : undefined,
-            })),
-        [posts],
-    );
-
-    const activeKey = mode.kind === 'edit' ? `${mode.year}/${mode.slug}` : null;
     const showSaveBar = mode.kind !== 'idle';
-
-    // POURQUOI : Nous remplaçons le layout CSS Grid rigide par un conteneur flexbox fluide.
-    // Cela permet à la sidebar de se replier/déplier avec une transition CSS fluide (transition-all duration-300).
-    // Lorsque la sidebar est masquée, elle applique des classes 'w-0 opacity-0 pointer-events-none' et un décalage de marge négatif
-    // (lg:-mr-6) pour annuler le gap et permettre au panneau d'édition de s'étendre majestueusement sur toute la largeur de l'écran.
-    //
-    // OPTIONS & EXEMPLES :
-    // - Option A : Cacher brusquement la sidebar (pas d'animation).
-    // - Option B (retenue) : Transition progressive de la largeur (width), opacité (opacity) et marge (margin-right) pour une UX premium.
-    //   Exemple: isSidebarCollapsed === true => 'lg:w-0 lg:-mr-6 opacity-0'
     const isIdle = mode.kind === 'idle';
 
     return (
-        <div className="flex w-full flex-col items-start gap-6 lg:flex-row">
-            {!isIdle && (
-                <EditorSidebar collapsed={isSidebarCollapsed}>
-                    <PostList
-                        items={items}
-                        activeKey={activeKey}
-                        onSelect={(it) => openExisting(it.year, it.slug)}
-                        onCreate={openNew}
-                        createLabel="Nouveau"
-                        title="Voyages"
-                        emptyLabel="Aucun voyage."
-                        onCollapse={() => handleToggleSidebar(true)}
-                    />
-                </EditorSidebar>
-            )}
-
+        <div className="flex w-full flex-col">
             <div className="flex w-full min-w-0 flex-1 flex-col gap-5 pb-24">
                 {isIdle ? (
                     <ContentTableView
@@ -882,7 +830,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                     <Field className="sm:col-span-6" label="Description">
                                         <textarea
                                             rows={2}
-                                            className="admin-input"
+                                            className="admin-input field-sizing-content min-h-16"
                                             value={fm.description ?? ''}
                                             onChange={(e) => {
                                                 setFm({ ...fm, description: e.target.value });
@@ -944,7 +892,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                         label="État de publication"
                                         hint="Brouillon caché du site public"
                                     >
-                                        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm text-mp-text-primary transition-all select-none hover:border-mp-accent/50">
+                                        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
                                             <input
                                                 type="checkbox"
                                                 checked={fm.draft === true}

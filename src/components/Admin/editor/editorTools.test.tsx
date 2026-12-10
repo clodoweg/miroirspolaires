@@ -11,29 +11,31 @@ import { openArticlePreview } from './openArticlePreview';
 import YoutubeDialog from './rich/YoutubeDialog';
 
 describe('SettingsDrawer', () => {
-    it('affiche le contenu, l’avertissement et se ferme avec Échap ou le bouton', () => {
+    it('ouvre les réglages en plein écran, avertissement en tête, et se ferme par Échap ou le bouton', () => {
         const onClose = vi.fn();
         render(
             <SettingsDrawer open onClose={onClose} warning="À compléter : slug.">
                 <p>Champs</p>
             </SettingsDrawer>,
         );
-        expect(screen.getByRole('dialog', { name: "Réglages de l'article" })).toBeInTheDocument();
+        const dialog = screen.getByRole('dialog', { name: "Réglages de l'article" });
+        expect(dialog).toHaveClass('max-w-none');
         expect(screen.getByText('À compléter : slug.')).toBeInTheDocument();
-        fireEvent.keyDown(window, { key: 'Escape' });
-        fireEvent.click(screen.getByRole('button', { name: 'Fermer les réglages' }));
+        expect(document.documentElement.style.overflow).toBe('hidden');
+        // POURQUOI l'événement `close` : Échap ferme le `<dialog>` natif, qui émet `close` (happy-dom ne le simule pas).
+        fireEvent(dialog, new Event('close'));
+        fireEvent.click(screen.getByRole('button', { name: 'Fermer' }));
         expect(onClose).toHaveBeenCalledTimes(2);
     });
 
-    it('n’écoute pas Échap quand il est fermé', () => {
-        const onClose = vi.fn();
+    it('ne rend rien quand il est fermé', () => {
         render(
-            <SettingsDrawer open={false} onClose={onClose}>
+            <SettingsDrawer open={false} onClose={() => {}}>
                 <p>Champs</p>
             </SettingsDrawer>,
         );
-        fireEvent.keyDown(window, { key: 'Escape' });
-        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.queryByText('Champs')).toBeNull();
+        expect(document.documentElement.style.overflow).toBe('');
     });
 });
 

@@ -20,6 +20,7 @@ import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
 import EffectHint from './ui/EffectHint';
+import ListThumbnail from './ui/ListThumbnail';
 import StatusBadge from './ui/StatusBadge';
 
 interface Props {
@@ -110,9 +111,12 @@ function VideosPanelInner({ remote }: Props) {
             header: 'Vidéo',
             sortValue: (video) => video.title,
             cell: (video) => (
-                <div className="min-w-0">
-                    <div className="truncate text-mp-text-heading">{video.title}</div>
-                    <div className="truncate font-mono text-xs text-mp-text-muted">{video.slug}</div>
+                <div className="flex min-w-0 items-center gap-3">
+                    <ListThumbnail urls={video.thumbnailUrls} />
+                    <div className="min-w-0">
+                        <div className="truncate text-mp-text-heading">{video.title}</div>
+                        <div className="truncate font-mono text-xs text-mp-text-muted">{video.slug}</div>
+                    </div>
                 </div>
             ),
         },
@@ -393,7 +397,7 @@ function VideoEditor({ slug, remote, onClose, onSaved, onDeleted }: EditorProps)
         <Drawer
             open
             onClose={() => void requestClose()}
-            size="lg"
+            size="full"
             title={isNew ? 'Nouvelle vidéo' : form.title || slug}
             subtitle={isNew ? 'Vignette d’abord, puis la fiche' : `src/content/videos/${slug}.md`}
             footer={
@@ -434,123 +438,140 @@ function VideoEditor({ slug, remote, onClose, onSaved, onDeleted }: EditorProps)
             {loading ? (
                 <p className="text-sm text-mp-text-muted">Chargement…</p>
             ) : (
-                <form id={formId} onSubmit={(event) => void save(event)} className="space-y-6">
-                    <section aria-labelledby={`${formId}-thumbnail`} className="space-y-3">
-                        <h3 id={`${formId}-thumbnail`} className="font-sans text-sm font-semibold text-mp-text-heading">
-                            Vignette
-                        </h3>
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                            <div className="aspect-video w-full shrink-0 overflow-hidden rounded-md border border-mp-border bg-mp-bg sm:w-56">
-                                {hasThumbnail ? (
-                                    <img
-                                        src={`/api/admin/videos/${form.slug}/thumbnail?v=${thumbnailVersion}`}
-                                        alt=""
-                                        width={1920}
-                                        height={1080}
-                                        className="h-full w-full object-cover"
+                // POURQUOI deux colonnes : en plein écran, vignette et fiche à gauche, textes à droite tiennent sans
+                // défiler sur un écran de bureau ; le texte grandit avec son contenu (`field-sizing-content`).
+                <form
+                    id={formId}
+                    onSubmit={(event) => void save(event)}
+                    className="mx-auto grid w-full max-w-container gap-8 lg:grid-cols-2 lg:gap-12"
+                >
+                    <div className="flex flex-col gap-6">
+                        <section aria-labelledby={`${formId}-thumbnail`} className="space-y-3">
+                            <h3
+                                id={`${formId}-thumbnail`}
+                                className="font-sans text-sm font-semibold text-mp-text-heading"
+                            >
+                                Vignette
+                            </h3>
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                                <div className="aspect-video w-full shrink-0 overflow-hidden rounded-md border border-mp-border bg-mp-bg sm:w-80">
+                                    {hasThumbnail ? (
+                                        <img
+                                            src={`/api/admin/videos/${form.slug}/thumbnail?v=${thumbnailVersion}`}
+                                            alt=""
+                                            width={1920}
+                                            height={1080}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex h-full items-center justify-center text-xs text-mp-text-muted">
+                                            Aucune vignette
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="flex flex-col items-start gap-2">
+                                    <AdminButton
+                                        onClick={() => void takeYouTubeThumbnail()}
+                                        disabled={thumbnailBusy || !slugValid || !form.videoUrl}
+                                    >
+                                        <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                                        Reprendre la vignette YouTube
+                                    </AdminButton>
+                                    <AdminButton
+                                        variant="ghost"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        disabled={thumbnailBusy || !slugValid}
+                                    >
+                                        Envoyer une image…
+                                    </AdminButton>
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        className="hidden"
+                                        onChange={uploadThumbnail}
+                                        aria-label="Image de la vignette"
                                     />
-                                ) : (
-                                    <div className="flex h-full items-center justify-center text-xs text-mp-text-muted">
-                                        Aucune vignette
-                                    </div>
-                                )}
+                                    <EffectHint
+                                        effects={[
+                                            'JPEG 1920 px',
+                                            `src/assets/videos/${form.slug || '…'}.jpg`,
+                                            remote ? 'commit sur dev' : 'écrit sur le disque',
+                                        ]}
+                                    />
+                                </div>
                             </div>
-                            <div className="flex flex-col items-start gap-2">
-                                <AdminButton
-                                    onClick={() => void takeYouTubeThumbnail()}
-                                    disabled={thumbnailBusy || !slugValid || !form.videoUrl}
-                                >
-                                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                                    Reprendre la vignette YouTube
-                                </AdminButton>
-                                <AdminButton
-                                    variant="ghost"
-                                    onClick={() => fileInputRef.current?.click()}
-                                    disabled={thumbnailBusy || !slugValid}
-                                >
-                                    Envoyer une image…
-                                </AdminButton>
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    className="hidden"
-                                    onChange={uploadThumbnail}
-                                    aria-label="Image de la vignette"
-                                />
-                                <EffectHint
-                                    effects={[
-                                        'JPEG 1920 px',
-                                        `src/assets/videos/${form.slug || '…'}.jpg`,
-                                        remote ? 'commit sur dev' : 'écrit sur le disque',
-                                    ]}
-                                />
-                            </div>
-                        </div>
-                    </section>
+                        </section>
 
-                    <section className="grid gap-4 md:grid-cols-6">
-                        <Field label="Titre" className="md:col-span-6">
-                            <input className="admin-input" value={form.title} onChange={update('title')} required />
-                        </Field>
-                        <Field label="URL YouTube" className="md:col-span-6">
-                            <input
-                                className="admin-input font-mono"
-                                type="url"
-                                placeholder="https://www.youtube.com/watch?v=…"
-                                value={form.videoUrl}
-                                onChange={update('videoUrl')}
-                                required
-                            />
-                        </Field>
-                        {isNew && (
-                            <Field label="Slug" hint={slugValid ? undefined : 'a-z, 0-9, -'} className="md:col-span-6">
+                        <section className="grid gap-4 md:grid-cols-6" aria-label="Fiche">
+                            <Field label="Titre" className="md:col-span-6">
+                                <input className="admin-input" value={form.title} onChange={update('title')} required />
+                            </Field>
+                            <Field label="URL YouTube" className="md:col-span-6">
                                 <input
                                     className="admin-input font-mono"
-                                    value={form.slug}
-                                    onChange={update('slug')}
+                                    type="url"
+                                    placeholder="https://www.youtube.com/watch?v=…"
+                                    value={form.videoUrl}
+                                    onChange={update('videoUrl')}
                                     required
-                                    aria-invalid={!slugValid}
                                 />
                             </Field>
-                        )}
-                        <Field label="Date" className="md:col-span-2">
-                            <input
-                                className="admin-input"
-                                type="date"
-                                value={form.date}
-                                onChange={update('date')}
-                                required
-                            />
-                        </Field>
-                        <Field label="Durée" hint="mm:ss" className="md:col-span-2">
-                            <input
-                                className="admin-input font-mono"
-                                value={form.duration}
-                                onChange={update('duration')}
-                                placeholder="16:07"
-                            />
-                        </Field>
-                        <Field label="Catégories" hint="virgules" className="md:col-span-2">
-                            <input className="admin-input" value={form.categories} onChange={update('categories')} />
-                        </Field>
-                        <Field
-                            label="Description courte"
-                            hint="facultative : le texte sert sinon"
-                            className="md:col-span-6"
-                        >
+                            {isNew && (
+                                <Field
+                                    label="Slug"
+                                    hint={slugValid ? undefined : 'a-z, 0-9, -'}
+                                    className="md:col-span-6"
+                                >
+                                    <input
+                                        className="admin-input font-mono"
+                                        value={form.slug}
+                                        onChange={update('slug')}
+                                        required
+                                        aria-invalid={!slugValid}
+                                    />
+                                </Field>
+                            )}
+                            <Field label="Date" className="md:col-span-2">
+                                <input
+                                    className="admin-input"
+                                    type="date"
+                                    value={form.date}
+                                    onChange={update('date')}
+                                    required
+                                />
+                            </Field>
+                            <Field label="Durée" hint="mm:ss" className="md:col-span-2">
+                                <input
+                                    className="admin-input font-mono"
+                                    value={form.duration}
+                                    onChange={update('duration')}
+                                    placeholder="16:07"
+                                />
+                            </Field>
+                            <Field label="Catégories" hint="virgules" className="md:col-span-2">
+                                <input
+                                    className="admin-input"
+                                    value={form.categories}
+                                    onChange={update('categories')}
+                                />
+                            </Field>
+                        </section>
+                    </div>
+                    <section className="flex flex-col gap-4" aria-label="Textes">
+                        <Field label="Description courte" hint="facultative : le texte sert sinon">
                             <input className="admin-input" value={form.description} onChange={update('description')} />
                         </Field>
-                        <Field label="Texte" className="md:col-span-6">
+                        <Field label="Texte">
                             <textarea
-                                className="admin-input min-h-40 leading-relaxed"
+                                className="admin-input field-sizing-content min-h-40 leading-relaxed"
                                 value={form.body}
                                 onChange={update('body')}
                             />
                         </Field>
                     </section>
                     {isNew && !hasThumbnail && (
-                        <p className="text-xs text-mp-text-muted">
+                        <p className="text-xs text-mp-text-muted lg:col-span-2">
                             Une vidéo sans vignette casserait le build : ajoute la vignette avant de créer la vidéo.
                         </p>
                     )}

@@ -2,7 +2,7 @@
  * Tableau de bord de l'admin, identique en local et à distance.
  *
  * Responsabilité : une rangée de chiffres qui appellent une action (commandes, remises, alertes, à faire), la liste
- * « À faire » groupée par section, et des cartes Boutique, Publications et Qualité. Deux lectures indépendantes :
+ * « À faire » groupée par section suivie de la carte Publications, et à côté les cartes Boutique et Qualité. Deux lectures indépendantes :
  * `/api/admin/dashboard` (rapide) et `/api/admin/todo` (audit SEO, plus lent) ; chacune s'affiche dès qu'elle arrive.
  */
 import { useEffect, useState } from 'react';
@@ -143,44 +143,10 @@ export default function AdminDashboard() {
             </div>
 
             <div className="grid items-start gap-4 lg:grid-cols-3">
-                <Card title="À faire" titleId="a-faire" className="lg:col-span-2">
-                    <TodoList state={todo} />
-                </Card>
-                <div className="flex flex-col gap-4">
-                    {shop && (
-                        <Card
-                            title="Boutique"
-                            titleId="carte-boutique"
-                            action={
-                                shop.mode === 'test' ? (
-                                    <StatusBadge tone="muted" title="Données des paiements de test">
-                                        test
-                                    </StatusBadge>
-                                ) : undefined
-                            }
-                        >
-                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                                <dt className="text-mp-text-muted">Encaissé ce mois</dt>
-                                <dd className="text-right font-mono text-mp-text-heading">
-                                    {formatEuros(shop.revenueThisMonth)}
-                                </dd>
-                                <dt className="text-mp-text-muted">Commandes ce mois</dt>
-                                <dd className="text-right font-mono text-mp-text-heading">
-                                    {formatInteger(shop.ordersThisMonth)}
-                                </dd>
-                                <dt className="text-mp-text-muted">En stock</dt>
-                                <dd className="text-right font-mono text-mp-text-heading">
-                                    {formatInteger(shop.stock)}
-                                </dd>
-                            </dl>
-                            <a
-                                href="/admin/boutique/stock"
-                                className="text-sm text-mp-accent-strong mouse:hover:underline"
-                            >
-                                Stock & précommande
-                            </a>
-                        </Card>
-                    )}
+                <div className="flex flex-col gap-4 lg:col-span-2">
+                    <Card title="À faire" titleId="a-faire">
+                        <TodoList state={todo} />
+                    </Card>
                     <Card title="Publications" titleId="carte-publications">
                         {snapshot?.content ? (
                             <>
@@ -230,6 +196,42 @@ export default function AdminDashboard() {
                             </p>
                         )}
                     </Card>
+                </div>
+                <div className="flex flex-col gap-4">
+                    {shop && (
+                        <Card
+                            title="Boutique"
+                            titleId="carte-boutique"
+                            action={
+                                shop.mode === 'test' ? (
+                                    <StatusBadge tone="muted" title="Données des paiements de test">
+                                        test
+                                    </StatusBadge>
+                                ) : undefined
+                            }
+                        >
+                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                                <dt className="text-mp-text-muted">Encaissé ce mois</dt>
+                                <dd className="text-right font-mono text-mp-text-heading">
+                                    {formatEuros(shop.revenueThisMonth)}
+                                </dd>
+                                <dt className="text-mp-text-muted">Commandes ce mois</dt>
+                                <dd className="text-right font-mono text-mp-text-heading">
+                                    {formatInteger(shop.ordersThisMonth)}
+                                </dd>
+                                <dt className="text-mp-text-muted">En stock</dt>
+                                <dd className="text-right font-mono text-mp-text-heading">
+                                    {formatInteger(shop.stock)}
+                                </dd>
+                            </dl>
+                            <a
+                                href="/admin/boutique/stock"
+                                className="text-sm text-mp-accent-strong mouse:hover:underline"
+                            >
+                                Stock & précommande
+                            </a>
+                        </Card>
+                    )}
                     <Card
                         title="Qualité"
                         titleId="carte-qualite"

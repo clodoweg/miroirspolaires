@@ -164,6 +164,7 @@ describe('listVoyages', () => {
                 season: undefined,
                 yearMeta: undefined,
                 draft: true,
+                thumbnailUrls: [],
             },
             {
                 year: '2024',
@@ -175,6 +176,7 @@ describe('listVoyages', () => {
                 season: 'Été',
                 yearMeta: 2024,
                 draft: false,
+                thumbnailUrls: [],
             },
         ]);
     });
