@@ -1,36 +1,51 @@
 /**
  * Tableau de bord de l'admin, identique en local et à distance.
  *
- * Responsabilité : une rangée de chiffres qui appellent une action (commandes, remises, alertes, à faire), la liste
- * « À faire » groupée par section suivie de la carte Publications, et à côté les cartes Boutique et Qualité. Deux lectures indépendantes :
- * `/api/admin/dashboard` (rapide) et `/api/admin/todo` (audit SEO, plus lent) ; chacune s'affiche dès qu'elle arrive.
+ * Responsabilité : une rangée de chiffres qui appellent une action (commandes, remises, alertes, à faire), puis le
+ * sélecteur de période, les chiffres clés et les cartes à graphiques (Boutique et Astrophotos d'abord, puis À faire,
+ * Système, Audience, Qualité, Publications et Lettre). Trois lectures indépendantes, chacune affichée dès qu'elle
+ * arrive : `/api/admin/dashboard` (rapide, tuiles d'action et dernières publications), `/api/admin/todo` (audit SEO,
+ * plus lent) et `/api/admin/dashboard/metrics?periode=` (séries de la période, Umami compris).
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AdminTodo, AdminTodoReport } from '@/lib/admin/admin-todo';
-import type { DashboardSnapshot, LighthouseSnapshot, RecentContent } from '@/lib/admin/dashboard';
-import { formatDate, formatEuros, formatInteger, formatRelative, pluralize } from '@/lib/admin/formats';
+import type { DashboardSnapshot } from '@/lib/admin/dashboard';
+import type { DashboardMetrics, DashboardSection } from '@/lib/admin/dashboard-metrics';
+import {
+    DASHBOARD_PERIODS,
+    parseDashboardPeriod,
+    type DashboardPeriod,
+    type PeriodTotal,
+    type SeriesPoint,
+} from '@/lib/admin/dashboard-period';
+import { formatEuros, formatInteger, pluralize } from '@/lib/admin/formats';
 import PageHeader from './PageHeader';
 import { useAutoRefresh } from './useAutoRefresh';
 import { adminButtonClasses } from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
+import FilterBar from './ui/FilterBar';
 import StatTile from './ui/StatTile';
-import StatusBadge, { type StatusTone } from './ui/StatusBadge';
+import StatusBadge from './ui/StatusBadge';
+import { describeComparison } from './dashboard/chart-format';
+import {
+    AstroCard,
+    AudienceCard,
+    formatHours,
+    KpiTile,
+    NewsletterCard,
+    PublicationsCard,
+    QualityCard,
+    ShopCard,
+    SystemCard,
+} from './dashboard/DashboardCards';
 
 type Load<T> = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; value: T };
 
-/** Âge (jours) au-delà duquel le rapport Lighthouse est signalé, comme dans la liste « À faire ». */
-const LIGHTHOUSE_STALE_DAYS = 30;
-
-const KIND_LABELS: Record<RecentContent['kind'], string> = {
-    blog: 'Article',
-    voyage: 'Voyage',
-    astrophoto: 'Astrophoto',
-};
-
 function useJson<T>(url: string, version: number): Load<T> {
     const [state, setState] = useState<Load<T>>({ kind: 'loading' });
-    // POURQUOI : un rechargement (`version`) garde l'affichage précédent jusqu'à la réponse, sans repasser par « … ».
+    // POURQUOI : un rechargement (`version`) ou un changement de période garde l'affichage précédent jusqu'à la
+    // réponse, sans repasser par « … ».
     useEffect(() => {
         let cancelled = false;
         fetch(url)
@@ -69,10 +84,20 @@ function describeSourceError(sourceError: string): ReactNode {
     );
 }
 
-function scoreTone(score: number): StatusTone {
-    if (score >= 90) return 'success';
-    if (score >= 50) return 'warning';
-    return 'danger';
+/** Période lue dans l'URL (`?periode=`), pour qu'un lien ou un rechargement garde le choix. */
+function readPeriodFromUrl(): DashboardPeriod {
+    return parseDashboardPeriod(new URLSearchParams(window.location.search).get('periode'));
+}
+
+function sumSeries(first: SeriesPoint[], second: SeriesPoint[]): SeriesPoint[] {
+    return first.map((point, index) => ({ key: point.key, value: point.value + (second[index]?.value ?? 0) }));
+}
+
+function sumTotals(first: PeriodTotal, second: PeriodTotal): PeriodTotal {
+    return {
+        value: first.value + second.value,
+        previous: first.previous === null || second.previous === null ? null : first.previous + second.previous,
+    };
 }
 
 const placeholder = <span className="text-mp-text-muted">…</span>;
@@ -80,19 +105,44 @@ const placeholder = <span className="text-mp-text-muted">…</span>;
 /**
  * Page d'accueil de l'admin.
  *
+ * @param props.notices - Rappels placés sous l'en-tête (versions web manquantes…).
  * @returns Le tableau de bord.
  */
 export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
     const [version, setVersion] = useState(0);
     useAutoRefresh(() => setVersion((current) => current + 1));
+    const [period, setPeriod] = useState<DashboardPeriod>(readPeriodFromUrl);
     const dashboard = useJson<DashboardSnapshot>('/api/admin/dashboard', version);
     const todo = useJson<AdminTodoReport>('/api/admin/todo', version);
-    // POURQUOI : l'âge du rapport Lighthouse se calcule par rapport à l'ouverture de la page, pas à chaque rendu.
+    const metricsLoad = useJson<DashboardMetrics>(`/api/admin/dashboard/metrics?periode=${period}`, version);
+    // POURQUOI : les âges (sauvegarde, rapport Lighthouse) se calculent par rapport à l'ouverture de la page, pas à
+    // chaque rendu.
     const [openedAt] = useState(() => Date.now());
     const snapshot = dashboard.kind === 'ready' ? dashboard.value : null;
     const shop = snapshot?.shop ?? null;
     const report = todo.kind === 'ready' ? todo.value : null;
+    const metrics = metricsLoad.kind === 'ready' ? metricsLoad.value : null;
+    const metricsLoading = metricsLoad.kind === 'loading';
+    const unit = metrics?.window.unit ?? (period === '30d' ? 'day' : period === '12m' ? 'month' : 'year');
     const ordersToProcess = shop ? shop.ordersToShip + shop.ordersToHand : 0;
+
+    const changePeriod = (next: DashboardPeriod) => {
+        setPeriod(next);
+        const url = new URL(window.location.href);
+        url.searchParams.set('periode', next);
+        window.history.replaceState(window.history.state, '', url);
+    };
+
+    const errorOf = (section: DashboardSection): string | undefined =>
+        metricsLoad.kind === 'error' ? metricsLoad.message : metrics?.errors[section];
+    // POURQUOI : une source absente (boutique non configurée sur ce déploiement) fait disparaître sa carte ; pendant
+    // la lecture ou en cas d'erreur, la carte reste pour annoncer son état.
+    const showsCard = (section: DashboardSection) =>
+        metricsLoading || metricsLoad.kind === 'error' || metrics?.[section] != null || Boolean(errorOf(section));
+
+    const audience = metrics?.audience?.configured ? metrics.audience : null;
+    const newsletter = metrics?.newsletter?.configured ? metrics.newsletter : null;
+    const publications = metrics?.publications ?? null;
 
     return (
         <div className="flex flex-col gap-6">
@@ -171,117 +221,178 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                 />
             </div>
 
-            <div className="grid items-start gap-4 lg:grid-cols-3">
-                <div className="flex flex-col gap-4 lg:col-span-2">
-                    <Card title="À faire" titleId="a-faire">
-                        <TodoList state={todo} />
-                    </Card>
-                    <Card title="Publications" titleId="carte-publications">
-                        {snapshot?.content ? (
-                            <>
-                                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                                    <dt className="text-mp-text-muted">Astrophotos</dt>
-                                    <dd className="text-right font-mono text-mp-text-heading">
-                                        {formatInteger(snapshot.content.astrophotos)}
-                                    </dd>
-                                    <dt className="text-mp-text-muted">Articles</dt>
-                                    <dd className="text-right font-mono text-mp-text-heading">
-                                        {formatInteger(snapshot.content.blog)}
-                                    </dd>
-                                    <dt className="text-mp-text-muted">Voyages</dt>
-                                    <dd className="text-right font-mono text-mp-text-heading">
-                                        {formatInteger(snapshot.content.voyages)}
-                                    </dd>
-                                    <dt className="text-mp-text-muted">Brouillons</dt>
-                                    <dd className="text-right font-mono text-mp-text-heading">
-                                        {formatInteger(snapshot.content.drafts)}
-                                    </dd>
-                                </dl>
-                                <h3 className="font-sans text-xs font-semibold tracking-wide text-mp-text-muted uppercase">
-                                    Dernières publications
-                                </h3>
-                                <ul className="flex flex-col gap-2 text-sm">
-                                    {snapshot.content.recent.map((entry) => (
-                                        <li
-                                            key={`${entry.kind}-${entry.href}-${entry.title}`}
-                                            className="flex flex-col items-start"
-                                        >
-                                            <a
-                                                href={entry.href}
-                                                className="truncate text-mp-text-heading mouse:hover:text-mp-accent-strong"
-                                            >
-                                                {entry.title}
-                                            </a>
-                                            <span className="text-xs text-mp-text-muted">
-                                                {KIND_LABELS[entry.kind]} · {formatDate(entry.date)}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </>
-                        ) : (
-                            <p className="text-sm text-mp-text-muted">
-                                {dashboard.kind === 'loading' ? 'Lecture des contenus…' : 'Contenus illisibles.'}
-                            </p>
+            <section aria-labelledby="titre-periode" className="flex flex-col gap-4">
+                <h2 id="titre-periode" className="sr-only">
+                    Évolution sur la période
+                </h2>
+                <FilterBar<DashboardPeriod>
+                    tabs={{
+                        value: period,
+                        onChange: changePeriod,
+                        tabs: DASHBOARD_PERIODS.map(({ id, label }) => ({ value: id, label })),
+                        label: 'Période',
+                    }}
+                >
+                    <span className="text-xs text-mp-text-muted">
+                        {metricsLoading && metrics === null
+                            ? 'Calcul des graphiques…'
+                            : unit === 'year'
+                              ? 'Depuis le début, par année'
+                              : `Évolution ${describeComparison(unit)}`}
+                    </span>
+                </FilterBar>
+
+                {metricsLoad.kind === 'error' && (
+                    <Callout tone="danger" title="Graphiques indisponibles">
+                        {metricsLoad.message}
+                    </Callout>
+                )}
+
+                {metrics && (
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                        {metrics.shop && (
+                            <KpiTile
+                                label="Encaissé"
+                                value={formatEuros(metrics.shop.revenue.value)}
+                                total={metrics.shop.revenue}
+                                unit={unit}
+                                domain="shop"
+                                series={metrics.shop.revenueSeries}
+                                href="#carte-boutique"
+                            />
                         )}
-                    </Card>
+                        {metrics.astro && (
+                            <>
+                                <KpiTile
+                                    label="Astrophotos"
+                                    value={formatInteger(metrics.astro.photos.value)}
+                                    total={metrics.astro.photos}
+                                    unit={unit}
+                                    domain="astro"
+                                    series={metrics.astro.photosSeries}
+                                    href="#carte-astrophotos"
+                                />
+                                <KpiTile
+                                    label="Heures d’intégration"
+                                    value={formatHours(metrics.astro.hours.value)}
+                                    total={metrics.astro.hours}
+                                    unit={unit}
+                                    domain="astro"
+                                    series={metrics.astro.hoursSeries}
+                                    href="#carte-astrophotos"
+                                />
+                            </>
+                        )}
+                        {audience && (
+                            <KpiTile
+                                label="Visiteurs"
+                                value={formatInteger(audience.visitors.value)}
+                                total={audience.visitors}
+                                unit={unit}
+                                domain="audience"
+                                series={audience.visitorsSeries}
+                                href="#carte-audience"
+                            />
+                        )}
+                        {newsletter && (
+                            <KpiTile
+                                label="Abonnés"
+                                value={formatInteger(newsletter.subscribers.value)}
+                                total={newsletter.subscribers}
+                                unit={unit}
+                                domain="newsletter"
+                                series={newsletter.subscribersSeries}
+                                href="#carte-lettre"
+                            />
+                        )}
+                        {publications && (
+                            <KpiTile
+                                label="Publications"
+                                value={formatInteger(publications.blog.value + publications.voyages.value)}
+                                total={sumTotals(publications.blog, publications.voyages)}
+                                unit={unit}
+                                domain="blog"
+                                series={sumSeries(publications.blogSeries, publications.voyagesSeries)}
+                                href="#carte-publications"
+                            />
+                        )}
+                    </div>
+                )}
+
+                {/* POURQUOI deux colonnes indépendantes : la carte Astrophotos, longue, laissait un grand vide sous
+                    la Boutique dans une grille. Sur mobile, les colonnes s'effacent (`contents`) et `order` rétablit
+                    l'ordre de lecture : Boutique, Astrophotos, À faire, Système, Audience, Qualité, Publications,
+                    Lettre. */}
+                <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+                    <div className="contents lg:flex lg:flex-col lg:gap-4">
+                        {showsCard('shop') && (
+                            <div className="order-1 lg:order-none">
+                                <ShopCard metrics={metrics?.shop ?? null} unit={unit} error={errorOf('shop')} />
+                            </div>
+                        )}
+                        <div className="order-3 lg:order-none">
+                            <Card title="À faire" titleId="a-faire">
+                                <TodoList state={todo} />
+                            </Card>
+                        </div>
+                        {showsCard('audience') && (
+                            <div className="order-5 lg:order-none">
+                                <AudienceCard
+                                    metrics={metrics?.audience ?? null}
+                                    unit={unit}
+                                    error={errorOf('audience')}
+                                />
+                            </div>
+                        )}
+                        {showsCard('publications') && (
+                            <div className="order-7 lg:order-none">
+                                <PublicationsCard
+                                    metrics={publications}
+                                    unit={unit}
+                                    error={errorOf('publications')}
+                                    totals={snapshot?.content ?? null}
+                                    recent={snapshot?.content?.recent ?? []}
+                                />
+                            </div>
+                        )}
+                    </div>
+                    <div className="contents lg:flex lg:flex-col lg:gap-4">
+                        {showsCard('astro') && (
+                            <div className="order-2 lg:order-none">
+                                <AstroCard metrics={metrics?.astro ?? null} unit={unit} error={errorOf('astro')} />
+                            </div>
+                        )}
+                        {showsCard('system') && (
+                            <div className="order-4 lg:order-none">
+                                <SystemCard
+                                    metrics={metrics?.system ?? null}
+                                    error={errorOf('system')}
+                                    now={openedAt}
+                                />
+                            </div>
+                        )}
+                        {showsCard('quality') && (
+                            <div className="order-6 lg:order-none">
+                                <QualityCard
+                                    metrics={metrics?.quality ?? null}
+                                    seoScore={report?.seoScore ?? null}
+                                    error={errorOf('quality')}
+                                    now={openedAt}
+                                />
+                            </div>
+                        )}
+                        {showsCard('newsletter') && (
+                            <div className="order-8 lg:order-none">
+                                <NewsletterCard
+                                    metrics={metrics?.newsletter ?? null}
+                                    unit={unit}
+                                    error={errorOf('newsletter')}
+                                />
+                            </div>
+                        )}
+                    </div>
                 </div>
-                <div className="flex flex-col gap-4">
-                    {shop && (
-                        <Card
-                            title="Boutique"
-                            titleId="carte-boutique"
-                            action={
-                                shop.mode === 'test' ? (
-                                    <StatusBadge tone="muted" title="Données des paiements de test">
-                                        test
-                                    </StatusBadge>
-                                ) : undefined
-                            }
-                        >
-                            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                                <dt className="text-mp-text-muted">Encaissé ce mois</dt>
-                                <dd className="text-right font-mono text-mp-text-heading">
-                                    {formatEuros(shop.revenueThisMonth)}
-                                </dd>
-                                <dt className="text-mp-text-muted">Commandes ce mois</dt>
-                                <dd className="text-right font-mono text-mp-text-heading">
-                                    {formatInteger(shop.ordersThisMonth)}
-                                </dd>
-                                <dt className="text-mp-text-muted">En stock</dt>
-                                <dd className="text-right font-mono text-mp-text-heading">
-                                    {formatInteger(shop.stock)}
-                                </dd>
-                            </dl>
-                            <a
-                                href="/admin/boutique/stock"
-                                className="text-sm text-mp-accent-strong mouse:hover:underline"
-                            >
-                                Stock & précommande
-                            </a>
-                        </Card>
-                    )}
-                    <Card
-                        title="Qualité"
-                        titleId="carte-qualite"
-                        action={
-                            <a
-                                href="/admin/qualite/performance"
-                                className="text-sm text-mp-accent-strong mouse:hover:underline"
-                            >
-                                Performance
-                            </a>
-                        }
-                    >
-                        <QualitySummary
-                            seoScore={report?.seoScore ?? null}
-                            lighthouse={snapshot?.lighthouse ?? null}
-                            loading={dashboard.kind === 'loading'}
-                            now={openedAt}
-                        />
-                    </Card>
-                </div>
-            </div>
+            </section>
         </div>
     );
 }
@@ -332,49 +443,5 @@ function TodoList({ state }: { state: Load<AdminTodoReport> }) {
             )}
             {errors.length > 0 && <p className="text-xs text-mp-text-muted">Non vérifié : {errors.join(' ; ')}</p>}
         </div>
-    );
-}
-
-function QualitySummary({
-    seoScore,
-    lighthouse,
-    loading,
-    now,
-}: {
-    seoScore: number | null;
-    lighthouse: LighthouseSnapshot | null;
-    loading: boolean;
-    now: number;
-}) {
-    const scores: [string, number | null][] = [
-        ['SEO (audit du dépôt)', seoScore],
-        ['Performance', lighthouse?.performance ?? null],
-        ['Accessibilité', lighthouse?.accessibility ?? null],
-        ['Bonnes pratiques', lighthouse?.bestPractices ?? null],
-    ];
-    const ageDays = lighthouse ? (now - new Date(lighthouse.auditedAt).getTime()) / 86_400_000 : null;
-    return (
-        <>
-            <ul className="flex flex-col gap-2 text-sm">
-                {scores.map(([label, score]) => (
-                    <li key={label} className="flex items-center justify-between gap-2">
-                        <span className="text-mp-text-muted">{label}</span>
-                        {score === null ? (
-                            <span className="font-mono text-mp-text-muted">{loading ? '…' : '–'}</span>
-                        ) : (
-                            <StatusBadge tone={scoreTone(score)}>{score}</StatusBadge>
-                        )}
-                    </li>
-                ))}
-            </ul>
-            {lighthouse ? (
-                <p className="text-xs text-mp-text-muted">
-                    Lighthouse sur {pluralize(lighthouse.pages, 'page')}, {formatRelative(lighthouse.auditedAt)}
-                    {ageDays !== null && ageDays > LIGHTHOUSE_STALE_DAYS ? ' : à relancer.' : '.'}
-                </p>
-            ) : (
-                !loading && <p className="text-xs text-mp-text-muted">Aucun rapport Lighthouse.</p>
-            )}
-        </>
     );
 }

@@ -59,6 +59,16 @@ export default {
                     brand: 'var(--color-mp-brand)',
                     'astro-red': 'var(--color-mp-astro-red)',
 
+                    // Domaines des graphiques de l'admin (tableau de bord)
+                    domain: {
+                        shop: 'var(--color-mp-domain-shop)',
+                        newsletter: 'var(--color-mp-domain-newsletter)',
+                        voyages: 'var(--color-mp-domain-voyages)',
+                        astro: 'var(--color-mp-domain-astro)',
+                        audience: 'var(--color-mp-domain-audience)',
+                        blog: 'var(--color-mp-domain-blog)',
+                    },
+
                     // Legacy/Component specific
                     'card-bg': 'var(--color-mp-glass-bg)',
                     'accent-light': 'var(--color-mp-accent-light)',

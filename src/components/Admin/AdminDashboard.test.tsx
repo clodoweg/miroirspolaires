@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DashboardMetrics } from '@/lib/admin/dashboard-metrics';
 import AdminDashboard from './AdminDashboard';
 
 const dashboard = {
@@ -33,6 +34,61 @@ const dashboard = {
     errors: [],
 };
 
+const months = ['2026-10', '2026-11', '2026-12'];
+const series = (values: number[]) => values.map((value, index) => ({ key: months[index], value }));
+
+const metrics: DashboardMetrics = {
+    window: {
+        period: '12m',
+        unit: 'month',
+        start: '2026-01-01T00:00:00.000Z',
+        end: '2026-12-10T12:00:00.000Z',
+        previousStart: '2025-01-01T00:00:00.000Z',
+        previousEnd: '2025-12-10T12:00:00.000Z',
+    },
+    shop: {
+        mode: 'test',
+        revenue: { value: 45_000, previous: 30_000 },
+        orders: { value: 9, previous: 9 },
+        copies: { value: 12, previous: 10 },
+        revenueSeries: series([10_000, 15_000, 20_000]),
+        ordersSeries: series([2, 3, 4]),
+        averageBasket: 5000,
+        byStatus: [{ label: 'Expédiée', value: 9 }],
+        byCarrier: [{ label: 'Mondial Relay', value: 6 }],
+        stock: { available: 4, pendingPreorders: 0, sold: 12, restocked: 0, gifted: 1 },
+    },
+    astro: {
+        photos: { value: 14, previous: 10 },
+        hours: { value: 62.5, previous: 40 },
+        photosSeries: series([4, 5, 5]),
+        hoursSeries: series([20, 20, 22.5]),
+        byType: [{ label: 'Nébuleuse', value: 8 }],
+        byBand: [{ label: 'Hα', value: 30 }],
+        narrowbandShare: 0.6,
+        telescopes: [{ label: 'Lunette 80 mm', value: 10 }],
+        cameras: [{ label: 'Caméra mono', value: 10 }],
+        locations: [{ label: 'Jardin', value: 10 }],
+        constellations: [{ label: 'Cygne', value: 3 }],
+        completeness: [{ id: 'alt', label: 'Texte alternatif', done: 70, total: 80 }],
+    },
+    publications: {
+        blog: { value: 3, previous: 2 },
+        voyages: { value: 1, previous: 1 },
+        blogSeries: series([1, 1, 1]),
+        voyagesSeries: series([0, 1, 0]),
+        drafts: 1,
+        undatedVoyages: 0,
+    },
+    newsletter: { configured: false, missingVariables: ['RESEND_API_KEY'] },
+    quality: { lighthouse: null, history: [] },
+    system: null,
+    audience: { configured: false, missingVariables: ['UMAMI_API_KEY'] },
+    errors: { system: 'sauvegardes : panne' },
+};
+
+const METRICS_URL = '/api/admin/dashboard/metrics?periode=12m';
+
 const todo = {
     todos: [
         { section: 'Blog', title: '2 articles sans description', detail: 'Dans l’éditeur.', href: '/admin/blog' },
@@ -51,11 +107,15 @@ function mockFetch(responses: Record<string, { status: number; body: unknown }>)
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string) => {
-            const response = responses[url];
+            const response = responses[url] ?? { status: 200, body: metrics };
             return new Response(JSON.stringify(response.body), { status: response.status });
         }),
     );
 }
+
+beforeEach(() => {
+    window.history.replaceState(null, '', '/admin');
+});
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -83,19 +143,71 @@ describe('AdminDashboard', () => {
         expect(screen.getByText('Non vérifié : wikipedia.json : illisible')).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /À faire/ })).toHaveTextContent('Score SEO 88/100');
 
-        const shop = screen.getByRole('region', { name: /Boutique/ });
-        expect(within(shop).getByText(/119,70/)).toBeInTheDocument();
-        expect(within(shop).getByText('test')).toBeInTheDocument();
-
-        const publications = screen.getByRole('region', { name: 'Publications' });
-        expect(within(publications).getByRole('link', { name: 'Une nuit' })).toHaveAttribute(
+        const publications = await screen.findByRole('region', { name: 'Publications' });
+        expect(await within(publications).findByRole('link', { name: 'Une nuit' })).toHaveAttribute(
             'href',
             '/admin/blog?year=2026&slug=nuit',
         );
+    });
 
-        const quality = screen.getByRole('region', { name: 'Qualité' });
-        expect(within(quality).getByText('45')).toBeInTheDocument();
-        expect(within(quality).getByText(/Lighthouse sur 17 pages/)).toBeInTheDocument();
+    it('affiche les chiffres clés et les cartes de la période, Boutique et Astrophotos en tête', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+            [METRICS_URL]: { status: 200, body: metrics },
+        });
+        render(<AdminDashboard />);
+
+        const revenue = await screen.findByRole('link', { name: /Encaissé/ });
+        expect(revenue).toHaveAttribute('href', '#carte-boutique');
+        expect(revenue).toHaveTextContent(/450,00/);
+        expect(revenue).toHaveTextContent('+50 %');
+        expect(screen.getByRole('link', { name: /Heures d’intégration/ })).toHaveTextContent('62,5 h');
+        expect(screen.getByRole('link', { name: /^Publications/ })).toHaveTextContent('4');
+        expect(screen.queryByRole('link', { name: /Visiteurs/ })).not.toBeInTheDocument();
+
+        // POURQUOI : sur mobile, l'ordre d'affichage vient des classes `order-*` (les colonnes du bureau s'effacent).
+        const displayOrder = (name: string | RegExp) =>
+            Number(/order-(\d)/.exec(screen.getByRole('region', { name }).parentElement?.className ?? '')?.[1] ?? NaN);
+        expect(displayOrder(/^Boutique/)).toBe(1);
+        expect(displayOrder('Astrophotos')).toBe(2);
+        expect(displayOrder('À faire')).toBe(3);
+
+        expect(screen.getByRole('region', { name: 'Système' })).toHaveTextContent('sauvegardes : panne');
+        expect(screen.getByRole('region', { name: 'Audience' })).toHaveTextContent('UMAMI_API_KEY');
+    });
+
+    it('change de période, relit les séries et garde le choix dans l’URL', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+        });
+        render(<AdminDashboard />);
+        await screen.findByRole('link', { name: /Encaissé/ });
+
+        fireEvent.click(screen.getByRole('tab', { name: '30 jours' }));
+        expect(screen.getByRole('tab', { name: '30 jours' })).toHaveAttribute('aria-selected', 'true');
+        expect(window.location.search).toBe('?periode=30d');
+        expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/admin/dashboard/metrics?periode=30d');
+    });
+
+    it('reprend la période de l’URL', async () => {
+        window.history.replaceState(null, '', '/admin?periode=all');
+        mockFetch({});
+        render(<AdminDashboard />);
+        expect(screen.getByRole('tab', { name: 'Tout' })).toHaveAttribute('aria-selected', 'true');
+        expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/admin/dashboard/metrics?periode=all');
+    });
+
+    it('annonce des graphiques illisibles sans masquer le reste', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+            [METRICS_URL]: { status: 500, body: { error: 'Turso en panne' } },
+        });
+        render(<AdminDashboard />);
+        expect(await screen.findByText('Graphiques indisponibles')).toBeInTheDocument();
+        expect(await screen.findByText('2 articles sans description')).toBeInTheDocument();
     });
 
     it('masque la boutique absente et signale les lectures en échec', async () => {
@@ -118,7 +230,7 @@ describe('AdminDashboard', () => {
             '/api/admin/todo': { status: 200, body: { todos: [], seoScore: 100, errors: [] } },
         });
         render(<AdminDashboard />);
-        expect(await screen.findByRole('alert')).toHaveTextContent('panne');
+        expect(await screen.findByText('Chiffres indisponibles')).toBeInTheDocument();
         expect(await screen.findByText(/Rien à faire/)).toBeInTheDocument();
     });
 });
