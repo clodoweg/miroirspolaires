@@ -21,6 +21,7 @@ import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
 import EffectHint from './ui/EffectHint';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
+import { STATUS_TEXT_CLASSES } from './ui/status-tones';
 
 interface CategoryStats {
     files: number;
@@ -86,7 +87,7 @@ export function describeCoherence(local: CategoryStats): FolderRow['coherence'] 
 /**
  * Section de synchronisation locale.
  *
- * @param props.refreshKey - Incrémenté par le bouton « Actualiser » de la page pour relire l'état.
+ * @param props.refreshKey - Incrémenté quand la page se recharge (`useAutoRefresh`) pour relire l'état.
  * @returns La carte de synchronisation et le tableau des dossiers.
  */
 export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
@@ -163,7 +164,7 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
             message: (
                 <div className="space-y-3 text-sm leading-relaxed text-mp-text-secondary">
                     <p>
-                        Cette action va rapatrier les fichiers depuis Cloudflare R2 vers votre stockage local pour{' '}
+                        Cette action va rapatrier les fichiers depuis Cloudflare R2 vers ton stockage local pour{' '}
                         <strong>{folderLabel}</strong>.
                     </p>
                     <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
@@ -201,10 +202,9 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
             message: (
                 <div className="space-y-3 text-sm leading-relaxed text-mp-text-secondary">
                     <p>
-                        Cette action va envoyer vos médias locaux vers Cloudflare R2 pour <strong>{folderLabel}</strong>
-                        .
+                        Cette action envoie tes médias locaux vers Cloudflare R2 pour <strong>{folderLabel}</strong>.
                     </p>
-                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{warningMsg}</p>
+                    <p className={`text-xs font-semibold ${STATUS_TEXT_CLASSES.warning}`}>{warningMsg}</p>
                     <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">
                         $ {commandPreview}
                     </div>
@@ -296,7 +296,7 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
                 <div className="space-y-3 text-sm leading-relaxed text-mp-text-secondary">
                     <p>
                         Cette action va supprimer définitivement le répertoire local <strong>"{folder}"</strong> et ses
-                        sous-dossiers de votre disque local.
+                        sous-dossiers de ton disque local.
                     </p>
                     <p className="text-xs font-semibold text-mp-astro-red">
                         Irréversible : les fichiers locaux de ce dossier seront définitivement perdus.
@@ -397,10 +397,10 @@ export default function R2Panel({ refreshKey = 0 }: { refreshKey?: number }) {
             message: (
                 <div className="space-y-3 text-sm leading-relaxed text-mp-text-secondary">
                     <p>
-                        Cette action va envoyer des requêtes de purge de cache au Worker d'images pour toutes les images
-                        du répertoire local <strong>"{folder}"</strong>.
+                        Cette action envoie des requêtes de purge de cache au Worker d'images pour toutes les images du
+                        répertoire local <strong>"{folder}"</strong>.
                     </p>
-                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    <p className={`text-xs font-semibold ${STATUS_TEXT_CLASSES.warning}`}>
                         Le premier chargement de ces images sera ensuite plus lent, le temps de reconstruire le cache.
                     </p>
                     <div className="rounded-sm border border-mp-accent/20 bg-mp-accent/5 p-3 font-mono text-xs text-mp-accent-strong">

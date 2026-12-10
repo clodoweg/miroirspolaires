@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { copyToClipboard } from './clipboard';
-import { recordActivity, updateActivity } from '@/lib/admin/activity-log';
+import { notifyAdminDataChanged, recordActivity, updateActivity } from '@/lib/admin/activity-log';
+
+/** Intervalle minimal entre deux avancements envoyés au centre d'activité. */
+const ACTIVITY_PROGRESS_INTERVAL_MS = 2000;
 
 interface LogLine {
     kind: 'stdout' | 'stderr' | 'meta';
@@ -112,6 +115,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
             } else {
                 updateActivity(activityId, { tone: 'error', detail: `Échec (exit ${code ?? '?'}).` });
             }
+            notifyAdminDataChanged();
         };
 
         let url = `/api/admin/scripts/run?id=${encodeURIComponent(runId)}`;
@@ -119,6 +123,16 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
             url += '&' + args.map((a) => `arg=${encodeURIComponent(a)}`).join('&');
         }
         let buffer = '';
+        let lastProgressAt = 0;
+        // POURQUOI : le centre d'activité montre où en est le script (dernière ligne), sans réécrire le stockage à
+        // chaque ligne : une mise à jour toutes les deux secondes au plus.
+        const reportProgress = (text: string) => {
+            const lastLine = text.trim().split('\n').pop()?.trim();
+            const now = Date.now();
+            if (!lastLine || isActivitySettled || now - lastProgressAt < ACTIVITY_PROGRESS_INTERVAL_MS) return;
+            lastProgressAt = now;
+            updateActivity(activityId, { detail: lastLine.slice(0, 160) }, { isProgress: true });
+        };
 
         (async () => {
             try {
@@ -148,6 +162,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                         const data = dataLines.join('\n');
                         if (event === 'stdout' || event === 'stderr') {
                             setLines((prev) => [...prev, { kind: event, text: data }]);
+                            reportProgress(data);
                         } else if (event === 'start') {
                             try {
                                 const meta = JSON.parse(data) as { command: string; pid: number };
@@ -258,8 +273,8 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
         status === 'running' ? 'Exécution…' : status === 'done' ? 'Terminé' : status === 'error' ? 'Erreur' : 'Inactif';
 
     return (
-        <div className="overflow-hidden rounded-lg border border-mp-glass-border bg-mp-ui-black/70">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-mp-glass-border bg-mp-bg-secondary/60 px-3 py-2 text-xs">
+        <div className="overflow-hidden rounded-lg border border-mp-border bg-mp-surface">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-mp-border bg-mp-bg-secondary/60 px-3 py-2 text-xs">
                 <div className="flex items-center gap-2">
                     <span
                         className={`inline-block h-2 w-2 rounded-full ${
@@ -272,7 +287,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                                     : 'bg-mp-text-muted/60'
                         }`}
                     />
-                    <span className="font-mono text-mp-text-primary">{runId}</span>
+                    <span className="font-mono text-mp-text-heading">{runId}</span>
                     <span className="font-mono text-mp-text-muted">·</span>
                     <span
                         className={`font-mono ${status === 'error' ? 'text-mp-astro-red' : 'text-mp-text-secondary'}`}
@@ -297,7 +312,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                             type="checkbox"
                             checked={autoscroll}
                             onChange={(e) => setAutoscroll(e.target.checked)}
-                            className="h-3 w-3 rounded-sm border-mp-glass-border bg-mp-ui-black/60 text-mp-accent-strong focus:ring-0"
+                            className="h-3 w-3 rounded-sm border-mp-border bg-mp-surface text-mp-accent-strong focus:ring-0"
                         />
                         <span>Auto-scroll</span>
                     </label>
@@ -307,7 +322,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                         className={`rounded-sm border px-2 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong ${
                             copyStatus === 'failed'
                                 ? 'border-mp-astro-red/50 text-mp-astro-red'
-                                : 'border-mp-glass-border text-mp-text-secondary'
+                                : 'border-mp-border text-mp-text-secondary'
                         }`}
                     >
                         {copyStatus === 'copied' ? 'Copié' : copyStatus === 'failed' ? 'Échec de la copie' : 'Copier'}
@@ -315,7 +330,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                     <button
                         type="button"
                         onClick={clear}
-                        className="rounded-sm border border-mp-glass-border px-2 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
+                        className="rounded-sm border border-mp-border px-2 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
                     >
                         Effacer
                     </button>
@@ -354,7 +369,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                                     ? 'text-mp-astro-red'
                                     : l.kind === 'meta'
                                       ? 'text-mp-accent-strong'
-                                      : 'text-mp-text-primary'
+                                      : 'text-mp-text-heading'
                             }`}
                         >
                             {l.text}

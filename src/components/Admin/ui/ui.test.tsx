@@ -4,8 +4,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import Callout from './Callout';
 import DataTable, { type DataTableColumn } from './DataTable';
 import Drawer from './Drawer';
+import FilterBar, { FilterSearch, FilterSelect } from './FilterBar';
 import FilterTabs from './FilterTabs';
 import ListThumbnail from './ListThumbnail';
+import OverflowMenu from './OverflowMenu';
 import StatusBadge from './StatusBadge';
 
 beforeAll(() => {
@@ -115,6 +117,90 @@ describe('FilterTabs', () => {
         expect(first).toHaveAttribute('aria-selected', 'true');
         fireEvent.click(screen.getByRole('tab', { name: 'Deux' }));
         expect(screen.getByRole('tab', { name: 'Deux' })).toHaveAttribute('tabindex', '0');
+    });
+});
+
+describe('FilterBar', () => {
+    function Harness() {
+        const [tab, setTab] = useState<'a' | 'b'>('a');
+        const [search, setSearch] = useState('');
+        const [year, setYear] = useState('all');
+        return (
+            <>
+                <FilterBar<'a' | 'b'>
+                    tabs={{
+                        label: 'Filtre',
+                        value: tab,
+                        onChange: setTab,
+                        tabs: [
+                            { value: 'a', label: 'A', count: 2 },
+                            { value: 'b', label: 'B' },
+                        ],
+                    }}
+                >
+                    <FilterSearch value={search} onChange={setSearch} placeholder="Titre" />
+                    <FilterSelect
+                        label="Année"
+                        value={year}
+                        onChange={setYear}
+                        options={[
+                            { value: 'all', label: 'Toutes les années' },
+                            { value: '2026', label: '2026' },
+                        ]}
+                    />
+                </FilterBar>
+                <output>{`${tab}|${search}|${year}`}</output>
+            </>
+        );
+    }
+
+    it('réunit onglets, recherche et listes, chacun avec un libellé accessible', () => {
+        render(<Harness />);
+        fireEvent.click(screen.getByRole('tab', { name: 'B' }));
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher' }), { target: { value: 'orion' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Année' }), { target: { value: '2026' } });
+        expect(screen.getByRole('status')).toHaveTextContent('b|orion|2026');
+    });
+
+    it('se passe d’onglets', () => {
+        render(
+            <FilterBar>
+                <FilterSearch value="" onChange={() => {}} placeholder="Titre" />
+            </FilterBar>,
+        );
+        expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+        expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', 'Titre');
+    });
+});
+
+describe('OverflowMenu', () => {
+    it('ouvre ses actions, se parcourt au clavier et se ferme par Échap', () => {
+        const onDelete = vi.fn();
+        render(
+            <OverflowMenu
+                label="Autres actions"
+                items={[
+                    { label: 'Envoyer sur R2', onSelect: () => {} },
+                    { label: 'Supprimer', onSelect: onDelete, tone: 'danger' },
+                ]}
+            />,
+        );
+        const trigger = screen.getByRole('button', { name: 'Autres actions' });
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(trigger);
+        const menu = screen.getByRole('menu', { name: 'Autres actions' });
+        const [first, second] = within(menu).getAllByRole('menuitem');
+        expect(first).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        expect(second).toHaveFocus();
+        fireEvent.keyDown(menu, { key: 'Escape' });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(trigger).toHaveFocus();
+
+        fireEvent.click(trigger);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+        expect(onDelete).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 });
 

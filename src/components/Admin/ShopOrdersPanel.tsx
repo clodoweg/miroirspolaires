@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -113,6 +114,7 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
             cancelled = true;
         };
     }, [mode, apply]);
+    useAutoRefresh(() => fetchOrders(mode).then(apply));
 
     const orders = useMemo(() => data?.orders ?? [], [data]);
     const visible = orders.filter(FILTERS[filter]);
@@ -204,11 +206,7 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
 
     return (
         <div className="flex flex-col gap-6">
-            <PageHeader
-                page="shop-orders"
-                help={children}
-                actions={<AdminButton onClick={() => void fetchOrders(mode).then(apply)}>Actualiser</AdminButton>}
-            />
+            <PageHeader page="shop-orders" help={children} />
 
             {loadError && (
                 <Callout tone="danger" title="Commandes illisibles">
@@ -249,7 +247,7 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                         onRowSelect={openOrder}
                         selectedId={selectedId}
                         rowLabel={(order) => `Ouvrir la commande de ${customerLabel(order)}`}
-                        empty={<p className="text-sm text-mp-text-muted">Aucune commande dans cet onglet.</p>}
+                        empty="Aucune commande dans cet onglet."
                     />
                 )
             )}

@@ -128,7 +128,7 @@ describe('Composant LighthousePanel (Dashboard de Performance)', () => {
             expect(screen.getByText('Accueil')).toBeInTheDocument();
         });
 
-        const searchInput = screen.getByPlaceholderText(/Rechercher une page/i);
+        const searchInput = screen.getByLabelText('Rechercher une page');
 
         // Saisie "astrophoto" pour isoler le listing d'astrophotographies
         fireEvent.change(searchInput, { target: { value: 'astrophoto' } });

@@ -32,7 +32,7 @@ export default function SegmentedTabs<T extends string>({
     return (
         <div
             role="tablist"
-            className={`inline-flex items-center gap-0.5 rounded-md border border-mp-glass-border bg-mp-ui-black/40 p-0.5 ${className}`}
+            className={`inline-flex items-center gap-0.5 rounded-md border border-mp-border bg-mp-surface p-0.5 ${className}`}
         >
             {options.map((opt) => {
                 const isActive = opt.value === value;
@@ -46,7 +46,7 @@ export default function SegmentedTabs<T extends string>({
                         className={`relative inline-flex items-center gap-1.5 rounded transition-colors ${padding} text-xs font-medium ${
                             isActive
                                 ? 'bg-mp-accent/15 text-mp-accent-strong'
-                                : 'text-mp-text-secondary hover:text-mp-text-primary'
+                                : 'text-mp-text-secondary hover:text-mp-text-heading'
                         }`}
                     >
                         {opt.icon}
@@ -56,7 +56,7 @@ export default function SegmentedTabs<T extends string>({
                                 className={`rounded-full px-1.5 py-px text-[10px] ${
                                     isActive
                                         ? 'bg-mp-accent/25 text-mp-accent-strong'
-                                        : 'bg-mp-glass-border/40 text-mp-text-muted'
+                                        : 'bg-mp-border text-mp-text-muted'
                                 }`}
                             >
                                 {opt.count}

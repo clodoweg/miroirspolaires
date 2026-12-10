@@ -3,7 +3,7 @@
  * `src/data/lighthouse-results.json` (`/api/admin/lighthouse/report`) ; en local, lancement d'un audit dans la console.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Play, Search } from 'lucide-react';
+import { ExternalLink, Play } from 'lucide-react';
 import { formatBytes } from '@/lib/admin/format-bytes';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
@@ -13,9 +13,10 @@ import { useConfirm } from './ConfirmDialog';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
-import FilterTabs from './ui/FilterTabs';
+import FilterBar, { FilterSearch, FilterSelect } from './ui/FilterBar';
 import StatTile from './ui/StatTile';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
+import { STATUS_TEXT_CLASSES } from './ui/status-tones';
 
 interface Scores {
     performance: number;
@@ -165,7 +166,7 @@ function LighthousePanelInner({ remote }: { remote: boolean }) {
             });
             fetchReport();
         } else {
-            toast.error("Le script d'audit a échoué. Vérifiez la console de sortie pour plus de détails.", {
+            toast.error("Le script d'audit a échoué : le détail est dans la console de sortie.", {
                 title: "Échec de l'audit",
             });
         }
@@ -347,59 +348,41 @@ function LighthousePanelInner({ remote }: { remote: boolean }) {
                     </div>
 
                     <section className="flex flex-col gap-3" aria-label="Pages auditées">
-                        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-                            <FilterTabs
-                                label="Filtrer par score de performance"
-                                value={scoreFilter}
-                                onChange={setScoreFilter}
-                                tabs={[
+                        <FilterBar
+                            tabs={{
+                                label: 'Filtrer par score de performance',
+                                value: scoreFilter,
+                                onChange: setScoreFilter,
+                                tabs: [
                                     { value: 'all', label: 'Toutes', count: scoreCounts.all },
                                     { value: 'green', label: 'Bon (90+)', count: scoreCounts.green },
                                     { value: 'orange', label: 'Moyen (50-89)', count: scoreCounts.orange },
                                     { value: 'red', label: 'Critique (<50)', count: scoreCounts.red },
+                                ],
+                            }}
+                        >
+                            <FilterSearch
+                                label="Rechercher une page"
+                                value={searchQuery}
+                                onChange={setSearchQuery}
+                                placeholder="Titre ou adresse"
+                            />
+                            <FilterSelect
+                                label="Section"
+                                value={activeGroup}
+                                onChange={setActiveGroup}
+                                options={[
+                                    { value: 'all', label: 'Toutes les sections' },
+                                    ...groups.map((group) => ({ value: group, label: GROUP_LABELS[group] || group })),
                                 ]}
                             />
-                            <div className="flex flex-wrap gap-2">
-                                <select
-                                    aria-label="Section"
-                                    value={activeGroup}
-                                    onChange={(e) => setActiveGroup(e.target.value)}
-                                    className="admin-input w-auto!"
-                                >
-                                    <option value="all">Toutes les sections</option>
-                                    {groups.map((group) => (
-                                        <option key={group} value={group}>
-                                            {GROUP_LABELS[group] || group}
-                                        </option>
-                                    ))}
-                                </select>
-                                <div className="relative md:w-56">
-                                    <Search
-                                        className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted"
-                                        aria-hidden
-                                    />
-                                    {/* POURQUOI pl-8! : .admin-input (style global hors couche) l'emporte sur un utilitaire simple. */}
-                                    <input
-                                        type="search"
-                                        aria-label="Rechercher une page"
-                                        placeholder="Rechercher une page…"
-                                        value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="admin-input pl-8!"
-                                    />
-                                </div>
-                            </div>
-                        </div>
+                        </FilterBar>
                         <DataTable
                             caption="Scores Lighthouse par page"
                             columns={columns}
                             rows={filteredResults}
                             getRowId={(r) => r.path}
-                            empty={
-                                <p className="rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
-                                    Aucune page ne correspond.
-                                </p>
-                            }
+                            empty="Aucune page ne correspond."
                         />
                     </section>
                 </>
@@ -436,9 +419,9 @@ function ScoreBadge({ score }: { score: number }) {
 }
 
 const METRIC_VERDICTS = {
-    good: { label: 'bon', symbol: '✓', className: 'text-emerald-700 dark:text-emerald-300' },
-    average: { label: 'à améliorer', symbol: '!', className: 'text-amber-700 dark:text-amber-300' },
-    poor: { label: 'mauvais', symbol: '×', className: 'text-mp-astro-red' },
+    good: { label: 'bon', symbol: '✓', className: STATUS_TEXT_CLASSES.success },
+    average: { label: 'à améliorer', symbol: '!', className: STATUS_TEXT_CLASSES.warning },
+    poor: { label: 'mauvais', symbol: '×', className: STATUS_TEXT_CLASSES.danger },
 };
 
 /**

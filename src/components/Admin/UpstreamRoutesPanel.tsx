@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
+import HelpText from './ui/HelpText';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -195,6 +196,16 @@ function UpstreamRoutesPanelInner() {
         <div className="flex flex-col gap-6">
             <PageHeader
                 page="upstream"
+                help={
+                    <HelpText>
+                        <p>
+                            La production lit la version déployée de <code>{PRIORITY_FILE}</code>. Ici, un choix ne
+                            s’applique qu’au serveur de dev et à <code>npm run update-catalogues</code> : committe et
+                            déploie le fichier pour l’appliquer au site public.
+                        </p>
+                        <p>Dernière écriture : {state.updatedAt ? formatDateTime(state.updatedAt) : 'jamais'}.</p>
+                    </HelpText>
+                }
                 meta={
                     hasUncommittedChoice ? (
                         <StatusBadge tone="warning">pas encore en production</StatusBadge>
@@ -207,24 +218,14 @@ function UpstreamRoutesPanelInner() {
                 }
             />
 
+            {/* POURQUOI role=status toujours présent : le lecteur d'écran annonce l'encadré quand un choix l'ouvre. */}
             <div role="status">
-                <Callout
-                    tone={hasUncommittedChoice ? 'warning' : 'info'}
-                    title={
-                        hasUncommittedChoice
-                            ? 'Choix enregistré, pas encore en production.'
-                            : 'La production lit la version déployée.'
-                    }
-                >
-                    <p>
+                {hasUncommittedChoice && (
+                    <Callout tone="warning" title="Choix enregistré, pas encore en production.">
                         Committe et déploie <code className="font-mono text-mp-accent-strong">{PRIORITY_FILE}</code>{' '}
-                        pour appliquer un choix au site public. Ici, il ne s’applique qu’au serveur de dev et à{' '}
-                        <code className="font-mono text-mp-accent-strong">npm run update-catalogues</code>.
-                    </p>
-                    <p className="mt-1 text-xs text-mp-text-muted">
-                        Dernière écriture : {state.updatedAt ? formatDateTime(state.updatedAt) : 'jamais'}.
-                    </p>
-                </Callout>
+                        pour l’appliquer au site public.
+                    </Callout>
+                )}
             </div>
 
             <Card title="Préréglages">

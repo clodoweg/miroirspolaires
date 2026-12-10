@@ -6,6 +6,7 @@
  */
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import AdminButton, { adminButtonClasses } from '../ui/AdminButton';
+import OverflowMenu, { type OverflowMenuItem } from '../ui/OverflowMenu';
 
 interface Props {
     title: string;
@@ -17,6 +18,8 @@ interface Props {
     previewHint: string;
     /** Page publiée ; absente pour un nouveau brouillon. */
     siteHref?: string | null;
+    /** Actions rares ou destructives (envoi sur R2, suppression), dans le menu « … », loin de « Sauvegarder ». */
+    menuItems?: OverflowMenuItem[];
 }
 
 /**
@@ -26,7 +29,16 @@ interface Props {
  * @param props.onPreview - Ouvre l'aperçu réel.
  * @returns L'en-tête.
  */
-export default function EditorHeader({ title, subtitle, backLabel, onBack, onPreview, previewHint, siteHref }: Props) {
+export default function EditorHeader({
+    title,
+    subtitle,
+    backLabel,
+    onBack,
+    onPreview,
+    previewHint,
+    siteHref,
+    menuItems = [],
+}: Props) {
     return (
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 flex-1">
@@ -55,6 +67,7 @@ export default function EditorHeader({ title, subtitle, backLabel, onBack, onPre
                     Aperçu réel
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </AdminButton>
+                {menuItems.length > 0 && <OverflowMenu label="Autres actions" items={menuItems} />}
             </div>
         </header>
     );

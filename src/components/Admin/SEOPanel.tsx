@@ -7,11 +7,13 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Play, RefreshCw, Search } from 'lucide-react';
+import { ExternalLink, Play } from 'lucide-react';
 import { formatInteger } from '@/lib/admin/formats';
 import AdminProviders from './AdminProviders';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
 import PageHeader from './PageHeader';
+import HelpText from './ui/HelpText';
+import { useAutoRefresh } from './useAutoRefresh';
 import ScriptConsole from './ScriptConsole';
 import { useToast } from './Toast';
 import { useConfirm } from './ConfirmDialog';
@@ -19,7 +21,8 @@ import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
-import FilterTabs, { type FilterTab } from './ui/FilterTabs';
+import FilterBar, { FilterSearch } from './ui/FilterBar';
+import type { FilterTab } from './ui/FilterTabs';
 import StatTile from './ui/StatTile';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 
@@ -149,6 +152,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
         }
         fetchSeoReport();
     }, [fetchSeoReport]);
+    useAutoRefresh(fetchSeoReport);
 
     const handleRunAudit = async () => {
         const ok = await confirm({
@@ -178,7 +182,7 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
             toast.success("L'analyse SEO est terminée. Les données ont été rafraîchies.", { title: 'Analyse réussie' });
             fetchSeoReport();
         } else {
-            toast.error("Le script d'analyse SEO a échoué. Vérifiez la console de sortie pour plus de détails.", {
+            toast.error("Le script d'analyse SEO a échoué. Le détail est dans la console de sortie.", {
                 title: "Échec de l'analyse",
             });
         }
@@ -211,19 +215,46 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
         });
     }, [scopedItems, searchQuery, activeTab]);
 
+    // POURQUOI : seuls les astrophotos et les voyages ont une commande ; les pages se rédigent à la main.
+    const generatableMissingCount = scopedItems.filter(
+        (item) => !item.hasDescription && (item.type === 'astrophoto' || item.type === 'voyage'),
+    ).length;
+
     const header = (
         <PageHeader
             page={scope === 'astrophoto' ? 'astro-textes' : 'seo'}
+            help={
+                <HelpText>
+                    <p>
+                        L’admin ne génère ni description SEO ni alt : sans le récit, un modèle se trompe de lieu ou de
+                        sujet.
+                    </p>
+                    {SCOPE_COMMANDS[scope].length > 0 && (
+                        <p>
+                            Dans Claude Code :{' '}
+                            {SCOPE_COMMANDS[scope].map((command, index) => (
+                                <span key={command}>
+                                    {index > 0 && ', '}
+                                    <code>{command}</code>
+                                </span>
+                            ))}
+                            .
+                        </p>
+                    )}
+                    {scope !== 'astrophoto' && (
+                        <p>
+                            Les descriptions des pages se rédigent dans <code>src/data/seo.json</code> (clé de la page,
+                            par exemple <code>voyages/index</code>).
+                        </p>
+                    )}
+                </HelpText>
+            }
             actions={
                 <>
-                    <AdminButton variant="ghost" onClick={() => void fetchSeoReport()} disabled={loading}>
-                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-                        Actualiser
-                    </AdminButton>
                     {
                         // POURQUOI : l'audit affiché est recalculé à chaque chargement ; le script ne sert qu'en local.
                         scope === 'all' && !remote && (
-                            <AdminButton disabled={isRunning} onClick={() => void handleRunAudit()}>
+                            <AdminButton variant="primary" disabled={isRunning} onClick={() => void handleRunAudit()}>
                                 <Play className="h-4 w-4" aria-hidden />
                                 {isRunning ? 'Analyse en cours…' : 'Lancer le script d’audit'}
                             </AdminButton>
@@ -351,16 +382,11 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
         <div className="flex flex-col gap-6 pb-12">
             {header}
 
-            {SCOPE_COMMANDS[scope].length > 0 ? (
+            {SCOPE_COMMANDS[scope].length > 0 && generatableMissingCount > 0 && (
                 <ClaudeCodeNotice
-                    message="Une description SEO manquante ne se génère pas depuis l’admin"
+                    message={`${generatableMissingCount} description(s) SEO manquante(s)`}
                     commands={SCOPE_COMMANDS[scope]}
                 />
-            ) : (
-                <p className="text-sm text-mp-text-muted">
-                    Les descriptions des pages se rédigent dans <code>src/data/seo.json</code> (clé de la page, par
-                    exemple <code>voyages/index</code>).
-                </p>
             )}
 
             {runId && (
@@ -418,34 +444,20 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
             )}
 
             <section className="flex flex-col gap-3" aria-label="Pages auditées">
-                <div className="flex flex-col-reverse gap-3">
-                    <FilterTabs label="Filtrer l'audit" value={activeTab} onChange={setActiveTab} tabs={tabs} />
-                    <div className="relative md:w-80">
-                        <Search
-                            className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-mp-text-muted"
-                            aria-hidden
-                        />
-                        {/* POURQUOI pl-8! : .admin-input (style global hors couche) l'emporte sur un utilitaire simple. */}
-                        <input
-                            type="search"
-                            aria-label="Rechercher une page"
-                            placeholder="Rechercher…"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="admin-input pl-8!"
-                        />
-                    </div>
-                </div>
+                <FilterBar tabs={{ label: "Filtrer l'audit", value: activeTab, onChange: setActiveTab, tabs }}>
+                    <FilterSearch
+                        label="Rechercher une page"
+                        value={searchQuery}
+                        onChange={setSearchQuery}
+                        placeholder="Titre ou adresse"
+                    />
+                </FilterBar>
                 <DataTable
                     caption="Descriptions et alts par page"
                     columns={columns}
                     rows={filteredItems}
                     getRowId={(item) => `${item.type}:${item.id}`}
-                    empty={
-                        <p className="rounded-lg border border-dashed border-mp-border p-6 text-center text-sm text-mp-text-muted">
-                            Aucune page ne correspond.
-                        </p>
-                    }
+                    empty="Aucune page ne correspond."
                 />
             </section>
         </div>

@@ -1,5 +1,5 @@
 /**
- * Page Stockage R2 (`/admin/infra/r2`), en local comme à distance : un seul en-tête, un seul « Actualiser ».
+ * Page Stockage R2 (`/admin/infra/r2`), en local comme à distance : un seul en-tête, rechargé seul (`useAutoRefresh`).
  *
  * Responsabilité : chiffres du bucket, dossiers (bucket seul à distance ; comparaison avec `src/assets` en local,
  * par `R2Panel`), orphelins groupés par raison (`src/lib/admin/r2-inventory.ts`) et suppression de ceux que l'on
@@ -8,13 +8,14 @@
  * WARNING: destructif. La suppression touche le bucket de production ; le serveur refuse toute clé qui n'est pas
  * un orphelin au moment de la demande.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Trash2 } from 'lucide-react';
 import { formatBytes } from '@/lib/admin/format-bytes';
 import type { R2Inventory } from '@/lib/admin/r2-inventory';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import R2Panel from './R2Panel';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
@@ -22,22 +23,24 @@ import Callout from './ui/Callout';
 import Card from './ui/Card';
 import DataTable from './ui/DataTable';
 import StatTile from './ui/StatTile';
+import StatusBadge from './ui/StatusBadge';
 
 /**
  * Page Stockage R2.
  *
  * @param props.local - Admin local : ajoute la comparaison avec `src/assets` et la synchronisation.
+ * @param props.notices - Bandeaux affichés sous l'en-tête (rappel des versions web).
  * @returns La page.
  */
-export default function R2InventoryPanel({ local = false }: { local?: boolean }) {
+export default function R2InventoryPanel({ local = false, notices }: { local?: boolean; notices?: ReactNode }) {
     return (
         <AdminProviders>
-            <R2InventoryPanelInner local={local} />
+            <R2InventoryPanelInner local={local} notices={notices} />
         </AdminProviders>
     );
 }
 
-function R2InventoryPanelInner({ local }: { local: boolean }) {
+function R2InventoryPanelInner({ local, notices }: { local: boolean; notices?: ReactNode }) {
     const toast = useToast();
     const confirm = useConfirm();
     const [inventory, setInventory] = useState<R2Inventory | null>(null);
@@ -47,7 +50,8 @@ function R2InventoryPanelInner({ local }: { local: boolean }) {
 
     const [version, setVersion] = useState(0);
     const reload = useCallback(() => setVersion((current) => current + 1), []);
-    const isLoading = !inventory && !error;
+    // POURQUOI 5 minutes : lister le bucket coûte des requêtes R2 ; pas de rechargement pendant une sélection.
+    useAutoRefresh(reload, { enabled: selected.size === 0 && !busy, minIntervalMs: 5 * 60_000 });
 
     useEffect(() => {
         let cancelled = false;
@@ -122,15 +126,8 @@ function R2InventoryPanelInner({ local }: { local: boolean }) {
 
     return (
         <div className="flex flex-col gap-6 pb-12">
-            <PageHeader
-                page="r2"
-                actions={
-                    <AdminButton onClick={reload} disabled={isLoading}>
-                        <RefreshCw className={`h-4 w-4 ${isLoading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-                        Actualiser
-                    </AdminButton>
-                }
-            />
+            <PageHeader page="r2" />
+            {notices}
 
             {error ? (
                 <Callout
@@ -217,8 +214,8 @@ function R2InventoryPanelInner({ local }: { local: boolean }) {
                         année, article ou voyage supprimé, version web sans source, envoi temporaire abandonné.
                     </p>
                     {inventory.orphans.length === 0 ? (
-                        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">
-                            Aucun fichier orphelin.
+                        <p role="status" className="flex items-center gap-2 text-sm text-mp-text-body">
+                            <StatusBadge tone="success">propre</StatusBadge> Aucun fichier orphelin.
                         </p>
                     ) : (
                         groups.map(([reason, orphans]) => {

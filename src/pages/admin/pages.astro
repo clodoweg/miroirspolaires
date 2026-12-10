@@ -22,19 +22,19 @@ if (!isAdminGranted(Astro.locals)) {
     active="pages"
 >
     <PageSeoPanel client:only="react">
-        <AdminHelp summary="ce que Google affiche pour chaque page">
+        <AdminHelp>
             <ul>
                 <li>
                     <strong>Titre</strong> : celui de l'onglet et du lien bleu dans Google. « | Miroirs Polaires » est
                     ajouté s'il ne contient pas déjà le nom du site. Au-delà d'environ 60 caractères, Google le coupe.
                 </li>
                 <li>
-                    <strong>Description</strong> : le texte gris sous le lien. Visez 70 à 160 caractères.
+                    <strong>Description</strong> : le texte gris sous le lien. Vise 70 à 160 caractères.
                 </li>
                 <li>
                     Entre parenthèses, la provenance : « modifié » (enregistré ici), « seo.json » (rédigé avec
                     <code>/generate-seo</code>) ou « par défaut » (écrit dans le code). « Revenir aux valeurs par défaut
-                    » efface votre modification.
+                    » efface ta modification.
                 </li>
                 <li>
                     Enregistrer écrit <code>src/data/page-seo.json</code> (un commit sur <code>dev</code> depuis l'admin

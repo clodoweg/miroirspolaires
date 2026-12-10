@@ -10,9 +10,9 @@ import { useConfirm } from './ConfirmDialog';
 import { RotateCw } from 'lucide-react';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
-import Callout from './ui/Callout';
 import Card from './ui/Card';
 import EffectHint from './ui/EffectHint';
+import ConfigurationNotice from './ConfigurationNotice';
 
 /**
  * Bouton de redéploiement, avec ses propres fournisseurs (îlot autonome).
@@ -81,10 +81,10 @@ function ProductionRedeployInner({ compact }: { compact: boolean }) {
                     : 'Sans changement de code : utile après une mise à jour des données Turso, que les pages Exoplanètes, Comètes et Astéroïdes ne reprennent qu’au prochain build.'}
             </p>
             {configured === false ? (
-                <Callout tone="warning" title="Non configuré">
-                    Ajouter un deploy hook Vercel de la branche de production dans la variable{' '}
-                    <span className="font-mono text-xs">VERCEL_PRODUCTION_DEPLOY_HOOK</span> (environnement Preview).
-                </Callout>
+                <ConfigurationNotice
+                    missingVariables={['VERCEL_PRODUCTION_DEPLOY_HOOK']}
+                    effect="pas de redéploiement depuis l’admin"
+                />
             ) : (
                 <div className="flex flex-col items-start gap-1.5">
                     <AdminButton onClick={() => void redeploy()} disabled={busy || configured !== true}>

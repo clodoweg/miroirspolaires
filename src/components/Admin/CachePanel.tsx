@@ -13,9 +13,10 @@
  */
 
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
-import { RefreshCw, RotateCw, Zap } from 'lucide-react';
+import { RotateCw, Zap } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
@@ -113,6 +114,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
             setLoading(false);
         }
     }, [toast]);
+    useAutoRefresh(fetchStatus);
 
     useEffect(() => {
         const saved = remote ? null : sessionStorage.getItem('script-console-cache');
@@ -179,7 +181,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
             void launchRemote('warm-cache');
             return;
         }
-        toast.info(`Lancement du préchauffage pour ${folderLabel}. Suivez la console pour voir la progression.`, {
+        toast.info(`Lancement du préchauffage pour ${folderLabel}. La progression s’affiche dans la console.`, {
             title: 'Préchauffage CDN',
         });
         setActiveScriptId('warm-cache');
@@ -238,12 +240,6 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                         </StatusBadge>
                     ))
                 }
-                actions={
-                    <AdminButton onClick={() => void fetchStatus()} disabled={loading}>
-                        <RefreshCw className={`h-4 w-4 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden />
-                        Actualiser
-                    </AdminButton>
-                }
             />
 
             {error && (
@@ -252,7 +248,10 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                 </Callout>
             )}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+            {/* POURQUOI : la colonne de sortie n'apparaît qu'une fois un script lancé ; avant, la page tient sur une colonne. */}
+            <div
+                className={`grid grid-cols-1 gap-6 ${remote || Boolean(activeScriptId) ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]' : 'max-w-3xl'}`}
+            >
                 <div className="flex min-w-0 flex-col gap-6">
                     <Card title="Actions">
                         <label htmlFor={folderSelectId} className="text-sm text-mp-text-body">
@@ -420,11 +419,7 @@ function CachePanelInner({ remote }: { remote: boolean }) {
                                 }}
                             />
                         </>
-                    ) : (
-                        <div className="rounded-lg border border-dashed border-mp-border p-8 text-center text-sm text-mp-text-muted">
-                            La sortie du préchauffage ou de la purge s'affiche ici.
-                        </div>
-                    )}
+                    ) : null}
                 </div>
             </div>
         </div>

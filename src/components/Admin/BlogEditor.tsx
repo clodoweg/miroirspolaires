@@ -857,6 +857,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                         onCreate={openNew}
                         createLabel="Nouvel article"
                         tagLabel="Catégorie"
+                        allTagsLabel="Toutes les catégories"
                     />
                 ) : (
                     <>
@@ -885,6 +886,23 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                             onPreview={previewArticle}
                             previewHint="Rendu avec les plugins du site, sans enregistrer"
                             siteHref={mode.kind === 'edit' ? `/blog/${mode.year}/${mode.slug}` : null}
+                            menuItems={
+                                mode.kind === 'edit'
+                                    ? [
+                                          {
+                                              label: 'Envoyer les images sur R2',
+                                              hint: 'Envoie sur R2 les images de l’article absentes ou modifiées ; rien n’est supprimé.',
+                                              disabled: saving || syncState.kind === 'syncing',
+                                              onSelect: () => void syncR2(mode.year, mode.slug),
+                                          },
+                                          {
+                                              label: 'Supprimer l’article',
+                                              tone: 'danger',
+                                              onSelect: () => void removePost(),
+                                          },
+                                      ]
+                                    : []
+                            }
                         />
 
                         <div className="flex flex-wrap items-center gap-3">
@@ -918,7 +936,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                     className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-all ${
                                         showImageSidebar
                                             ? 'border-mp-accent bg-mp-accent/15 text-mp-accent-strong'
-                                            : 'border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
+                                            : 'border-mp-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
                                     }`}
                                 >
                                     {showImageSidebar ? 'Masquer la galerie' : 'Afficher la galerie'}
@@ -1019,13 +1037,13 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                     }
                                 />
                                 {images.length > 0 && (
-                                    <div className="rounded-lg border border-mp-glass-border bg-mp-glass-solid p-4">
-                                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-mp-glass-border pb-2">
-                                            <h3 className="text-xs font-semibold text-mp-text-primary">
+                                    <div className="rounded-lg border border-mp-border bg-mp-bg-secondary p-4">
+                                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-mp-border pb-2">
+                                            <h3 className="text-xs font-semibold text-mp-text-heading">
                                                 Toutes les images ({images.length})
                                             </h3>
                                             <div className="flex items-center gap-2">
-                                                <label className="cursor-pointer rounded-md border border-purple-500/50 bg-purple-600/20 px-3 py-1.5 text-[11px] font-semibold text-purple-300 transition-colors hover:bg-purple-600 hover:text-white">
+                                                <label className={`${adminButtonClasses()} cursor-pointer`}>
                                                     <span>+ Ajouter photo 360° (pleine résolution)</span>
                                                     <input
                                                         type="file"
@@ -1064,12 +1082,12 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                 return (
                                                     <li
                                                         key={img.name}
-                                                        className={`group relative overflow-hidden rounded-md border bg-mp-ui-black/30 transition-all ${
+                                                        className={`group relative overflow-hidden rounded-md border bg-mp-surface transition-all ${
                                                             isCover
                                                                 ? 'border-mp-accent/60 ring-2 ring-mp-accent/50'
                                                                 : isUsed
-                                                                  ? 'border-mp-glass-border'
-                                                                  : 'border-mp-glass-border ring-1 ring-mp-astro-red/30'
+                                                                  ? 'border-mp-border'
+                                                                  : 'border-mp-border ring-1 ring-mp-astro-red/30'
                                                         }`}
                                                     >
                                                         {isCover && (
@@ -1095,7 +1113,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => insertImageMarkdown(img)}
-                                                                    className="flex-1 rounded-sm border border-mp-glass-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong"
+                                                                    className="flex-1 rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong"
                                                                 >
                                                                     Insérer
                                                                 </button>
@@ -1106,7 +1124,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                     className={`flex-1 rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
                                                                         isInBody
                                                                             ? 'border-mp-astro-red/40 bg-mp-astro-red/15 text-mp-astro-red hover:bg-mp-astro-red hover:text-white'
-                                                                            : 'cursor-not-allowed border-mp-glass-border/30 text-mp-text-secondary/40'
+                                                                            : 'cursor-not-allowed border-mp-border/30 text-mp-text-secondary/40'
                                                                     }`}
                                                                     title={
                                                                         isInBody
@@ -1122,7 +1140,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                     className={`flex-1 rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
                                                                         isCover
                                                                             ? 'border-mp-accent bg-mp-accent/15 font-semibold text-mp-accent-strong'
-                                                                            : 'border-mp-glass-border hover:border-mp-accent hover:text-mp-accent-strong'
+                                                                            : 'border-mp-border hover:border-mp-accent hover:text-mp-accent-strong'
                                                                     }`}
                                                                     title={
                                                                         isCover
@@ -1159,34 +1177,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                 )}
             </div>
 
-            <SaveBar
-                visible={showSaveBar}
-                dirty={dirty}
-                saving={saving}
-                onSave={save}
-                sync={syncState}
-                extras={
-                    mode.kind === 'edit' && (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => syncR2(mode.year, mode.slug)}
-                                disabled={saving || syncState.kind === 'syncing'}
-                                className="rounded-md border border-mp-glass-border px-3 py-1.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-50"
-                            >
-                                Sync R2
-                            </button>
-                            <button
-                                type="button"
-                                onClick={removePost}
-                                className="rounded-md border border-mp-astro-red/50 px-3 py-1.5 text-xs font-medium text-mp-astro-red hover:bg-mp-astro-red/10"
-                            >
-                                Supprimer
-                            </button>
-                        </>
-                    )
-                }
-            />
+            <SaveBar visible={showSaveBar} dirty={dirty} saving={saving} onSave={save} sync={syncState} />
         </div>
     );
 }
@@ -1263,7 +1254,7 @@ function FrontmatterPanel({
                     />
                 </Field>
                 <Field className="sm:col-span-3" label="Affichage cover" hint="Inclure dans la page de l'article">
-                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
+                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-border bg-mp-surface px-2.5 text-sm tracking-normal text-mp-text-heading normal-case transition-all select-none hover:border-mp-accent/50">
                         <input
                             type="checkbox"
                             checked={fm.showImage !== false}
@@ -1273,7 +1264,7 @@ function FrontmatterPanel({
                     </label>
                 </Field>
                 <Field className="sm:col-span-3" label="Description photos" hint="Masquer les légendes sous les photos">
-                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
+                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-border bg-mp-surface px-2.5 text-sm tracking-normal text-mp-text-heading normal-case transition-all select-none hover:border-mp-accent/50">
                         <input
                             type="checkbox"
                             checked={fm.hideImageCaptions === true}
@@ -1283,7 +1274,7 @@ function FrontmatterPanel({
                     </label>
                 </Field>
                 <Field className="sm:col-span-3" label="État de publication" hint="Brouillon caché du site public">
-                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/30 px-2.5 text-sm tracking-normal text-mp-text-primary normal-case transition-all select-none hover:border-mp-accent/50">
+                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-mp-border bg-mp-surface px-2.5 text-sm tracking-normal text-mp-text-heading normal-case transition-all select-none hover:border-mp-accent/50">
                         <input
                             type="checkbox"
                             checked={fm.draft === true}
@@ -1379,13 +1370,13 @@ function ImageSidebar({
     const collapseAll = () => setOpenDays({});
 
     return (
-        <aside className="sticky top-16 flex max-h-[calc(100vh-5rem)] flex-col gap-3 self-start rounded-lg border border-mp-glass-border bg-mp-glass-solid p-3 shadow-lg">
-            <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-mp-glass-border pb-2">
+        <aside className="sticky top-16 flex max-h-[calc(100vh-5rem)] flex-col gap-3 self-start rounded-lg border border-mp-border bg-mp-bg-secondary p-3 shadow-lg">
+            <div className="flex shrink-0 items-center justify-between gap-1.5 border-b border-mp-border pb-2">
                 <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-semibold text-mp-text-primary">Galerie · {images.length}</span>
+                    <span className="text-xs font-semibold text-mp-text-heading">Galerie · {images.length}</span>
                     {onUpload360 && (
                         <label
-                            className="cursor-pointer rounded-sm border border-purple-500/50 bg-purple-600/25 px-1.5 py-0.5 text-[10px] font-bold text-purple-300 shadow-xs transition-colors hover:bg-purple-600 hover:text-white"
+                            className="cursor-pointer rounded-sm border border-mp-accent/50 px-1.5 py-0.5 text-xs font-medium text-mp-accent-strong transition-colors mouse:hover:bg-mp-accent/10"
                             title="Ajouter une photo 360° (conserve 100% de la résolution originale sans réduction)"
                         >
                             <span>+ 360°</span>
@@ -1420,7 +1411,7 @@ function ImageSidebar({
                             <button
                                 type="button"
                                 onClick={collapseAll}
-                                className="text-mp-text-muted hover:text-mp-text-primary hover:underline"
+                                className="text-mp-text-muted hover:text-mp-text-heading hover:underline"
                                 title="Tout replier"
                             >
                                 Replier
@@ -1455,14 +1446,14 @@ function ImageSidebar({
                         return (
                             <div
                                 key={group.dayKey}
-                                className="shrink-0 overflow-hidden rounded-md border border-mp-glass-border/70 bg-mp-bg/40"
+                                className="shrink-0 overflow-hidden rounded-md border border-mp-border/70 bg-mp-bg/40"
                             >
                                 <button
                                     type="button"
                                     onClick={() => toggleDay(group.dayKey)}
-                                    className="flex w-full items-center justify-between bg-mp-ui-black/80 px-3 py-2 text-left text-xs transition-colors hover:bg-mp-ui-black"
+                                    className="flex w-full items-center justify-between bg-mp-surface px-3 py-2 text-left text-xs transition-colors hover:bg-mp-surface"
                                 >
-                                    <span className="flex items-center gap-2 truncate font-medium text-mp-text-primary">
+                                    <span className="flex items-center gap-2 truncate font-medium text-mp-text-heading">
                                         {isOpen ? (
                                             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-mp-accent-strong" />
                                         ) : (
@@ -1476,7 +1467,7 @@ function ImageSidebar({
                                 </button>
 
                                 {isOpen && (
-                                    <ul className="space-y-3 border-t border-mp-glass-border/40 bg-mp-ui-black/20 p-2.5">
+                                    <ul className="space-y-3 border-t border-mp-border/40 bg-mp-surface p-2.5">
                                         {group.images.map((img) => {
                                             const isCover = Boolean(
                                                 coverPath &&
@@ -1489,7 +1480,7 @@ function ImageSidebar({
                                             return (
                                                 <li
                                                     key={img.name}
-                                                    className={`group flex flex-col rounded-lg border border-mp-glass-border bg-mp-ui-black/30 p-2 transition-all ${
+                                                    className={`group flex flex-col rounded-lg border border-mp-border bg-mp-surface p-2 transition-all ${
                                                         isCover
                                                             ? 'ring-2 ring-mp-accent/60'
                                                             : isUsed
@@ -1527,7 +1518,7 @@ function ImageSidebar({
                                                         />
                                                         <div className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1">
                                                             {img.is360 && (
-                                                                <span className="flex items-center gap-0.5 rounded-sm bg-purple-600/95 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-sm backdrop-blur-xs">
+                                                                <span className="flex items-center gap-0.5 rounded-sm bg-mp-bg/90 px-1.5 py-0.5 text-xs font-semibold text-mp-accent-strong">
                                                                     <span>🌐</span> 360°
                                                                 </span>
                                                             )}
@@ -1578,7 +1569,7 @@ function ImageSidebar({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => onInsert360(img)}
-                                                                    className="shrink-0 self-start rounded-sm border border-purple-500/50 bg-purple-600/30 px-2 py-1 text-[10px] font-bold text-purple-300 transition-colors hover:bg-purple-600 hover:text-white"
+                                                                    className="shrink-0 cursor-pointer self-start rounded-sm border border-mp-accent/50 bg-mp-bg/90 px-1.5 py-0.5 text-xs font-medium text-mp-accent-strong transition-colors mouse:hover:bg-mp-accent/10"
                                                                     title="Insérer comme lecteur interactif 360°"
                                                                 >
                                                                     360°
@@ -1592,7 +1583,7 @@ function ImageSidebar({
                                                                     className={`shrink-0 self-start rounded border px-2 py-1 text-[10px] font-medium transition-colors ${
                                                                         isInBody
                                                                             ? 'border-mp-astro-red/40 bg-mp-astro-red/15 text-mp-astro-red hover:bg-mp-astro-red hover:text-white'
-                                                                            : 'cursor-not-allowed border-mp-glass-border/30 bg-mp-glass-solid/20 text-mp-text-secondary/40'
+                                                                            : 'cursor-not-allowed border-mp-border/30 bg-mp-bg-secondary text-mp-text-secondary/40'
                                                                     }`}
                                                                     title={
                                                                         isInBody
@@ -1610,7 +1601,7 @@ function ImageSidebar({
                                                                     className={`shrink-0 self-start rounded px-2 py-1 text-[10px] font-medium transition-colors ${
                                                                         isCover
                                                                             ? 'bg-mp-accent-strong font-bold text-mp-bg shadow-sm'
-                                                                            : 'border border-mp-glass-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
+                                                                            : 'border border-mp-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'
                                                                     }`}
                                                                     title={
                                                                         isCover
@@ -1698,7 +1689,7 @@ function CategoriesEditor({
     };
 
     return (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-mp-glass-border bg-mp-ui-black/40 p-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-mp-border bg-mp-surface p-2">
             {value.map((c) => (
                 <button
                     key={c}
@@ -1718,10 +1709,10 @@ function CategoriesEditor({
                     onFocus={() => setIsOpen(draft.trim().length > 0)}
                     onBlur={() => setIsOpen(false)}
                     placeholder="Ajouter une catégorie…"
-                    className="w-full rounded-md border border-transparent bg-transparent px-2.5 py-1 text-xs text-mp-text-primary placeholder:text-mp-text-muted focus:border-mp-accent/50 focus:outline-hidden"
+                    className="w-full rounded-md border border-transparent bg-transparent px-2.5 py-1 text-xs text-mp-text-heading placeholder:text-mp-text-muted focus:border-mp-accent/50 focus:outline-hidden"
                 />
                 {isOpen && filtered.length > 0 && (
-                    <div className="absolute top-full left-0 z-50 mt-1 w-48 rounded-md border border-mp-glass-border bg-mp-bg-secondary/95 py-1 shadow-glow backdrop-blur-md">
+                    <div className="absolute top-full left-0 z-50 mt-1 w-48 rounded-md border border-mp-border bg-mp-bg-secondary/95 py-1 shadow-glow backdrop-blur-md">
                         {filtered.map((suggestion, index) => (
                             <button
                                 key={suggestion}
@@ -1734,7 +1725,7 @@ function CategoriesEditor({
                                 className={`w-full px-2.5 py-1 text-left text-xs transition-colors ${
                                     index === activeIndex
                                         ? 'bg-mp-accent/15 text-mp-accent-strong'
-                                        : 'text-mp-text-muted hover:bg-white/5 hover:text-mp-text-primary'
+                                        : 'text-mp-text-muted hover:bg-white/5 hover:text-mp-text-heading'
                                 }`}
                             >
                                 {suggestion}

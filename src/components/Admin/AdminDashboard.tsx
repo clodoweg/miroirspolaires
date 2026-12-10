@@ -5,11 +5,12 @@
  * « À faire » groupée par section suivie de la carte Publications, et à côté les cartes Boutique et Qualité. Deux lectures indépendantes :
  * `/api/admin/dashboard` (rapide) et `/api/admin/todo` (audit SEO, plus lent) ; chacune s'affiche dès qu'elle arrive.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { AdminTodo, AdminTodoReport } from '@/lib/admin/admin-todo';
 import type { DashboardSnapshot, LighthouseSnapshot, RecentContent } from '@/lib/admin/dashboard';
 import { formatDate, formatEuros, formatInteger, formatRelative, pluralize } from '@/lib/admin/formats';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { adminButtonClasses } from './ui/AdminButton';
 import Callout from './ui/Callout';
 import Card from './ui/Card';
@@ -27,8 +28,9 @@ const KIND_LABELS: Record<RecentContent['kind'], string> = {
     astrophoto: 'Astrophoto',
 };
 
-function useJson<T>(url: string): Load<T> {
+function useJson<T>(url: string, version: number): Load<T> {
     const [state, setState] = useState<Load<T>>({ kind: 'loading' });
+    // POURQUOI : un rechargement (`version`) garde l'affichage précédent jusqu'à la réponse, sans repasser par « … ».
     useEffect(() => {
         let cancelled = false;
         fetch(url)
@@ -47,8 +49,24 @@ function useJson<T>(url: string): Load<T> {
         return () => {
             cancelled = true;
         };
-    }, [url]);
+    }, [url, version]);
     return state;
+}
+
+/**
+ * Source illisible du tableau de bord (« boutique : SERVER_ERROR… ») : le nom de la source d'abord, le détail
+ * technique ensuite, en petit.
+ */
+function describeSourceError(sourceError: string): ReactNode {
+    const [label, ...detail] = sourceError.split(' : ');
+    return (
+        <>
+            <span className="text-mp-text-heading">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
+            {detail.length > 0 && (
+                <span className="ml-2 font-mono text-xs break-all text-mp-text-muted">{detail.join(' : ')}</span>
+            )}
+        </>
+    );
 }
 
 function scoreTone(score: number): StatusTone {
@@ -64,9 +82,11 @@ const placeholder = <span className="text-mp-text-muted">…</span>;
  *
  * @returns Le tableau de bord.
  */
-export default function AdminDashboard() {
-    const dashboard = useJson<DashboardSnapshot>('/api/admin/dashboard');
-    const todo = useJson<AdminTodoReport>('/api/admin/todo');
+export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
+    const [version, setVersion] = useState(0);
+    useAutoRefresh(() => setVersion((current) => current + 1));
+    const dashboard = useJson<DashboardSnapshot>('/api/admin/dashboard', version);
+    const todo = useJson<AdminTodoReport>('/api/admin/todo', version);
     // POURQUOI : l'âge du rapport Lighthouse se calcule par rapport à l'ouverture de la page, pas à chaque rendu.
     const [openedAt] = useState(() => Date.now());
     const snapshot = dashboard.kind === 'ready' ? dashboard.value : null;
@@ -92,6 +112,7 @@ export default function AdminDashboard() {
                     </>
                 }
             />
+            {notices}
 
             {dashboard.kind === 'error' && (
                 <Callout tone="danger" title="Chiffres indisponibles">
@@ -99,7 +120,15 @@ export default function AdminDashboard() {
                 </Callout>
             )}
             {snapshot && snapshot.errors.length > 0 && (
-                <p className="text-xs text-mp-text-muted">Non lu : {snapshot.errors.join(' ; ')}</p>
+                <Callout tone="warning" title="Une partie du tableau de bord n’a pas pu être lue">
+                    <ul className="space-y-0.5 list-disc pl-5">
+                        {snapshot.errors.map((sourceError) => (
+                            <li key={sourceError} className="list-item">
+                                {describeSourceError(sourceError)}
+                            </li>
+                        ))}
+                    </ul>
+                </Callout>
             )}
 
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -264,7 +293,11 @@ function TodoList({ state }: { state: Load<AdminTodoReport> }) {
         );
     }
     if (state.kind === 'error') {
-        return <p className="text-sm text-mp-astro-red">Liste indisponible : {state.message}</p>;
+        return (
+            <Callout tone="danger" title="Liste indisponible">
+                {state.message}
+            </Callout>
+        );
     }
     const { todos, errors } = state.value;
     const groups = new Map<string, AdminTodo[]>();
@@ -272,8 +305,8 @@ function TodoList({ state }: { state: Load<AdminTodoReport> }) {
     return (
         <div className="flex flex-col gap-4">
             {todos.length === 0 ? (
-                <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">
-                    ✓ Rien à faire : tout est à jour.
+                <p role="status" className="flex items-center gap-2 text-sm text-mp-text-body">
+                    <StatusBadge tone="success">à jour</StatusBadge> Rien à faire.
                 </p>
             ) : (
                 [...groups].map(([section, items]) => (

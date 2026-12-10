@@ -1,5 +1,5 @@
 /**
- * Panneau « Données de test » de `/admin/boutique`.
+ * Panneau « Données de test » de `/admin/boutique/commandes`, affiché seulement en mode « Test ».
  *
  * Responsabilité : afficher ce que les paiements de test ont laissé dans Turso (`GET /api/admin/shop/test-data`),
  * le supprimer après confirmation (`DELETE`), puis, sur l'admin distant, lancer le job
@@ -185,7 +185,7 @@ function ShopTestDataContent({ remote }: Props) {
                 </ul>
             )}
 
-            <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-primary">
+            <label className="flex min-h-touch items-center gap-2 text-sm text-mp-text-heading">
                 <input
                     type="checkbox"
                     checked={resetSettings}

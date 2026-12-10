@@ -9,8 +9,12 @@
  * dans Claude Code (`/generate-alts`, `/generate-seo`).
  */
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
+import Callout from './ui/Callout';
+import Card from './ui/Card';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import StatusBadge from './ui/StatusBadge';
 import { WEB_IMAGES_CHANGED_EVENT } from './WebImagesReminder';
 import type { ContentGaps, ContentGapsScope } from '@/lib/admin/content-gaps-reader';
 
@@ -72,13 +76,16 @@ export default function ContentGapsPanel({ scope }: { scope: ContentGapsScope })
     if (state.kind === 'loading') {
         return (
             <p className="flex items-center gap-2 text-sm text-mp-text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Recherche des textes manquants…
+                <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Recherche des textes
+                manquants…
             </p>
         );
     }
     if (state.kind === 'error') {
         return (
-            <p className="text-sm text-red-700 dark:text-red-400">Textes manquants indisponibles : {state.message}</p>
+            <Callout tone="danger" title="Textes manquants illisibles">
+                {state.message}
+            </Callout>
         );
     }
 
@@ -86,8 +93,8 @@ export default function ContentGapsPanel({ scope }: { scope: ContentGapsScope })
     const message = describeGaps(gaps);
     if (!message) {
         return (
-            <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Tous les alts et descriptions SEO sont écrits.
+            <p role="status" className="flex items-center gap-2 text-sm text-mp-text-body">
+                <StatusBadge tone="success">complet</StatusBadge> Tous les alts et descriptions SEO sont écrits.
             </p>
         );
     }
@@ -98,43 +105,49 @@ export default function ContentGapsPanel({ scope }: { scope: ContentGapsScope })
     ];
     const entries = [...new Set([...Object.keys(gaps.missingAltsByEntry), ...gaps.missingSeo])].sort().reverse();
 
+    const columns: DataTableColumn<string>[] = [
+        {
+            id: 'entry',
+            header: 'Contenu',
+            sortValue: (entry) => entry,
+            cell: (entry) => <span className="font-mono text-xs text-mp-text-heading">{entry}</span>,
+        },
+        {
+            id: 'alts',
+            header: 'Images sans alt',
+            align: 'right',
+            className: 'w-40',
+            sortValue: (entry) => gaps.missingAltsByEntry[entry] ?? 0,
+            cell: (entry) => <span className="font-mono">{gaps.missingAltsByEntry[entry] ?? 0}</span>,
+        },
+        ...(scope === 'voyages'
+            ? [
+                  {
+                      id: 'seo',
+                      header: 'Description SEO',
+                      className: 'w-44',
+                      cell: (entry: string) =>
+                          gaps.missingSeo.includes(entry) ? (
+                              <StatusBadge tone="warning">manquante</StatusBadge>
+                          ) : (
+                              <StatusBadge tone="success">écrite</StatusBadge>
+                          ),
+                  },
+              ]
+            : []),
+    ];
+
     return (
         <section className="flex flex-col gap-3">
             <ClaudeCodeNotice message={message} commands={commands} />
-            <div className="overflow-x-auto rounded-xl border border-mp-glass-border">
-                <table className="w-full min-w-[480px] text-sm">
-                    <thead>
-                        <tr className="text-left text-xs text-mp-text-muted">
-                            <th scope="col" className="px-4 py-2 font-medium">
-                                Contenu
-                            </th>
-                            <th scope="col" className="px-4 py-2 font-medium">
-                                Images sans alt
-                            </th>
-                            {scope === 'voyages' && (
-                                <th scope="col" className="px-4 py-2 font-medium">
-                                    Description SEO
-                                </th>
-                            )}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {entries.map((entry) => (
-                            <tr key={entry} className="border-t border-mp-glass-border/60">
-                                <td className="px-4 py-2 font-mono text-xs text-mp-text-primary">{entry}</td>
-                                <td className="px-4 py-2 text-mp-text-secondary">
-                                    {gaps.missingAltsByEntry[entry] ?? 0}
-                                </td>
-                                {scope === 'voyages' && (
-                                    <td className="px-4 py-2 text-mp-text-secondary">
-                                        {gaps.missingSeo.includes(entry) ? 'manquante' : 'ok'}
-                                    </td>
-                                )}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+            <Card title="Détail par contenu">
+                <DataTable
+                    caption="Textes manquants par contenu"
+                    columns={columns}
+                    rows={entries}
+                    getRowId={(entry) => entry}
+                />
+            </Card>
         </section>
     );
 }

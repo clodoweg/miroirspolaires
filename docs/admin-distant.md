@@ -118,7 +118,7 @@ Vérifications :
 - Un autre compte GitHub → 403. `curl https://dev.miroirspolaires.fr/api/admin/posts` sans cookie → 401 (ou la page de connexion Vercel si la protection des Previews est active).
 - `https://www.miroirspolaires.fr/admin` → 404.
 
-Si les compteurs restent à 0 ou si un bandeau rouge signale un échec de lecture, ouvrir `https://dev.miroirspolaires.fr/admin/diagnostic` (lien « Diagnostic GitHub » du bandeau ; la route JSON `/api/admin/diagnostics` refuse les liens venus d'un autre site) : la page teste le jeton d'installation, le dépôt, la branche et la lecture du contenu, et indique la variable ou la permission à corriger.
+Si les compteurs restent à 0 ou si un bandeau rouge signale un échec de lecture, ouvrir `https://dev.miroirspolaires.fr/admin/publication/diagnostic` (page « Diagnostic » de la section Publications ; l'ancienne adresse `/admin/diagnostic` y redirige, et la route JSON `/api/admin/diagnostics` refuse les liens venus d'un autre site) : la page teste le jeton d'installation, le dépôt, la branche et la lecture du contenu, et indique la variable ou la permission à corriger. Sa section « Configuration », présente aussi en local, liste les variables absentes de chaque fonction facultative (lettre d'information, sauvegardes, redéploiement, purges de cache) ; les encadrés « Configuration incomplète » des pages y renvoient.
 
 Si l'admin répond 404 sur la Preview de `dev`, une variable manque ou est invalide (secret de session trop court, identifiant non numérique) : `readRemoteAdminConfig()` refuse alors toute la configuration.
 

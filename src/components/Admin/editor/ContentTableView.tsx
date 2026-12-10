@@ -22,7 +22,7 @@ import { formatDate } from '@/lib/admin/formats';
 import PageHeader from '../PageHeader';
 import AdminButton from '../ui/AdminButton';
 import DataTable, { type DataTableColumn } from '../ui/DataTable';
-import FilterTabs from '../ui/FilterTabs';
+import FilterBar, { FilterSearch, FilterSelect } from '../ui/FilterBar';
 import ListThumbnail from '../ui/ListThumbnail';
 import StatusBadge from '../ui/StatusBadge';
 
@@ -44,6 +44,8 @@ interface Props {
     createLabel: string;
     /** Libellé de la colonne et du filtre `tags` (« Catégorie », « Pays »). */
     tagLabel: string;
+    /** Première option de la liste des étiquettes (« Tous les pays »). */
+    allTagsLabel: string;
     /** Contenu ajouté sous l'en-tête (rappels, avis). */
     children?: ReactNode;
 }
@@ -70,6 +72,7 @@ export default function ContentTableView({
     onCreate,
     createLabel,
     tagLabel,
+    allTagsLabel,
     children,
 }: Props) {
     const [gaps, setGaps] = useState<ContentGapsSummary | null>(null);
@@ -193,7 +196,6 @@ export default function ContentTableView({
         <div className="flex w-full flex-col gap-6 pb-12">
             <PageHeader
                 page={scope}
-                meta={<span className="font-mono text-sm text-mp-text-muted">{rows.length} entrées</span>}
                 actions={
                     <AdminButton variant="primary" onClick={onCreate}>
                         <Plus className="h-4 w-4" aria-hidden="true" />
@@ -202,49 +204,21 @@ export default function ContentTableView({
                 }
             />
             {children}
-            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_14rem]">
-                <label className="flex flex-col gap-1 text-sm text-mp-text-muted">
-                    Rechercher
-                    <input
-                        type="search"
-                        placeholder="Titre, slug, description"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        className="admin-input min-h-touch lg:min-h-9"
-                    />
-                </label>
-                <label className="flex flex-col gap-1 text-sm text-mp-text-muted">
-                    Année
-                    <select
-                        value={year}
-                        onChange={(event) => setYear(event.target.value)}
-                        className="admin-input min-h-touch lg:min-h-9"
-                    >
-                        <option value="all">Toutes</option>
-                        {years.map((value) => (
-                            <option key={value} value={value}>
-                                {value}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                <label className="flex flex-col gap-1 text-sm text-mp-text-muted">
-                    {tagLabel}
-                    <select
-                        value={tag}
-                        onChange={(event) => setTag(event.target.value)}
-                        className="admin-input min-h-touch lg:min-h-9"
-                    >
-                        <option value="all">Tous</option>
-                        {tags.map((value) => (
-                            <option key={value} value={value}>
-                                {value}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-            </div>
-            <FilterTabs<ContentListFilter> label="Complétude" value={filter} onChange={changeFilter} tabs={tabs} />
+            <FilterBar<ContentListFilter> tabs={{ label: 'Complétude', value: filter, onChange: changeFilter, tabs }}>
+                <FilterSearch value={search} onChange={setSearch} placeholder="Titre, slug, description" />
+                <FilterSelect
+                    label="Année"
+                    value={year}
+                    onChange={setYear}
+                    options={[{ value: 'all', label: 'Toutes les années' }, ...years.map(toOption)]}
+                />
+                <FilterSelect
+                    label={tagLabel}
+                    value={tag}
+                    onChange={setTag}
+                    options={[{ value: 'all', label: allTagsLabel }, ...tags.map(toOption)]}
+                />
+            </FilterBar>
             <DataTable
                 caption={scope === 'blog' ? 'Articles du blog' : 'Récits de voyage'}
                 columns={columns}
@@ -256,4 +230,8 @@ export default function ContentTableView({
             />
         </div>
     );
+}
+
+function toOption(value: string) {
+    return { value, label: value };
 }

@@ -8,10 +8,11 @@
  * si la CI n'est pas verte ou si la PR a reçu de nouveaux commits depuis l'affichage.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, Loader2, RefreshCw } from 'lucide-react';
+import { ExternalLink, Loader2 } from 'lucide-react';
 import AdminProviders from './AdminProviders';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
+import { useAutoRefresh } from './useAutoRefresh';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
@@ -80,6 +81,8 @@ function ReleasePanelInner() {
         };
     }, []);
 
+    useAutoRefresh(load);
+
     const checks = status?.pullRequest?.checks;
     useEffect(() => {
         if (checks !== 'pending' && checks !== 'none') return;
@@ -135,12 +138,6 @@ function ReleasePanelInner() {
                 status && (
                     <StatusBadge tone="neutral">{`${status.contentBranch} → ${status.productionBranch}`}</StatusBadge>
                 )
-            }
-            actions={
-                <AdminButton onClick={() => void load()}>
-                    <RefreshCw className="h-4 w-4" aria-hidden />
-                    Actualiser
-                </AdminButton>
             }
         />
     );

@@ -26,7 +26,7 @@ export default function RawBlockView({ node, updateAttributes, deleteNode, selec
 
     return (
         <NodeViewWrapper
-            className={`my-6 rounded-lg border-2 p-2 ${selected ? 'border-mp-accent' : 'border-mp-glass-border/60'}`}
+            className={`my-6 rounded-lg border-2 p-2 ${selected ? 'border-mp-accent' : 'border-mp-border/60'}`}
         >
             <div
                 className="mb-2 flex cursor-grab items-center justify-between text-[11px] font-semibold tracking-wide text-mp-text-muted uppercase"
@@ -68,7 +68,7 @@ export default function RawBlockView({ node, updateAttributes, deleteNode, selec
                     />
                 ) : videoId ? (
                     // POURQUOI : pas de miniature distante (i.ytimg.com) pour ne dépendre ni du réseau ni de la CSP.
-                    <div className="mx-auto flex aspect-video max-w-3xl flex-col items-center justify-center gap-2 rounded-md bg-mp-ui-black text-mp-text-muted">
+                    <div className="mx-auto flex aspect-video max-w-3xl flex-col items-center justify-center gap-2 rounded-md bg-mp-surface text-mp-text-muted">
                         <span className="text-4xl text-mp-accent-strong">▶</span>
                         <span className="font-mono text-xs">youtube.com/embed/{videoId}</span>
                     </div>
