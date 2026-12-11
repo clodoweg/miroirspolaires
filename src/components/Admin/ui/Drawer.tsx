@@ -5,8 +5,14 @@
  *
  * POURQUOI `<dialog>` natif et `showModal()` : piège de focus, touche Échap, retour du focus à l'élément d'origine et
  * couche supérieure (au-dessus de la barre du haut) sans dépendance. Un clic sur le fond ferme aussi.
+ *
+ * POURQUOI le tiroir s'efface pendant une confirmation (`useConfirm()`) : la boîte de confirmation n'est pas dans la
+ * couche supérieure, elle restait donc sous le tiroir, et `showModal()` rendait ses boutons inertes. Le tiroir se ferme
+ * le temps de la question sans prévenir le parent (son contenu et sa saisie restent montés), puis revient après la
+ * réponse s'il est toujours ouvert.
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useIsConfirmPending } from '../ConfirmDialog';
 
 interface Props {
     open: boolean;
@@ -30,13 +36,17 @@ const SIZE_CLASSES: Record<NonNullable<Props['size']>, string> = {
 export default function Drawer({ open, onClose, title, subtitle, children, footer, size = 'md' }: Props) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const titleId = useId();
+    const isConfirmPending = useIsConfirmPending();
+    const isSteppedAsideRef = useRef(false);
 
     useEffect(() => {
         const dialog = dialogRef.current;
         if (!dialog) return;
-        if (open && !dialog.open) dialog.showModal();
-        if (!open && dialog.open) dialog.close();
-    }, [open]);
+        isSteppedAsideRef.current = open && isConfirmPending;
+        const isShown = open && !isConfirmPending;
+        if (isShown && !dialog.open) dialog.showModal();
+        if (!isShown && dialog.open) dialog.close();
+    }, [open, isConfirmPending]);
 
     useEffect(() => {
         if (!open) return;
@@ -64,7 +74,9 @@ export default function Drawer({ open, onClose, title, subtitle, children, foote
         <dialog
             ref={dialogRef}
             aria-labelledby={titleId}
-            onClose={onClose}
+            // POURQUOI : `close()` émet aussi `close` quand le tiroir s'efface pour une confirmation ; le parent ne doit
+            // pas le prendre pour une fermeture demandée.
+            onClose={() => !isSteppedAsideRef.current && onClose()}
             className={`fixed inset-y-0 right-0 left-auto m-0! h-full max-h-none w-full ${SIZE_CLASSES[size]} bg-mp-bg-secondary p-0 text-mp-text-body shadow-2xl backdrop:bg-black/50`}
         >
             {open && (
