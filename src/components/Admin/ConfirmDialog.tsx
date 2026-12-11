@@ -30,10 +30,23 @@ interface ConfirmContextValue {
 
 const ConfirmContext = createContext<ConfirmContextValue | null>(null);
 
+// POURQUOI un contexte à part : seul le `Drawer` a besoin de savoir qu'une confirmation est affichée ; le mettre
+// dans `ConfirmContext` ferait re-rendre tous les appelants de `useConfirm()` à chaque ouverture.
+const ConfirmPendingContext = createContext(false);
+
 export function useConfirm(): ConfirmContextValue['confirm'] {
     const ctx = useContext(ConfirmContext);
     if (!ctx) throw new Error('useConfirm() must be used inside <ConfirmProvider>');
     return ctx.confirm;
+}
+
+/**
+ * Indique si une boîte de confirmation est affichée (toujours `false` hors d'un `<ConfirmProvider>`).
+ *
+ * @returns `true` entre l'appel à `confirm()` et la réponse de l'utilisateur.
+ */
+export function useIsConfirmPending(): boolean {
+    return useContext(ConfirmPendingContext);
 }
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
@@ -83,7 +96,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
     return (
         <ConfirmContext.Provider value={contextValue}>
-            {children}
+            <ConfirmPendingContext.Provider value={pending !== null}>{children}</ConfirmPendingContext.Provider>
             {pending && (
                 <div
                     className="fixed inset-0 z-9050 flex items-center justify-center p-4"

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { ConfirmProvider, useConfirm } from '../ConfirmDialog';
 import Callout from './Callout';
 import DataTable, { type DataTableColumn } from './DataTable';
 import Drawer from './Drawer';
@@ -271,6 +272,46 @@ describe('Drawer', () => {
             </Drawer>,
         );
         expect(document.documentElement.style.overflow).toBe('');
+    });
+
+    it('s’efface pendant une confirmation pour la laisser au premier plan, puis revient sans se fermer', async () => {
+        const onClose = vi.fn();
+        function DrawerWithConfirm() {
+            const confirm = useConfirm();
+            return (
+                <Drawer
+                    open
+                    onClose={onClose}
+                    title="Détail"
+                    footer={
+                        <button type="button" onClick={() => void confirm({ title: 'Annuler la commande ?' })}>
+                            Annuler…
+                        </button>
+                    }
+                >
+                    Contenu
+                </Drawer>
+            );
+        }
+        render(
+            <ConfirmProvider>
+                <DrawerWithConfirm />
+            </ConfirmProvider>,
+        );
+        const dialog = screen.getByText('Contenu').closest('dialog') as HTMLDialogElement;
+        expect(dialog.open).toBe(true);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Annuler…' }));
+        expect(await screen.findByRole('heading', { name: 'Annuler la commande ?' })).toBeInTheDocument();
+        expect(dialog.open).toBe(false);
+        expect(screen.getByText('Contenu')).toBeInTheDocument();
+
+        act(() => {
+            fireEvent.keyDown(window, { key: 'Escape' });
+        });
+        await waitFor(() => expect(dialog.open).toBe(true));
+        expect(screen.queryByRole('heading', { name: 'Annuler la commande ?' })).toBeNull();
+        expect(onClose).not.toHaveBeenCalled();
     });
 });
 
