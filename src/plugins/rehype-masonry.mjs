@@ -10,6 +10,7 @@ import probe from 'probe-image-size';
 import 'dotenv/config';
 import { createRequire } from 'node:module';
 import { IMAGE_CONFIG } from '../config/imageConfig.mjs';
+import { readHideImageCaptions } from './rehype-figure.mjs';
 import { buildWebImageSrcset, getWebImageWidths, pickWebImageWidth, webImageUrl } from '../utils/webImages.mjs';
 
 // POURQUOI : createRequire plutôt que `import … with { type: 'json' }`, qui a cassé le déploiement
@@ -297,6 +298,41 @@ function transformImage(node, isGrid, options, caption = null, captionNodes = []
 }
 
 /**
+ * Légende qui suit une image dans un paragraphe : texte et éléments jusqu'au prochain `<br>` ou `<img>`.
+ * Les indices consommés sont ajoutés à `processedIndices` quand la légende n'est pas vide.
+ * @param {Array} children - Enfants du paragraphe.
+ * @param {number} imageIndex - Indice de l'image (ou du lien qui l'entoure).
+ * @param {Set<number>} processedIndices - Indices déjà rattachés à une image.
+ * @returns {{ caption: string | null, captionNodes: Array }} La légende texte et ses nœuds.
+ */
+function collectCaption(children, imageIndex, processedIndices) {
+    const getText = (n) => {
+        if (n.type === 'text') return n.value;
+        if (n.children) return n.children.map(getText).join('');
+        return '';
+    };
+    let caption = '';
+    const captionNodes = [];
+    const localIndices = [];
+    for (let j = imageIndex + 1; j < children.length; j++) {
+        const nextNode = children[j];
+        if (nextNode.type === 'element' && (nextNode.tagName === 'br' || nextNode.tagName === 'img')) break;
+        const isContent = nextNode.type !== 'text' || nextNode.value.trim().length > 0 || caption.length > 0;
+        if (!isContent) continue;
+        captionNodes.push(nextNode);
+        localIndices.push(j);
+        if (nextNode.type === 'text') caption += nextNode.value;
+        else if (nextNode.type === 'element' && ['a', 'strong', 'em', 'code', 'span'].includes(nextNode.tagName)) {
+            caption += getText(nextNode);
+        }
+    }
+    caption = caption.trim();
+    if (caption.length === 0) return { caption: null, captionNodes: [] };
+    localIndices.forEach((idx) => processedIndices.add(idx));
+    return { caption, captionNodes };
+}
+
+/**
  * Creates a rehype plugin that transforms image-heavy paragraphs into
  * responsive masonry galleries with Worker-based optimization.
  * @param {Object} options - Plugin options (r2Url, imageWorkerUrl, etc.)
@@ -304,27 +340,7 @@ function transformImage(node, isGrid, options, caption = null, captionNodes = []
  */
 export function rehypeMasonry(options) {
     return async (tree, file) => {
-        let hideImageCaptions = false;
-        if (file?.data?.astro?.frontmatter) {
-            hideImageCaptions = file.data.astro.frontmatter.hideImageCaptions === true;
-        } else if (file?.path) {
-            try {
-                const fs = await import('node:fs');
-                if (fs.existsSync(file.path)) {
-                    const content = fs.readFileSync(file.path, 'utf8');
-                    const match = content.match(/^---\s*\n([\s\S]*?)\n---/);
-                    if (match) {
-                        const fm = match[1].replace(/\r/g, '');
-                        const hideMatch = fm.match(/^hideImageCaptions\s*:\s*(true|false)/m);
-                        if (hideMatch) {
-                            hideImageCaptions = hideMatch[1] === 'true';
-                        }
-                    }
-                }
-            } catch {
-                // ignore
-            }
-        }
+        const hideImageCaptions = await readHideImageCaptions(file);
 
         const paragraphs = [];
         visit(tree, 'element', (node, index, parent) => {
@@ -360,47 +376,7 @@ export function rehypeMasonry(options) {
                                 break;
                             }
 
-                            let caption = '';
-                            let captionNodes = [];
-                            let j = i + 1;
-                            let localIndices = [];
-                            while (j < children.length) {
-                                const nextNode = children[j];
-                                if (
-                                    nextNode.type === 'element' &&
-                                    (nextNode.tagName === 'br' || nextNode.tagName === 'img')
-                                )
-                                    break;
-                                let isContent = false;
-                                if (nextNode.type === 'text') {
-                                    if (nextNode.value.trim().length > 0 || caption.length > 0) isContent = true;
-                                } else {
-                                    isContent = true;
-                                }
-                                if (isContent) {
-                                    captionNodes.push(nextNode);
-                                    localIndices.push(j);
-                                    if (nextNode.type === 'text') caption += nextNode.value;
-                                    else if (nextNode.type === 'element') {
-                                        if (['a', 'strong', 'em', 'code', 'span'].includes(nextNode.tagName)) {
-                                            const getText = (n) => {
-                                                if (n.type === 'text') return n.value;
-                                                if (n.children) return n.children.map(getText).join('');
-                                                return '';
-                                            };
-                                            caption += getText(nextNode);
-                                        }
-                                    }
-                                }
-                                j++;
-                            }
-                            caption = caption.trim();
-                            if (caption.length === 0) {
-                                caption = null;
-                                captionNodes = [];
-                            } else {
-                                localIndices.forEach((idx) => processedIndices.add(idx));
-                            }
+                            const { caption, captionNodes } = collectCaption(children, i, processedIndices);
                             imagesData.push({ node: child, caption, captionNodes });
                         } else if (child.tagName === 'br') {
                             // ignore
@@ -413,47 +389,7 @@ export function rehypeMasonry(options) {
                                 linkChildren[0].type === 'element' &&
                                 linkChildren[0].tagName === 'img'
                             ) {
-                                let caption = '';
-                                let captionNodes = [];
-                                let j = i + 1;
-                                let localIndices = [];
-                                while (j < children.length) {
-                                    const nextNode = children[j];
-                                    if (
-                                        nextNode.type === 'element' &&
-                                        (nextNode.tagName === 'br' || nextNode.tagName === 'img')
-                                    )
-                                        break;
-                                    let isContent = false;
-                                    if (nextNode.type === 'text') {
-                                        if (nextNode.value.trim().length > 0 || caption.length > 0) isContent = true;
-                                    } else {
-                                        isContent = true;
-                                    }
-                                    if (isContent) {
-                                        captionNodes.push(nextNode);
-                                        localIndices.push(j);
-                                        if (nextNode.type === 'text') caption += nextNode.value;
-                                        else if (nextNode.type === 'element') {
-                                            if (['a', 'strong', 'em', 'code', 'span'].includes(nextNode.tagName)) {
-                                                const getText = (n) => {
-                                                    if (n.type === 'text') return n.value;
-                                                    if (n.children) return n.children.map(getText).join('');
-                                                    return '';
-                                                };
-                                                caption += getText(nextNode);
-                                            }
-                                        }
-                                    }
-                                    j++;
-                                }
-                                caption = caption.trim();
-                                if (caption.length === 0) {
-                                    caption = null;
-                                    captionNodes = [];
-                                } else {
-                                    localIndices.forEach((idx) => processedIndices.add(idx));
-                                }
+                                const { caption, captionNodes } = collectCaption(children, i, processedIndices);
                                 imagesData.push({
                                     node: linkChildren[0],
                                     caption,

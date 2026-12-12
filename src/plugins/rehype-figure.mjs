@@ -30,32 +30,31 @@ function hastToHtml(nodes) {
 }
 
 /**
+ * Lit l'option `hideImageCaptions` du frontmatter (données Astro, sinon fichier source).
+ * @param {Object} file - Fichier vfile en cours de traitement.
+ * @returns {Promise<boolean>} `true` si les légendes d'images doivent être masquées.
+ */
+export async function readHideImageCaptions(file) {
+    if (file?.data?.astro?.frontmatter) return file.data.astro.frontmatter.hideImageCaptions === true;
+    if (!file?.path) return false;
+    try {
+        const fs = await import('node:fs');
+        if (!fs.existsSync(file.path)) return false;
+        const match = fs.readFileSync(file.path, 'utf8').match(/^---\s*\n([\s\S]*?)\n---/);
+        const hideMatch = match?.[1].replace(/\r/g, '').match(/^hideImageCaptions\s*:\s*(true|false)/m);
+        return hideMatch?.[1] === 'true';
+    } catch {
+        return false;
+    }
+}
+
+/**
  * Creates a rehype plugin that converts img-containing paragraphs into figure elements.
  * @returns {Function} Rehype transformer
  */
 export function rehypeFigure() {
     return async (tree, file) => {
-        let hideImageCaptions = false;
-        if (file?.data?.astro?.frontmatter) {
-            hideImageCaptions = file.data.astro.frontmatter.hideImageCaptions === true;
-        } else if (file?.path) {
-            try {
-                const fs = await import('node:fs');
-                if (fs.existsSync(file.path)) {
-                    const content = fs.readFileSync(file.path, 'utf8');
-                    const match = content.match(/^---\s*\n([\s\S]*?)\n---/);
-                    if (match) {
-                        const fm = match[1].replace(/\r/g, '');
-                        const hideMatch = fm.match(/^hideImageCaptions\s*:\s*(true|false)/m);
-                        if (hideMatch) {
-                            hideImageCaptions = hideMatch[1] === 'true';
-                        }
-                    }
-                }
-            } catch {
-                // ignore
-            }
-        }
+        const hideImageCaptions = await readHideImageCaptions(file);
 
         visit(tree, 'element', (node, index, parent) => {
             // Look for paragraphs
