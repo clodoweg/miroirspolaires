@@ -54,12 +54,8 @@ const content = {
             <p>{content.text}</p>
             <div class="flex flex-col gap-4 sm:flex-row">
                 <PrimaryButton href="/" label="Retour à l'accueil" />
-                {result === "unsubscribed" && (
-                    <PrimaryButton href="/newsletter" label="Se réabonner" variant="secondary" />
-                )}
-                {result === "invalidLink" && (
-                    <PrimaryButton href="/a-propos#contact" label="Nous écrire" variant="secondary" />
-                )}
+                {result === "unsubscribed" && <PrimaryButton href="/newsletter" label="Se réabonner" />}
+                {result === "invalidLink" && <PrimaryButton href="/a-propos#contact" label="Nous écrire" />}
             </div>
         </div>
     </main>

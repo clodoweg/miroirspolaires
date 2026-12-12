@@ -23,7 +23,6 @@ const {
     secondaryCtaText,
     secondaryCtaHref,
 } = Astro.props;
-const heroButtonClasses = "text-white! border-white/60! hover:border-mp-accent! hover:text-white!";
 ---
 
 <section class="hero relative flex flex-col justify-end min-h-[calc(100vh-theme('spacing.navbar'))] md:min-h-[calc(100vh-theme('spacing.navbar'))] overflow-hidden">
@@ -78,14 +77,9 @@ const heroButtonClasses = "text-white! border-white/60! hover:border-mp-accent! 
                 class="motion-safe:opacity-0 motion-safe:animate-heroFadeIn flex flex-wrap justify-center gap-4 mt-8 md:mt-8"
                 style={`animation-delay: ${tokens.transitions.slow};`}
             >
-                <PrimaryButton href={ctaHref} label={ctaText} variant="glow" class={heroButtonClasses} />
+                <PrimaryButton href={ctaHref} label={ctaText} />
                 {secondaryCtaText && secondaryCtaHref && (
-                    <PrimaryButton
-                        href={secondaryCtaHref}
-                        label={secondaryCtaText}
-                        variant="glow"
-                        class={heroButtonClasses}
-                    />
+                    <PrimaryButton href={secondaryCtaHref} label={secondaryCtaText} />
                 )}
             </div>
         </div>
