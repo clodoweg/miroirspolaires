@@ -1,0 +1,94 @@
+---
+/**
+ * Vitrine du livre « Parmi les étoiles » sur la page d'accueil.
+ *
+ * Responsabilité : présenter le livre (photo, titre, accroche, chiffres clés) et renvoyer vers sa page
+ * (`BOOK_PAGE_PATH`). Ne s'affiche que si la boutique est active, comme la page du livre elle-même.
+ * Rendu statique, sans JS.
+ */
+import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+import { BOOK_PAGE_PATH, SHOP_CONFIG, isBoutiqueEnabled } from "@/config/shop";
+
+const book = SHOP_CONFIG.book;
+const coverImage = book.images.find((img) => img.isCover) || book.images[0];
+
+// POURQUOI : les chiffres viennent de la fiche produit, pour ne pas diverger de la page du livre.
+const paginationSpec = book.specs.find((spec) => spec.label === "Pagination")?.value ?? "";
+const pageCount = paginationSpec.match(/(\d+)\s*pages/)?.[1];
+const photoCount = paginationSpec.match(/(\d+)\s*astrophotographies/)?.[1];
+const formattedPrice = new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: book.currency,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+}).format(book.price);
+
+const facts = [
+    { value: photoCount, label: "astrophotos" },
+    { value: pageCount, label: "pages" },
+    { value: "A4", label: "relié" },
+    { value: formattedPrice, label: "prix" },
+].filter((fact) => fact.value);
+---
+
+{isBoutiqueEnabled() && (
+    <section
+        aria-labelledby="book-showcase-title"
+        class="py-12 md:py-20 bg-mp-bg-secondary bg-[radial-gradient(ellipse_at_25%_50%,var(--color-mp-accent-light),transparent_60%)] border-y border-mp-border text-mp-text-heading"
+    >
+        <div class="container-mp py-0 grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 lg:gap-16 items-center">
+            <a
+                href={BOOK_PAGE_PATH}
+                class="block rounded-2xl overflow-hidden border border-mp-accent/30 shadow-hero group"
+                tabindex="-1"
+                aria-hidden="true"
+            >
+                <img
+                    src={coverImage.src}
+                    alt=""
+                    width="1200"
+                    height="900"
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full h-auto object-cover transition-transform duration-700 mouse:group-hover:scale-[1.02]"
+                />
+            </a>
+
+            <div class="flex flex-col items-start">
+                <span class="text-xs-mobile md:text-xs-tablet lg:text-xs-desktop uppercase tracking-wider font-semibold text-mp-accent">
+                    Le livre
+                </span>
+                <h2 id="book-showcase-title" class="mt-3 mb-2 text-left">
+                    {book.title}
+                </h2>
+                <p class="font-serif italic text-h3-mobile md:text-h3-tablet lg:text-h3-desktop text-mp-accent mb-5">
+                    {book.subtitle}
+                </p>
+                <p class="text-mp-text-body leading-relaxed max-w-prose mb-6">
+                    Plus de dix ans d’astrophotographies sous les ciels de France, d’Espagne et du Chili, réunies dans
+                    un livre relié pour un voyage dans le ciel profond.
+                </p>
+
+                <dl class="w-full flex flex-wrap gap-x-8 gap-y-4 py-4 mb-8 border-y border-mp-border">
+                    {facts.map((fact) => (
+                        <div class="flex flex-col-reverse">
+                            <dt class="text-micro-mobile md:text-micro-tablet lg:text-micro-desktop uppercase tracking-wider text-mp-text-muted">
+                                {fact.label}
+                            </dt>
+                            <dd class="font-serif text-h3-mobile md:text-h3-tablet lg:text-h3-desktop text-mp-text-heading">
+                                {fact.value}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+
+                <PrimaryButton
+                    href={BOOK_PAGE_PATH}
+                    label="Découvrir le livre"
+                    variant="filled"
+                    class="w-full md:w-auto"
+                />
+            </div>
+        </div>
+    </section>
+)}

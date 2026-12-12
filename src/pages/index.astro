@@ -8,6 +8,7 @@ import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import BentoGridItem from "@/components/UI/BentoGridItem.astro";
 import PrimaryButton from "@/components/UI/PrimaryButton.astro";
 import NewsletterInline from "@/components/Newsletter/NewsletterInline.astro";
+import BookShowcase from "@/components/Shop/BookShowcase.astro";
 import { Play } from "lucide-react";
 import { getHomepageData } from "@/utils/homepage";
 import { generateSiteSchema } from "@/utils/seo";
@@ -96,6 +97,8 @@ const pageSeo = getPageSeo("/");
             </div>
         </div>
     </section>
+
+    <BookShowcase />
 
     <!-- Astrophotographies Section -->
     <section class="pt-0 pb-8 md:py-12 bg-mp-deep-space text-mp-text-heading">
