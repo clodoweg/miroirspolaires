@@ -97,6 +97,28 @@ export interface BookProduct {
         alt: string;
         isCover?: boolean;
     }[];
+    /** Doubles pages affichées en vignettes sous la photo du livre, dans cet ordre. */
+    interiorSpreads: BookSpread[];
+    /** Auteurs des photographies et des illustrations, affichés sous le sous-titre. */
+    credits: {
+        photographer: BookCredit;
+        illustrator: BookCredit & { handle: string };
+    };
+}
+
+/** Capture d'une double page du livre, servie depuis `public/` en deux largeurs (`src` et `srcSmall`). */
+export interface BookSpread {
+    src: string;
+    /** Version de 800 px de large, pour les colonnes étroites et les mobiles. */
+    srcSmall: string;
+    width: number;
+    height: number;
+    alt: string;
+}
+
+export interface BookCredit {
+    name: string;
+    href: string;
 }
 
 export interface ShopConfig {
@@ -136,6 +158,37 @@ export const SHOP_CONFIG: ShopConfig = {
                 isCover: true,
             },
         ],
+        interiorSpreads: [
+            {
+                src: '/images/shop/parmi-les-etoiles-galaxies.jpg',
+                srcSmall: '/images/shop/parmi-les-etoiles-galaxies-800.jpg',
+                width: 1366,
+                height: 957,
+                alt: 'Double page du livre : la galaxie Bulle en grand format et la galaxie du Chas de l’Aiguille, accompagnées de leurs textes',
+            },
+            {
+                src: '/images/shop/parmi-les-etoiles-collision.jpg',
+                srcSmall: '/images/shop/parmi-les-etoiles-collision-800.jpg',
+                width: 1366,
+                height: 957,
+                alt: 'Double page du livre : deux galaxies spirales dessinées en points blancs sur fond noir, face au titre « Collision »',
+            },
+            {
+                src: '/images/shop/parmi-les-etoiles-trompe-elephant.jpg',
+                srcSmall: '/images/shop/parmi-les-etoiles-trompe-elephant-800.jpg',
+                width: 1366,
+                height: 958,
+                alt: 'Double page du livre : la nébuleuse de la Trompe d’Éléphant en pleine page à gauche, son texte de présentation à droite',
+            },
+        ],
+        credits: {
+            photographer: { name: 'Julien Bourdette', href: '/a-propos' },
+            illustrator: {
+                name: 'Ness (Estelle Blandureau)',
+                href: 'https://www.instagram.com/untidy_ness/',
+                handle: '@untidy_ness',
+            },
+        },
     },
     // WARNING: Mondial Relay coûte 0,01 € (plancher légal de la loi Darcos, voir le transporteur) : l'astérisque
     // et son renvoi évitent d'annoncer une gratuité totale. Les garder cohérents avec `shippingCarriers`.
