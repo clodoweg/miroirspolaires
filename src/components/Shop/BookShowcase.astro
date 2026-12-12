@@ -35,12 +35,15 @@ const stats = [
 {isBoutiqueEnabled() && (
     <section
         aria-labelledby="book-showcase-title"
-        class="py-12 md:py-20 bg-mp-bg-secondary bg-[radial-gradient(ellipse_at_25%_50%,var(--color-mp-accent-light),transparent_60%)] border-y border-mp-border text-mp-text-heading"
+        class="py-8 md:py-20 bg-mp-bg-secondary bg-[radial-gradient(ellipse_at_25%_50%,var(--color-mp-accent-light),transparent_60%)] border-y border-mp-border text-mp-text-heading"
     >
-        <div class="container-mp py-0 grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 lg:gap-16 items-center">
+        {/* POURQUOI flex + order en mobile : même déroulé que les autres sections de l'accueil (en-tête centré
+            avec ses chiffres, image, bouton centré). La colonne de texte passe en `contents` pour que ses
+            enfants se rangent autour de l'image ; à partir de md, grille à deux colonnes inchangée. */}
+        <div class="container-mp py-0 flex flex-col md:grid md:grid-cols-2 md:gap-12 lg:gap-16 md:items-center">
             <a
                 href={BOOK_PAGE_PATH}
-                class="block rounded-2xl overflow-hidden border border-mp-accent/30 shadow-hero group"
+                class="order-2 md:order-none block rounded-2xl overflow-hidden border border-mp-accent/30 shadow-hero group"
                 tabindex="-1"
                 aria-hidden="true"
             >
@@ -55,31 +58,30 @@ const stats = [
                 />
             </a>
 
-            <div class="flex flex-col items-start">
-                <span class="text-xs-mobile md:text-xs-tablet lg:text-xs-desktop uppercase tracking-wider font-semibold text-mp-accent">
-                    Le livre
-                </span>
-                <h2 id="book-showcase-title" class="mt-3 mb-2 text-left">
-                    {book.title}
-                </h2>
-                <p class="font-serif italic text-h3-mobile md:text-h3-tablet lg:text-h3-desktop text-mp-accent mb-5">
-                    {book.subtitle}
-                </p>
-                <p class="text-mp-text-body leading-relaxed max-w-prose mb-6">
+            <div class="contents md:flex md:flex-col md:items-start">
+                <div class="order-1 md:order-none flex flex-col items-center text-center md:items-start md:text-left">
+                    <span class="text-xs-mobile md:text-xs-tablet lg:text-xs-desktop uppercase tracking-wider font-semibold text-mp-accent">
+                        Le livre
+                    </span>
+                    <h2 id="book-showcase-title" class="mt-3 mb-2">
+                        {book.title}
+                    </h2>
+                    <p class="font-serif italic text-h3-mobile md:text-h3-tablet lg:text-h3-desktop text-mp-accent md:mb-5">
+                        {book.subtitle}
+                    </p>
+                </div>
+                <p class="order-3 md:order-none mt-6 md:mt-0 text-center md:text-left text-mp-text-body leading-relaxed max-w-prose mb-6">
                     Plus de dix ans d’astrophotographies sous les ciels de France, d’Espagne et du Chili, réunies dans
                     un livre relié pour un voyage dans le ciel profond.
                 </p>
 
-                <div class="mb-8 text-xs-mobile md:text-xs-tablet lg:text-xs-desktop font-sans uppercase tracking-wider">
+                <div class="order-1 md:order-none flex justify-center md:block mt-4 mb-8 md:mt-0 text-xs-mobile md:text-xs-tablet lg:text-xs-desktop font-sans uppercase tracking-wider">
                     <StatsMetadata stats={stats} />
                 </div>
 
-                <PrimaryButton
-                    href={BOOK_PAGE_PATH}
-                    label="Découvrir le livre"
-                    variant="filled"
-                    class="w-full md:w-auto"
-                />
+                <div class="order-3 md:order-none text-center md:text-left mt-4 md:mt-0">
+                    <PrimaryButton href={BOOK_PAGE_PATH} label="Découvrir le livre" variant="filled" />
+                </div>
             </div>
         </div>
     </section>
