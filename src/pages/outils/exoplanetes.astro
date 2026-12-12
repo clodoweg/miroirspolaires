@@ -35,7 +35,10 @@ const pageSeo = getPageSeo("/outils/exoplanetes");
             </Fragment>
         </PageHeader>
 
-        <ExoplanetViewer client:idle />
+        {/* POURQUOI : le tableau se remplit après hydratation ; sans hauteur réservée, il repoussait le pied de page (CLS). */}
+        <div class="min-h-screen">
+            <ExoplanetViewer client:idle />
+        </div>
 
         <p class="mt-12 text-xs text-mp-text-muted border-t border-mp-glass-border pt-6 leading-relaxed">
             Méthode de calcul : Pour chaque exoplanète, l'éphéméride orbitale (Époque T₀ de référence et Période

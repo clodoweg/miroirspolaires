@@ -229,7 +229,18 @@ function escapeRegExp(value) {
 }
 
 /**
- * Routes Build Output API de Vercel qui posent les en-têtes de sécurité.
+ * Cache des fichiers de `public/` aux noms fixes (polices, moteur Stellarium et ses données, bibliothèques).
+ * POURQUOI : sans en-tête, Vercel les sert en `max-age=0, must-revalidate` et le navigateur les revalide à
+ * chaque visite (WASM de 1,2 Mo compris). Un jour de cache, puis une semaine de revalidation en arrière-plan.
+ * WARNING: les noms ne sont pas versionnés ; un fichier remplacé (moteur reconstruit) peut rester servi
+ * jusqu'à un jour depuis le cache du navigateur.
+ */
+export const STATIC_ASSET_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
+const STATIC_ASSET_ROUTE = '^/(?:fonts|js|data|libs)/.*$';
+
+/**
+ * Routes Build Output API de Vercel qui posent les en-têtes de sécurité, puis le cache des fichiers statiques
+ * aux noms fixes.
  *
  * POURQUOI deux routes qui s'excluent : chaque réponse ne reçoit qu'un seul jeu d'en-têtes, sans dépendre
  * de l'ordre dans lequel Vercel fusionne deux routes `continue: true` qui poseraient le même en-tête.
@@ -247,6 +258,7 @@ export function buildHeaderRoutes(options = {}) {
             headers: buildSecurityHeaders({ ...options, relaxedScriptSrc: true }),
             continue: true,
         },
+        { src: STATIC_ASSET_ROUTE, headers: { 'cache-control': STATIC_ASSET_CACHE_CONTROL }, continue: true },
     ];
 }
 

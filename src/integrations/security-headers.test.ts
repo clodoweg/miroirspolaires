@@ -12,6 +12,7 @@ import securityHeaders, {
     analyzeHtml,
     buildCsp,
     buildHeaderRoutes,
+    STATIC_ASSET_CACHE_CONTROL,
     buildSecurityHeaders,
     collectInlineScripts,
     cspHash,
@@ -53,6 +54,21 @@ describe('buildCsp', () => {
         }
         expect(CSP_DIRECTIVES['img-src']).toContain('https://skyview.gsfc.nasa.gov');
         expect(CSP_DIRECTIVES['connect-src']).toContain('data:');
+    });
+
+    it('met en cache les fichiers statiques aux noms fixes, et eux seuls', () => {
+        const cacheRoute = new RegExp(buildHeaderRoutes()[2].src);
+        for (const file of [
+            '/fonts/inter/inter-latin-400-normal.woff2',
+            '/js/stellarium-web-engine.wasm',
+            '/data/stars/x.eph',
+            '/libs/pannellum/p.js',
+        ]) {
+            expect(cacheRoute.test(file)).toBe(true);
+        }
+        for (const page of ['/', '/data-protection', '/api/exoplanets', '/carte-du-ciel']) {
+            expect(cacheRoute.test(page)).toBe(false);
+        }
     });
 
     it('pose les en-têtes de durcissement attendus', () => {
@@ -205,14 +221,15 @@ describe('intégration securityHeaders', () => {
         await run();
 
         const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-        expect(config.routes).toHaveLength(3);
+        expect(config.routes).toHaveLength(4);
         expect(config.routes[0].continue).toBe(true);
         const appliedCsp = config.routes[0].headers['content-security-policy'];
         expect(appliedCsp).toContain(cspHash('theme()'));
         for (const hash of await getAstroRuntimeScriptHashes()) expect(appliedCsp).toContain(hash);
         expect(config.routes[0].headers['content-security-policy-report-only']).toBeUndefined();
         expect(config.routes[1].src).toContain('boutique');
-        expect(config.routes[2]).toEqual({ handle: 'filesystem' });
+        expect(config.routes[2].headers['cache-control']).toBe(STATIC_ASSET_CACHE_CONTROL);
+        expect(config.routes[3]).toEqual({ handle: 'filesystem' });
         fs.rmSync(root, { recursive: true });
     });
 

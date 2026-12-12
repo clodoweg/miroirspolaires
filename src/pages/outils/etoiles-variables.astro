@@ -41,7 +41,10 @@ const pageSeo = getPageSeo("/outils/etoiles-variables");
             </Fragment>
         </PageHeader>
 
-        <VariableStarsViewer client:idle />
+        {/* POURQUOI : le tableau se remplit après hydratation ; sans hauteur réservée, il repoussait le pied de page (CLS). */}
+        <div class="min-h-screen">
+            <VariableStarsViewer client:idle />
+        </div>
 
         <p class="mt-12 text-xs text-mp-text-muted border-t border-mp-glass-border pt-6 leading-relaxed">
             Méthode de calcul : Les hauteurs et conditions d'observabilité locales sont recalculées dynamiquement

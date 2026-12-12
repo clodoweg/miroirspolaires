@@ -12,19 +12,9 @@ import { ArrowUpDown, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
 import GalleryCard from "../UI/GalleryCard.astro";
 import PhotoMetadata from "./PhotoMetadata.astro";
 import type { Photo } from "@/lib/photos";
-import type { ImageMetadata } from "astro";
 import { resolveImage, getLocalImageDimensions, getWebImageSet, buildOptimizedUrl } from "@/utils/imageService";
 import { EAGER_LOAD_COUNT, GALLERY_FULL_RENDER_COUNT } from "@/utils/constants";
 import { formatDateShort } from "@/lib/format";
-import AppImage from "@/components/UI/AppImage.astro";
-import StaticSkyMap from "@/components/SkyMap/StaticSkyMap";
-import TechnicalDetails from "@/components/astrophotography/TechnicalDetails.astro";
-import ActionButtons from "@/components/astrophotography/ActionButtons.astro";
-
-import wikipediaDataJson from "@/data/wikipedia.json";
-import { getAnnotationVersion } from "@/lib/annotation-version";
-
-const wikipediaData = wikipediaDataJson as Record<string, any>;
 
 interface Props {
     photos: Photo[];
@@ -32,12 +22,6 @@ interface Props {
 }
 
 const { photos, showMetadata = true } = Astro.props;
-
-const getSrcUrl = (resolved: ImageMetadata | string | undefined | null) => {
-    if (!resolved) return undefined;
-    if (typeof resolved === "string") return resolved;
-    return resolved.src;
-};
 ---
 
 <div class="max-w-container mx-auto px-4 pb-16">
@@ -158,23 +142,12 @@ const getSrcUrl = (resolved: ImageMetadata | string | undefined | null) => {
         {photos.map((photo, index) => {
             const imagePath = `../../assets/astrophotographies/${photo.imagePath}`;
             const resolvedImage = resolveImage(imagePath, true, photo.version);
-            const resolvedFull = resolveImage(imagePath, false, photo.version);
             const thumbUrl = typeof resolvedImage === "string" ? resolvedImage : resolvedImage?.src;
-            const fullImageUrl = getSrcUrl(resolvedFull);
-
-            const annotationRelativePath = photo.annotationPath
-                ? `../../assets/astrophotographies/${photo.annotationPath}`
-                : null;
-            const resolvedAnnotation = annotationRelativePath
-                ? resolveImage(annotationRelativePath, false, getAnnotationVersion(photo.id) ?? photo.version)
-                : null;
-            const annotationUrl = getSrcUrl(resolvedAnnotation);
 
             const mainDims = getLocalImageDimensions(imagePath) || {
                 width: 3,
                 height: 2,
             };
-            const wikiDesc = wikipediaData[String(photo.id)] || wikipediaData[Number(photo.id)] || null;
 
             const uploadedDate = photo.uploaded ? new Date(photo.uploaded) : null;
             const dateDisplay =
@@ -398,90 +371,12 @@ const getSrcUrl = (resolved: ImageMetadata | string | undefined | null) => {
                                         </div>
                                     </div>
 
-                                    <div class="drawer-content transition-opacity duration-300">
-                                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                                            {/* Colonne principale (Image, boutons d'action, carte interactive) */}
-                                            <div class="lg:col-span-8 space-y-6">
-                                                {/* Image principale & calque d'annotation */}
-                                                <div
-                                                    class={`bg-mp-bg-secondary rounded-xl overflow-hidden shadow-2xl relative group image-container-row ${annotationUrl ? "cursor-pointer" : ""}`}
-                                                    data-has-annotation={annotationUrl ? "true" : "false"}
-                                                >
-                                                    {/* WARNING: jamais l'original (resolvedFull) : le worker le renvoie entier,
-                                                        91,5 Mo mesurés à l'ouverture d'une ligne. La mini/ et ses versions web
-                                                        suffisent pour 66vw, comme sur la fiche de la photo. */}
-                                                    {resolvedImage ? (
-                                                        <AppImage
-                                                            src={resolvedImage}
-                                                            alt={photo.title}
-                                                            class="w-full h-auto rounded-xl"
-                                                            loading="lazy"
-                                                            width={mainDims.width}
-                                                            height={mainDims.height}
-                                                            sizes="(max-width: 1400px) 66vw, 933px"
-                                                        />
-                                                    ) : (
-                                                        <div class="bg-mp-bg-secondary w-full aspect-photo flex items-center justify-center text-mp-text-muted">
-                                                            Image non trouvée
-                                                        </div>
-                                                    )}
-
-                                                    {/* Annotation Overlay Layer */}
-                                                    {/* POURQUOI <img> : SVG servi depuis R2 avec sa version (?v=),
-                                                        sans worker ni srcset (voir la page de la photo). */}
-                                                    {annotationUrl && (
-                                                        <img
-                                                            src={annotationUrl}
-                                                            alt={`Annotation pour ${photo.title}`}
-                                                            class="annotation-layer absolute inset-0 w-full h-full object-contain pointer-events-none opacity-0 transition-opacity duration-300 z-10"
-                                                            width={1920}
-                                                            height={1280}
-                                                            loading="lazy"
-                                                            decoding="async"
-                                                            fetchpriority="low"
-                                                        />
-                                                    )}
-                                                </div>
-
-                                                {/* Boutons d'action (Télécharger, AstroBin, Objets, etc.) */}
-                                                <div class="space-y-4">
-                                                    <ActionButtons
-                                                        photo={photo}
-                                                        mainImageUrl={fullImageUrl}
-                                                        annotationUrl={annotationUrl}
-                                                    />
-                                                </div>
-
-                                                {/* Carte du ciel interactive StaticSkyMap */}
-                                                {photo.raVal != null && photo.decVal != null && (
-                                                    <a
-                                                        href={`/carte-du-ciel?slug=${photo.slug}`}
-                                                        class="block group relative cursor-pointer"
-                                                        title="Voir sur la carte interactive"
-                                                    >
-                                                        <div
-                                                            class="aspect-photo md:aspect-2/1 bg-mp-bg-secondary rounded-xl overflow-hidden shadow-md transition-transform duration-300 group-hover:scale-[1.01]"
-                                                            style="content-visibility: auto; contain-intrinsic-size: auto 400px;"
-                                                        >
-                                                            <StaticSkyMap
-                                                                client:visible
-                                                                raVal={photo.raVal}
-                                                                decVal={photo.decVal}
-                                                                radius={photo.radius}
-                                                                fieldSize={photo.fieldSize}
-                                                                title={photo.title}
-                                                            />
-                                                        </div>
-                                                    </a>
-                                                )}
-                                            </div>
-
-                                            {/* Colonne latérale (Fiche Technique, Description Wikipedia, Matériel & Acquisition) */}
-                                            <div class="lg:col-span-4 h-fit">
-                                                <TechnicalDetails photo={photo} wikiDesc={wikiDesc} />
-                                            </div>
-                                        </div>
-                                    </div>
+                                    {/* POURQUOI : contenu chargé au premier dépliage depuis /astrophotographies/<slug>/tiroir (PhotoDrawer).
+                                        Les 190 tiroirs rendus d'office pesaient 4 Mo de HTML et près de 40 000 nœuds DOM. */}
+                                    <div
+                                        class="drawer-content transition-opacity duration-300"
+                                        data-drawer-src={`${detailHref}/tiroir`}
+                                    ></div>
                                 </div>
                             </div>
                         </>
@@ -596,34 +491,63 @@ const getSrcUrl = (resolved: ImageMetadata | string | undefined | null) => {
                 chevron?.classList.add("rotate-180");
                 rowContainer.classList.add("bg-mp-glass-solid/50");
 
-                // Affichage du spinner de chargement si l'image principale du tiroir est en cours de téléchargement
                 const loader = drawer.querySelector<HTMLElement>(".drawer-loader");
                 const drawerContent = drawer.querySelector<HTMLElement>(".drawer-content");
                 if (loader && drawerContent) {
-                    const mainImg = drawerContent.querySelector<HTMLImageElement>(".image-container-row img");
-
-                    const hideSpinner = () => {
-                        loader.classList.add("hidden");
-                        loader.classList.remove("flex");
-                        drawerContent.classList.remove("opacity-0");
-                    };
-
-                    if (mainImg && !mainImg.complete) {
-                        loader.classList.remove("hidden");
-                        loader.classList.add("flex");
-                        drawerContent.classList.add("opacity-0");
-
-                        mainImg.addEventListener("load", hideSpinner, { once: true });
-                        mainImg.addEventListener("error", hideSpinner, { once: true });
-
-                        // Sécurité de secours au cas où le chargement prendrait plus de 2.5 secondes
-                        setTimeout(hideSpinner, 2500);
-                    } else {
-                        hideSpinner();
-                    }
+                    void openDrawer(loader, drawerContent);
                 }
             }
         });
+
+        /**
+         * Charge au premier dépliage le contenu du tiroir (route partielle `…/tiroir`), puis garde le
+         * spinner tant que l'image principale se télécharge.
+         *
+         * @param loader - Spinner du tiroir.
+         * @param drawerContent - Conteneur du contenu, porteur de `data-drawer-src` tant qu'il est vide.
+         */
+        async function openDrawer(loader: HTMLElement, drawerContent: HTMLElement) {
+            const hideSpinner = () => {
+                loader.classList.add("hidden");
+                loader.classList.remove("flex");
+                drawerContent.classList.remove("opacity-0");
+            };
+            const drawerSrc = drawerContent.dataset.drawerSrc;
+            if (drawerSrc) {
+                delete drawerContent.dataset.drawerSrc;
+                loader.classList.remove("hidden");
+                loader.classList.add("flex");
+                drawerContent.classList.add("opacity-0");
+                try {
+                    const response = await fetch(drawerSrc);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    // POURQUOI : fragment prérendu par le site lui-même (même origine), pas une saisie.
+                    const fragment = new DOMParser().parseFromString(await response.text(), "text/html");
+                    drawerContent.replaceChildren(...fragment.body.childNodes);
+                } catch (error) {
+                    console.error("Tiroir de la photo indisponible :", error);
+                    drawerContent.dataset.drawerSrc = drawerSrc;
+                    hideSpinner();
+                    return;
+                }
+            }
+
+            // Affichage du spinner de chargement si l'image principale du tiroir est en cours de téléchargement
+            const mainImg = drawerContent.querySelector<HTMLImageElement>(".image-container-row img");
+            if (mainImg && !mainImg.complete) {
+                loader.classList.remove("hidden");
+                loader.classList.add("flex");
+                drawerContent.classList.add("opacity-0");
+
+                mainImg.addEventListener("load", hideSpinner, { once: true });
+                mainImg.addEventListener("error", hideSpinner, { once: true });
+
+                // Sécurité de secours au cas où le chargement prendrait plus de 2.5 secondes
+                setTimeout(hideSpinner, 2500);
+            } else {
+                hideSpinner();
+            }
+        }
 
         // Toggle annotation overlay on button click or main image click
         grid.addEventListener("click", (e) => {
