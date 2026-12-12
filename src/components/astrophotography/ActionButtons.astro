@@ -43,7 +43,7 @@ const objectsHref = catalogueId ? `/objets?q=${encodeURIComponent(catalogueId)}`
             </PrimaryButton>
         )}
         {annotationUrl && (
-            <PrimaryButton id="toggle-annotation" class="flex-1 text-center xs:px-6">
+            <PrimaryButton id="toggle-annotation" aria-pressed="false" class="flex-1 text-center xs:px-6">
                 <ClipboardList className="hidden xs:inline-block w-4 h-4 mr-2" strokeWidth={1.5} />
                 <span id="annotation-btn-text">Annotations</span>
             </PrimaryButton>
