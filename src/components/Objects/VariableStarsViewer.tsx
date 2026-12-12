@@ -44,7 +44,7 @@ import {
 } from '@/lib/objects/variable-stars';
 import { useVariableStarSuggestions } from './variable-stars/useVariableStarSuggestions';
 import VariableStarsAdvancedFilters from './variable-stars/VariableStarsAdvancedFilters';
-import EquipmentSynthesis from './variable-stars/EquipmentSynthesis';
+import InstrumentSynthesis from './small-bodies/InstrumentSynthesis';
 import VariableStarsTableHeader from './variable-stars/VariableStarsTableHeader';
 import VariableStarRow from './variable-stars/VariableStarRow';
 
@@ -456,11 +456,13 @@ export default function VariableStarsViewer() {
                 onClose={() => setIsSynthModalOpen(false)}
                 title="Bilan d'observabilité de votre équipement"
             >
-                <EquipmentSynthesis
+                <InstrumentSynthesis
                     aperture={aperture}
                     limitMag={limitMag}
                     limitMagPhoto={limitMagPhoto}
                     camera={camera}
+                    methodTitle="Méthode de calcul & Marge de photométrie"
+                    methodDescription="Les hauteurs et conditions d'observabilité locales sont recalculées dynamiquement d'après les coordonnées de l'observateur. Une marge de sécurité de 1,0 magnitude est soustraite de la limite photo pour garantir une détection robuste lors de travaux de photométrie différentielle."
                 />
             </ObservabilityModal>
 
