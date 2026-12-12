@@ -2,5 +2,8 @@
   "/boutique/parmi-les-etoiles": {
     "title": "Parmi les étoiles · Livre de Julien Bourdette",
     "description": "Parmi les étoiles, le livre de Julien Bourdette: un voyage dans l'univers autour de 110 pages de d'astrophotographies."
+  },
+  "/recommandations": {
+    "description": "Recommandations d'observation du ciel profond ce mois ci paramétrable selon votre setup."
   }
 }
