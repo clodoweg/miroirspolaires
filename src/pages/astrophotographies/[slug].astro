@@ -462,46 +462,22 @@ if (photo.constellation) {
 
             const layers = document.querySelectorAll(".annotation-layer");
             const toggleBtn = document.getElementById("toggle-annotation");
-            const toggleBtnIcon = document.getElementById("annotation-btn-icon");
-            const actionText = document.getElementById("annotation-action-text");
 
             if (layers.length === 0) return;
 
-            // Check current state: are we showing them?
-            const isVisible = layers[0].classList.contains("opacity-100");
-            const shouldShow = !isVisible;
+            const shouldShow = !layers[0].classList.contains("opacity-100");
 
-            // Toggle layers
             layers.forEach((layer) => {
-                if (shouldShow) {
-                    layer.classList.remove("opacity-0");
-                    layer.classList.add("opacity-100");
-                } else {
-                    layer.classList.remove("opacity-100");
-                    layer.classList.add("opacity-0");
-                }
+                layer.classList.toggle("opacity-100", shouldShow);
+                layer.classList.toggle("opacity-0", !shouldShow);
             });
 
-            // Update button style and text
             if (toggleBtn) {
-                // Tailwind classes for Primary state (active)
-                const primaryClasses = ["bg-mp-accent/10", "text-mp-accent", "border-mp-accent", "shadow-xs"];
-                // Tailwind classes for Secondary state (inactive)
-                const secondaryClasses = ["bg-transparent", "text-mp-text-primary", "border-mp-border-light"];
-
-                if (shouldShow) {
-                    if (actionText) actionText.textContent = "Masquer ";
-                    if (toggleBtnIcon) toggleBtnIcon.textContent = "✖️";
-
-                    toggleBtn.classList.remove(...secondaryClasses);
-                    toggleBtn.classList.add(...primaryClasses);
-                } else {
-                    if (actionText) actionText.textContent = "Voir ";
-                    if (toggleBtnIcon) toggleBtnIcon.textContent = "📋";
-
-                    toggleBtn.classList.remove(...primaryClasses);
-                    toggleBtn.classList.add(...secondaryClasses);
-                }
+                // POURQUOI : on retire au masquage les classes posées à l'affichage, pour retrouver le style
+                // sable d'origine (`btn-primary`) au lieu d'y empiler un état « inactif » d'un autre style.
+                const activeClasses = ["bg-mp-accent/10", "text-mp-accent", "border-mp-accent", "shadow-xs"];
+                activeClasses.forEach((className) => toggleBtn.classList.toggle(className, shouldShow));
+                toggleBtn.setAttribute("aria-pressed", String(shouldShow));
             }
         }
 
