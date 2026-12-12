@@ -358,7 +358,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     type="button"
                     onClick={handleCheckout}
                     disabled={isLoading || isClosed}
-                    className="hover:shadow-glowStrong relative flex w-full items-center justify-center gap-3 rounded-full bg-mp-accent px-8 py-4 text-xs font-medium tracking-uppercase text-white uppercase shadow-glow transition-all hover:bg-mp-accent/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn-primary relative flex w-full gap-3 py-4 active:scale-[0.99]"
                 >
                     {isLoading ? (
                         <>

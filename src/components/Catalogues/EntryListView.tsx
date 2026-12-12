@@ -379,7 +379,7 @@ export default function EntryListView<T extends CatalogueEntry & { catalogue?: s
                         type="button"
                         onClick={onLoadMore}
                         disabled={loading}
-                        className="flex cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-mp-accent px-6 py-2.5 font-sans text-xs font-medium tracking-uppercase text-mp-ui-black uppercase transition-colors hover:bg-mp-accent/90 disabled:opacity-50"
+                        className="btn-primary flex px-6 py-2.5 font-sans"
                     >
                         {loading ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -717,10 +717,7 @@ function CollapsibleRow<T extends CatalogueEntry & { catalogue?: string }>({
 
                             {/* Actions */}
                             <div className="flex flex-wrap gap-3 pt-4">
-                                <a
-                                    href={defaultExplorerHref(entry)}
-                                    className="inline-flex items-center gap-2 rounded-full border border-mp-accent bg-mp-accent/10 px-4 py-2 font-sans text-xs font-medium tracking-uppercase text-mp-accent uppercase no-underline transition-colors hover:bg-mp-accent hover:text-mp-ui-black"
-                                >
+                                <a href={defaultExplorerHref(entry)} className="btn-primary px-4 py-2 font-sans">
                                     <Telescope className="h-3.5 w-3.5" strokeWidth={1.5} />
                                     Observer
                                 </a>

@@ -58,3 +58,6 @@ local.db
 
 # Rapports de couverture Vitest
 coverage/
+
+# Graphify : graphe de connaissances local, régénéré par /graphify (graphify update .)
+graphify-out/
