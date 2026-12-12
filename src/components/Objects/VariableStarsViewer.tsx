@@ -553,7 +553,7 @@ export default function VariableStarsViewer() {
                                 type="button"
                                 onClick={() => setPage((prev) => prev + 1)}
                                 disabled={isFetching}
-                                className="cursor-pointer rounded-full border-0 bg-mp-accent px-6 py-2.5 font-sans text-xs font-medium tracking-uppercase text-mp-ui-black uppercase transition-colors hover:bg-mp-accent/90 disabled:opacity-50"
+                                className="btn-primary px-6 py-2.5 font-sans"
                             >
                                 {isFetching
                                     ? 'Chargement...'

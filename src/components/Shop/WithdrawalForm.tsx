@@ -30,8 +30,7 @@ type Step = 'form' | 'review' | 'sending' | 'done';
 const INPUT_CLASSES =
     'w-full rounded-lg border border-mp-border bg-mp-bg px-3 py-2.5 text-sm text-mp-text-heading placeholder:text-mp-text-muted focus:border-mp-accent focus:outline-none';
 const LABEL_CLASSES = 'block text-sm font-medium text-mp-text-heading';
-const PRIMARY_BUTTON_CLASSES =
-    'flex min-h-touch items-center justify-center gap-2 rounded-full bg-mp-accent px-8 text-xs font-medium tracking-uppercase text-white uppercase shadow-glow transition-all hover:bg-mp-accent/90 disabled:opacity-50';
+const PRIMARY_BUTTON_CLASSES = 'btn-primary flex min-h-touch py-0';
 const SECONDARY_BUTTON_CLASSES =
     'flex min-h-touch items-center justify-center gap-2 rounded-full border border-mp-border-light px-6 text-xs font-medium tracking-uppercase text-mp-text-heading uppercase transition-colors hover:border-mp-accent disabled:opacity-50';
 
