@@ -3,7 +3,8 @@
  * @file src/pages/boutique/parmi-les-etoiles.astro
  * @description Page du livre d'art « Parmi les étoiles » (menu Boutique, `BOOK_PAGE_PATH`).
  * `/boutique` redirige ici tant que le livre est le seul produit (`src/pages/boutique/index.astro`).
- * Présentation immersive, caractéristiques de l'ouvrage et composant d'achat interactif.
+ * Présentation immersive, crédits (photographies, illustrations), composant d'achat interactif
+ * et section « À l'intérieur » montrant des doubles pages du livre (`interiorSpreads`, `illustrationSpread`).
  */
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
@@ -31,6 +32,8 @@ if (!isBoutiqueEnabled()) {
 const book = SHOP_CONFIG.book;
 const brandId = import.meta.env.PUBLIC_MONDIAL_RELAY_BRAND_ID || "BDTEST13";
 const coverImage = book.images.find((img) => img.isCover) || book.images[0];
+const { photographer, illustrator } = book.credits;
+const illustration = book.illustrationSpread;
 const pageCount = parseInt(book.specs.find((spec) => spec.label === "Pagination")?.value ?? "", 10);
 
 // POURQUOI sans échec : si Turso ne répond pas, la page s'affiche quand même ; le paiement refusera proprement.
@@ -101,6 +104,17 @@ const pageSeo = getPageSeo("/boutique/parmi-les-etoiles");
                     </h2>
 
                     <p class="text-base text-mp-accent/90 italic font-serif">{book.subtitle}</p>
+
+                    <p class="text-sm text-mp-text-muted">
+                        Photographies de{" "}
+                        <a href={photographer.href} class="text-mp-accent hover:underline">
+                            {photographer.name}
+                        </a>
+                        {" · "}Illustrations de{" "}
+                        <a href={illustrator.href} class="text-mp-accent hover:underline">
+                            {illustrator.name}
+                        </a>
+                    </p>
                 </div>
 
                 <!-- Description éditoriale -->
@@ -164,5 +178,59 @@ const pageSeo = getPageSeo("/boutique/parmi-les-etoiles");
                 </div>
             </div>
         </div>
+
+        <!-- Feuilleter le livre : doubles pages photographiques, puis illustration et crédit de l'illustratrice -->
+        <section class="mt-16 space-y-8" aria-labelledby="interieur-titre">
+            <div class="text-center space-y-2">
+                <p class="font-mono text-[11px] uppercase tracking-wider text-mp-accent">Feuilleter le livre</p>
+                <h2 id="interieur-titre" class="text-2xl md:text-3xl font-serif text-mp-text-heading">
+                    À l’intérieur
+                </h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {book.interiorSpreads.map((spread) => (
+                    <figure class="space-y-2">
+                        <img
+                            src={spread.src}
+                            srcset={`${spread.srcSmall} 800w, ${spread.src} ${spread.width}w`}
+                            sizes="(min-width: 768px) 33vw, 100vw"
+                            alt={spread.alt}
+                            width={spread.width}
+                            height={spread.height}
+                            loading="lazy"
+                            decoding="async"
+                            class="w-full h-auto rounded-xl border border-mp-border-hover shadow-md"
+                        />
+                        <figcaption class="text-xs text-mp-text-muted text-center">{spread.caption}</figcaption>
+                    </figure>
+                ))}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-center p-6 rounded-2xl border border-mp-border-hover bg-mp-bg-secondary/70">
+                <img
+                    src={illustration.src}
+                    srcset={`${illustration.srcSmall} 800w, ${illustration.src} ${illustration.width}w`}
+                    sizes="(min-width: 768px) 40vw, 100vw"
+                    alt={illustration.alt}
+                    width={illustration.width}
+                    height={illustration.height}
+                    loading="lazy"
+                    decoding="async"
+                    class="md:col-span-5 w-full h-auto rounded-xl border border-mp-border-hover shadow-md"
+                />
+                <div class="md:col-span-7 space-y-3">
+                    <p class="font-mono text-[11px] uppercase tracking-wider text-mp-accent">Les illustrations</p>
+                    <p class="text-mp-text-heading font-serif text-xl">{illustrator.name}</p>
+                    <p class="text-sm text-mp-text-body leading-relaxed">
+                        Chaque chapitre s’ouvre sur une illustration de Ness, qui accompagne les photographies d’un
+                        trait tout en points et en poussière d’étoiles.
+                    </p>
+                    <a href={illustrator.href} class="inline-block text-sm text-mp-accent hover:underline">
+                        Découvrir son travail sur Instagram · {illustrator.handle} →
+                    </a>
+                </div>
+            </div>
+        </section>
     </main>
 </BaseLayout>

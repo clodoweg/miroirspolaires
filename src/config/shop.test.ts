@@ -2,6 +2,8 @@
  * @file src/config/shop.test.ts
  * @description Tests unitaires pour la configuration et les calculs de la boutique.
  */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { SHOP_CONFIG, getActiveCarrier, calculateOrderTotal } from './shop';
 
@@ -13,6 +15,26 @@ describe('Configuration Boutique (Shop Config)', () => {
         expect(SHOP_CONFIG.book.currency).toBe('EUR');
         expect(SHOP_CONFIG.book.specs.length).toBeGreaterThan(0);
         expect(SHOP_CONFIG.book.images.length).toBeGreaterThan(0);
+    });
+
+    it('référence des doubles pages présentes dans public/, avec texte alternatif et dimensions', () => {
+        const spreads = [...SHOP_CONFIG.book.interiorSpreads, SHOP_CONFIG.book.illustrationSpread];
+        expect(SHOP_CONFIG.book.interiorSpreads.length).toBeGreaterThan(0);
+        for (const spread of spreads) {
+            for (const src of [spread.src, spread.srcSmall]) {
+                expect(existsSync(path.join(process.cwd(), 'public', src)), src).toBe(true);
+            }
+            expect(spread.alt.length).toBeGreaterThan(0);
+            expect(spread.width).toBeGreaterThan(800);
+            expect(spread.height).toBeGreaterThan(0);
+        }
+    });
+
+    it('crédite le photographe (page À propos) et l’illustratrice', () => {
+        const { photographer, illustrator } = SHOP_CONFIG.book.credits;
+        expect(photographer.href).toBe('/a-propos');
+        expect(illustrator.href).toMatch(/^https:\/\//);
+        expect(illustrator.handle).toMatch(/^@/);
     });
 
     it('fournit au moins deux transporteurs actifs par défaut', () => {
