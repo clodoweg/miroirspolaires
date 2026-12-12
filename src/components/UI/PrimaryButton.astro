@@ -24,13 +24,17 @@ const baseClasses =
 const accentOnInteraction =
     "hover:bg-mp-accent hover:text-white hover:border-mp-accent active:bg-mp-accent active:text-white active:border-mp-accent";
 
+// POURQUOI text-mp-ui-black : blanc sur le doré foncé du thème clair, noir sur le doré pâle du thème sombre.
+const sandFilled =
+    "bg-mp-accent text-mp-ui-black border border-mp-accent shadow-glow hover:bg-mp-accent/90 hover:shadow-glowStrong";
+
 // Variant styles
 const variants = {
-    default: `bg-transparent border border-mp-border-light text-mp-text-heading ${accentOnInteraction}`,
+    // POURQUOI : le bouton sable de la vitrine du livre est devenu le style par défaut de tout le site.
+    default: sandFilled,
     glow: `bg-transparent border border-mp-accent text-mp-text-heading shadow-glow hover:shadow-glowStrong ${accentOnInteraction}`,
     secondary: `bg-mp-accent/10 text-mp-accent border border-mp-accent/30 shadow-xs ${accentOnInteraction}`,
-    // POURQUOI text-mp-ui-black : blanc sur le doré foncé du thème clair, noir sur le doré pâle du thème sombre.
-    filled: "bg-mp-accent text-mp-ui-black border border-mp-accent shadow-glow hover:bg-mp-accent/90 hover:shadow-glowStrong",
+    filled: sandFilled,
     inverted:
         "bg-mp-accent text-white border-mp-accent hover:bg-transparent hover:text-mp-text-heading hover:border-mp-border-light",
 };
