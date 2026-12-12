@@ -135,4 +135,3 @@ export function backupTone(ageHours: number | null, isStale: boolean): StatusTon
     if (!isStale) return 'success';
     return ageHours > 24 * 30 ? 'danger' : 'warning';
 }
-
