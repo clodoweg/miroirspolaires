@@ -367,6 +367,7 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
                 onReset={handleResetFilters}
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 isSettingsCustom={isLocationCustom || isCameraCustom}
+                onOpenSynth={() => setIsSynthModalOpen(true)}
                 rightControls={<ViewModeToggle value={viewMode} onChange={setViewMode} />}
             >
                 {/* 1. Type */}
