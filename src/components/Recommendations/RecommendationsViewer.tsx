@@ -7,8 +7,7 @@
  * la localisation et le matériel de l'utilisateur.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles, LayoutGrid, LayoutList } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { UserSettingsModal } from '@/components/Settings/UserSettingsBar';
 import { ObservabilityModal } from '@/components/UI/ObservabilityModal';
 import { useUserSettings } from '@/lib/settings/useUserSettings';
@@ -17,12 +16,36 @@ import type { Recommendation } from '@/lib/recommendations/score';
 import EntryListView, { defaultCatalogueColumns, type ListColumn } from '@/components/Catalogues/EntryListView';
 import { getConstellationName } from '@/lib/constellations';
 import { formatMonthYear } from '@/lib/format';
-import { typeLabel, categorize } from '@/lib/catalogues/classify';
+import {
+    COMPATIBILITY_FILTER_OPTIONS,
+    VISIBILITY_FILTER_OPTIONS,
+    filterByRange,
+    optionLabel,
+    type CompatibilityFilter,
+    type VisibilityFilter,
+} from '@/lib/objects/small-bodies';
+import {
+    ViewModeToggle,
+    deepSkyConstellationOptions,
+    deepSkyPhotoLimitMagnitude,
+    deepSkyTypeOptions,
+    evaluateDeepSkyFeasibility,
+    feasibilityColumn,
+    matchesDeepSkyQuery,
+    matchesDeepSkyVisibility,
+    scoreColumn,
+    type DeepSkyFeasibility,
+    type ViewMode,
+} from '@/components/Catalogues/deep-sky';
 import ObjectFilterBar, { type ActiveFilterChip } from '@/components/Filters/ObjectFilterBar';
+import {
+    RangeFilterList,
+    buildRangeChips,
+    emptyRangeValues,
+    type RangeFilterChip,
+    type RangeFilterField,
+} from '@/components/Objects/small-bodies/RangeFilters';
 import CustomSelect from '@/components/UI/CustomSelect';
-import { findTelescope } from '@/lib/equipment/catalog';
-import { NO_AUTOFILL_PROPS } from '@/utils/constants';
-import { foldAccents } from '@/utils/normalize';
 import { quantizeCoordinate, quantizeDateToHour } from '@/lib/recommendations/query';
 
 interface ApiResponse {
@@ -51,14 +74,46 @@ const OFFSET_COLOR: Record<number, string> = {
 };
 
 export interface EvaluatedRecommendation extends Recommendation {
-    feasibility: {
-        status: 'gerable' | 'delicat' | 'inobservable' | 'hors_portee';
-        label: string;
-        color: string;
-    };
+    feasibility: DeepSkyFeasibility;
 }
 
+type RangeKey =
+    | 'minMag'
+    | 'maxMag'
+    | 'minNightHours'
+    | 'maxNightHours'
+    | 'minSize'
+    | 'maxSize'
+    | 'minPeakAlt'
+    | 'maxPeakAlt'
+    | 'minScore'
+    | 'maxScore';
+
+const RANGE_FIELDS: RangeFilterField<RangeKey>[] = [
+    { label: 'Magnitude (min-max)', minKey: 'minMag', maxKey: 'maxMag', step: '0.5' },
+    { label: 'Nuit > 30° (heures min-max)', minKey: 'minNightHours', maxKey: 'maxNightHours', step: '0.5' },
+    { label: 'Taille apparente (′ min-max)', minKey: 'minSize', maxKey: 'maxSize', step: '1' },
+    { label: 'Hauteur Max (° min-max)', minKey: 'minPeakAlt', maxKey: 'maxPeakAlt' },
+    { label: 'Score (0-100 min-max)', minKey: 'minScore', maxKey: 'maxScore', min: '0', max: '100' },
+];
+
+const RANGE_CHIPS: RangeFilterChip<RangeKey>[] = [
+    { key: 'minMag', label: 'Mag Min', suffix: '' },
+    { key: 'maxMag', label: 'Mag Max', suffix: '' },
+    { key: 'minNightHours', label: 'Nuit > 30° Min', suffix: 'h' },
+    { key: 'maxNightHours', label: 'Nuit > 30° Max', suffix: 'h' },
+    { key: 'minSize', label: 'Taille Min', suffix: '′' },
+    { key: 'maxSize', label: 'Taille Max', suffix: '′' },
+    { key: 'minPeakAlt', label: 'Hauteur Min', suffix: '°' },
+    { key: 'maxPeakAlt', label: 'Hauteur Max', suffix: '°' },
+    { key: 'minScore', label: 'Score Min', suffix: '' },
+    { key: 'maxScore', label: 'Score Max', suffix: '' },
+];
+
+const PAGE_SIZE = 100;
+
 export default function RecommendationsViewer({ initialData = null, initialDate }: Props) {
+    const filterId = useId();
     const { location, camera, isLocationCustom, isCameraCustom, setLocation, setCamera, resetLocation, resetCamera } =
         useUserSettings();
     const [date, setDate] = useState<Date>(() => (initialDate ? new Date(initialDate) : new Date()));
@@ -73,30 +128,20 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [isSynthModalOpen, setIsSynthModalOpen] = useState(false);
-    const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
-    const [displayLimit, setDisplayLimit] = useState(100);
+    const [viewMode, setViewMode] = useState<ViewMode>('table');
+    const [displayLimit, setDisplayLimit] = useState(PAGE_SIZE);
 
     // Filtres principaux & avancés
     const [typeFilter, setTypeFilter] = useState('all');
-    const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'parfaite' | 'observable' | 'basse' | 'invisible'>(
-        'all',
-    );
-    const [compatibilityFilter, setCompatibilityFilter] = useState<
-        'all' | 'gerable' | 'delicat' | 'inobservable' | 'hors_portee'
-    >('all');
+    const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilter>('all');
+    const [compatibilityFilter, setCompatibilityFilter] = useState<CompatibilityFilter>('all');
     const [constellationFilter, setConstellationFilter] = useState('all');
     const [catalogueFilter, setCatalogueFilter] = useState('all');
+    const [ranges, setRanges] = useState(() => emptyRangeValues(RANGE_FIELDS));
 
-    const [minMag, setMinMag] = useState('');
-    const [maxMag, setMaxMag] = useState('');
-    const [minNightHours, setMinNightHours] = useState('');
-    const [maxNightHours, setMaxNightHours] = useState('');
-    const [minSize, setMinSize] = useState('');
-    const [maxSize, setMaxSize] = useState('');
-    const [minPeakAlt, setMinPeakAlt] = useState('');
-    const [maxPeakAlt, setMaxPeakAlt] = useState('');
-    const [minScore, setMinScore] = useState('');
-    const [maxScore, setMaxScore] = useState('');
+    const setRange = useCallback((key: RangeKey, value: string) => {
+        setRanges((prev) => ({ ...prev, [key]: value }));
+    }, []);
 
     const skipInitialFetch = useRef(!!initialData);
 
@@ -139,77 +184,20 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
 
     // Évaluation de la faisabilité pour chaque recommandation selon le matériel
     const evaluatedItems = useMemo<EvaluatedRecommendation[]>(() => {
-        const aperture = (() => {
-            const tel = findTelescope(camera?.telescopeId);
-            if (tel?.apertureMm) return tel.apertureMm;
-            const focal = (camera?.focalLengthMm ?? 400) * (camera?.focalMultiplier ?? 1);
-            return Math.max(20, Math.min(2000, Math.round(focal / 6)));
-        })();
-
-        const limitVisual = 2.7 + 5 * Math.log10(aperture);
-        const effectiveFocal = (camera?.focalLengthMm ?? 400) * (camera?.focalMultiplier ?? 1);
-        const fRatio = effectiveFocal / Math.max(1, aperture);
-        const gainFratio = 5 * Math.log10(Math.max(1, 8.0 / fRatio));
-        const limitMagPhoto = Math.min(24, Math.max(10, limitVisual + 3.0 + gainFratio));
-
-        return items.map((rec) => {
-            let feasibility: EvaluatedRecommendation['feasibility'] = {
-                label: 'Gérable',
-                color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-                status: 'gerable',
-            };
-
-            if (rec.peakAltDeg < 15 || (rec.nightHoursAbove30 ?? 0) === 0) {
-                feasibility = {
-                    label: 'Inobservable',
-                    color: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-                    status: 'inobservable',
-                };
-            } else if (typeof rec.mag === 'number' && rec.mag > limitMagPhoto) {
-                feasibility = {
-                    label: 'Setup insuffisant',
-                    color: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-                    status: 'hors_portee',
-                };
-            } else if (rec.peakAltDeg < 30 || (typeof rec.mag === 'number' && rec.mag > limitMagPhoto - 1.5)) {
-                feasibility = {
-                    label: 'Délicat',
-                    color: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-                    status: 'delicat',
-                };
-            }
-
-            return {
-                ...rec,
-                feasibility,
-            };
-        });
+        const limitMagPhoto = deepSkyPhotoLimitMagnitude(camera);
+        return items.map((rec) => ({
+            ...rec,
+            feasibility: evaluateDeepSkyFeasibility(
+                rec.peakAltDeg,
+                rec.mag,
+                limitMagPhoto,
+                (rec.nightHoursAbove30 ?? 0) === 0,
+            ),
+        }));
     }, [items, camera]);
 
-    const availableTypes = useMemo(() => {
-        const set = new Set<string>();
-        items.forEach((it) => {
-            const cat = categorize(it.type);
-            if (cat) set.add(cat);
-        });
-        const order: Record<string, number> = { Nébuleuse: 1, Galaxie: 2, Amas: 3, Étoile: 4, Autre: 5 };
-        const sortedCats = Array.from(set).sort((a, b) => (order[a] ?? 99) - (order[b] ?? 99));
-        return [{ value: 'all', label: 'Tous' }, ...sortedCats.map((cat) => ({ value: cat, label: cat }))];
-    }, [items]);
-
-    const availableConstellations = useMemo(() => {
-        const set = new Set<string>();
-        items.forEach((it) => {
-            if (it.constellation) set.add(it.constellation);
-        });
-        const list = Array.from(set)
-            .map((c) => ({
-                value: c,
-                label: getConstellationName(c) || c,
-            }))
-            .sort((a, b) => (a.label || '').localeCompare(b.label || '', 'fr'));
-        return [{ value: 'all', label: 'Toutes' }, ...list];
-    }, [items]);
+    const availableTypes = useMemo(() => deepSkyTypeOptions(items), [items]);
+    const availableConstellations = useMemo(() => deepSkyConstellationOptions(items), [items]);
 
     const availableCatalogues = useMemo(() => {
         const set = new Set<string>();
@@ -226,90 +214,19 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
     }, [items]);
 
     const filtered = useMemo(() => {
-        const qClean = foldAccents(query).trim();
-
-        return evaluatedItems.filter((it) => {
-            if (qClean) {
-                const constName = it.constellation ? getConstellationName(it.constellation) : '';
-                const constNameClean = foldAccents(constName);
-                const haystack = foldAccents(
-                    `${it.id} ${it.label} ${it.commonName ?? ''} ${typeLabel(it.type)} ${categorize(it.type)} ${it.constellation ?? ''} ${constNameClean}`,
-                );
-                if (!haystack.includes(qClean)) return false;
-            }
-
-            if (typeFilter !== 'all' && typeFilter !== '') {
-                const cat = categorize(it.type);
-                const detailed = typeLabel(it.type);
-                if (typeFilter !== cat && typeFilter !== detailed && typeFilter !== it.type) return false;
-            }
-
-            if (constellationFilter !== 'all' && constellationFilter !== '') {
-                if (it.constellation !== constellationFilter) return false;
-            }
-
-            if (catalogueFilter !== 'all' && catalogueFilter !== '') {
-                if (it.catalogue?.toLowerCase() !== catalogueFilter.toLowerCase()) return false;
-            }
-
-            if ((visibilityFilter as string) !== 'all' && (visibilityFilter as string) !== '') {
-                if (visibilityFilter === 'parfaite' && it.peakAltDeg < 60) return false;
-                if (visibilityFilter === 'observable' && it.peakAltDeg < 30) return false;
-                if (visibilityFilter === 'basse' && (it.peakAltDeg >= 30 || it.peakAltDeg < 15)) return false;
-                if (visibilityFilter === 'invisible' && it.peakAltDeg >= 15) return false;
-            }
-
-            if ((compatibilityFilter as string) !== 'all' && (compatibilityFilter as string) !== '') {
-                if (it.feasibility.status !== compatibilityFilter) return false;
-            }
-
-            if (minMag !== '') {
-                const limit = parseFloat(minMag);
-                if (!isNaN(limit) && (typeof it.mag !== 'number' || it.mag < limit)) return false;
-            }
-            if (maxMag !== '') {
-                const limit = parseFloat(maxMag);
-                if (!isNaN(limit) && (typeof it.mag !== 'number' || it.mag > limit)) return false;
-            }
-
-            if (minNightHours !== '') {
-                const limit = parseFloat(minNightHours);
-                if (!isNaN(limit) && (it.nightHoursAbove30 ?? 0) < limit) return false;
-            }
-            if (maxNightHours !== '') {
-                const limit = parseFloat(maxNightHours);
-                if (!isNaN(limit) && (it.nightHoursAbove30 ?? 0) > limit) return false;
-            }
-
-            if (minSize !== '') {
-                const limit = parseFloat(minSize);
-                if (!isNaN(limit) && (typeof it.sizeArcmin !== 'number' || it.sizeArcmin < limit)) return false;
-            }
-            if (maxSize !== '') {
-                const limit = parseFloat(maxSize);
-                if (!isNaN(limit) && (typeof it.sizeArcmin !== 'number' || it.sizeArcmin > limit)) return false;
-            }
-
-            if (minPeakAlt !== '') {
-                const limit = parseFloat(minPeakAlt);
-                if (!isNaN(limit) && it.peakAltDeg < limit) return false;
-            }
-            if (maxPeakAlt !== '') {
-                const limit = parseFloat(maxPeakAlt);
-                if (!isNaN(limit) && it.peakAltDeg > limit) return false;
-            }
-
-            if (minScore !== '') {
-                const limit = parseFloat(minScore);
-                if (!isNaN(limit) && (it.score ?? 0) < limit) return false;
-            }
-            if (maxScore !== '') {
-                const limit = parseFloat(maxScore);
-                if (!isNaN(limit) && (it.score ?? 0) > limit) return false;
-            }
-
-            return true;
-        });
+        let result = evaluatedItems.filter(
+            (it) =>
+                matchesDeepSkyQuery(it, query, typeFilter) &&
+                (constellationFilter === 'all' || it.constellation === constellationFilter) &&
+                (catalogueFilter === 'all' || it.catalogue?.toLowerCase() === catalogueFilter.toLowerCase()) &&
+                matchesDeepSkyVisibility(it.peakAltDeg, visibilityFilter) &&
+                (compatibilityFilter === 'all' || it.feasibility.status === compatibilityFilter),
+        );
+        result = filterByRange(result, ranges.minMag, ranges.maxMag, (it) => it.mag ?? NaN);
+        result = filterByRange(result, ranges.minNightHours, ranges.maxNightHours, (it) => it.nightHoursAbove30 ?? 0);
+        result = filterByRange(result, ranges.minSize, ranges.maxSize, (it) => it.sizeArcmin ?? NaN);
+        result = filterByRange(result, ranges.minPeakAlt, ranges.maxPeakAlt, (it) => it.peakAltDeg);
+        return filterByRange(result, ranges.minScore, ranges.maxScore, (it) => it.score ?? 0);
     }, [
         evaluatedItems,
         query,
@@ -318,38 +235,12 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
         catalogueFilter,
         visibilityFilter,
         compatibilityFilter,
-        minMag,
-        maxMag,
-        minNightHours,
-        maxNightHours,
-        minSize,
-        maxSize,
-        minPeakAlt,
-        maxPeakAlt,
-        minScore,
-        maxScore,
+        ranges,
     ]);
 
     useEffect(() => {
-        setDisplayLimit(100);
-    }, [
-        query,
-        typeFilter,
-        constellationFilter,
-        catalogueFilter,
-        visibilityFilter,
-        compatibilityFilter,
-        minMag,
-        maxMag,
-        minNightHours,
-        maxNightHours,
-        minSize,
-        maxSize,
-        minPeakAlt,
-        maxPeakAlt,
-        minScore,
-        maxScore,
-    ]);
+        setDisplayLimit(PAGE_SIZE);
+    }, [query, typeFilter, constellationFilter, catalogueFilter, visibilityFilter, compatibilityFilter, ranges]);
 
     const displayedRecommendations = useMemo(() => {
         return filtered.slice(0, displayLimit);
@@ -361,29 +252,17 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
             chips.push({ key: 'typeFilter', label: 'Type', value: typeFilter });
         }
         if (visibilityFilter !== 'all') {
-            const visibilityLabels: Record<string, string> = {
-                parfaite: 'Parfaite (>60°)',
-                observable: 'Observable (>30°)',
-                basse: 'Très basse (<30°)',
-                invisible: 'Invisible',
-            };
             chips.push({
                 key: 'visibilityFilter',
                 label: 'Visibilité',
-                value: visibilityLabels[visibilityFilter] || visibilityFilter,
+                value: optionLabel(VISIBILITY_FILTER_OPTIONS, visibilityFilter),
             });
         }
         if (compatibilityFilter !== 'all') {
-            const compatibilityLabels: Record<string, string> = {
-                gerable: 'Gérable',
-                delicat: 'Délicat',
-                inobservable: 'Inobservable',
-                hors_portee: 'Setup insuffisant',
-            };
             chips.push({
                 key: 'compatibilityFilter',
                 label: 'Faisabilité',
-                value: compatibilityLabels[compatibilityFilter] || compatibilityFilter,
+                value: optionLabel(COMPATIBILITY_FILTER_OPTIONS, compatibilityFilter),
             });
         }
         if (constellationFilter !== 'all') {
@@ -396,54 +275,20 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
         if (catalogueFilter !== 'all') {
             chips.push({ key: 'catalogueFilter', label: 'Catalogue', value: catalogueFilter.toUpperCase() });
         }
+        return [...chips, ...buildRangeChips(ranges, RANGE_CHIPS)];
+    }, [typeFilter, visibilityFilter, compatibilityFilter, constellationFilter, catalogueFilter, ranges]);
 
-        if (minMag) chips.push({ key: 'minMag', label: 'Mag Min', value: minMag });
-        if (maxMag) chips.push({ key: 'maxMag', label: 'Mag Max', value: maxMag });
-        if (minNightHours) chips.push({ key: 'minNightHours', label: 'Nuit > 30° Min', value: `${minNightHours}h` });
-        if (maxNightHours) chips.push({ key: 'maxNightHours', label: 'Nuit > 30° Max', value: `${maxNightHours}h` });
-        if (minSize) chips.push({ key: 'minSize', label: 'Taille Min', value: `${minSize}′` });
-        if (maxSize) chips.push({ key: 'maxSize', label: 'Taille Max', value: `${maxSize}′` });
-        if (minPeakAlt) chips.push({ key: 'minPeakAlt', label: 'Hauteur Min', value: `${minPeakAlt}°` });
-        if (maxPeakAlt) chips.push({ key: 'maxPeakAlt', label: 'Hauteur Max', value: `${maxPeakAlt}°` });
-        if (minScore) chips.push({ key: 'minScore', label: 'Score Min', value: minScore });
-        if (maxScore) chips.push({ key: 'maxScore', label: 'Score Max', value: maxScore });
-
-        return chips;
-    }, [
-        typeFilter,
-        visibilityFilter,
-        compatibilityFilter,
-        constellationFilter,
-        catalogueFilter,
-        minMag,
-        maxMag,
-        minNightHours,
-        maxNightHours,
-        minSize,
-        maxSize,
-        minPeakAlt,
-        maxPeakAlt,
-        minScore,
-        maxScore,
-    ]);
-
-    const handleClearFilterChip = useCallback((key: string) => {
-        if (key === 'typeFilter') setTypeFilter('all');
-        else if (key === 'visibilityFilter') setVisibilityFilter('all');
-        else if (key === 'compatibilityFilter') setCompatibilityFilter('all');
-        else if (key === 'constellationFilter') setConstellationFilter('all');
-        else if (key === 'catalogueFilter') setCatalogueFilter('all');
-        else if (key === 'minMag') setMinMag('');
-        else if (key === 'maxMag') setMaxMag('');
-        else if (key === 'minNightHours') setMinNightHours('');
-        else if (key === 'maxNightHours') setMaxNightHours('');
-        else if (key === 'minSize') setMinSize('');
-        else if (key === 'maxSize') setMaxSize('');
-        else if (key === 'minPeakAlt') setMinPeakAlt('');
-        else if (key === 'maxPeakAlt') setMaxPeakAlt('');
-        else if (key === 'minScore') setMinScore('');
-        else if (key === 'maxScore') setMaxScore('');
-    }, []);
+    const handleClearFilterChip = useCallback(
+        (key: string) => {
+            if (key === 'typeFilter') setTypeFilter('all');
+            else if (key === 'visibilityFilter') setVisibilityFilter('all');
+            else if (key === 'compatibilityFilter') setCompatibilityFilter('all');
+            else if (key === 'constellationFilter') setConstellationFilter('all');
+            else if (key === 'catalogueFilter') setCatalogueFilter('all');
+            else if (key in ranges) setRange(key as RangeKey, '');
+        },
+        [ranges, setRange],
+    );
 
     const handleResetFilters = useCallback(() => {
         setQuery('');
@@ -452,73 +297,16 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
         setCompatibilityFilter('all');
         setConstellationFilter('all');
         setCatalogueFilter('all');
-        setMinMag('');
-        setMaxMag('');
-        setMinNightHours('');
-        setMaxNightHours('');
-        setMinSize('');
-        setMaxSize('');
-        setMinPeakAlt('');
-        setMaxPeakAlt('');
-        setMinScore('');
-        setMaxScore('');
+        setRanges(emptyRangeValues(RANGE_FIELDS));
     }, []);
 
     const columns = useMemo<ListColumn<EvaluatedRecommendation>[]>(() => {
         const base = defaultCatalogueColumns<EvaluatedRecommendation>();
 
-        const feasibilityCol: ListColumn<EvaluatedRecommendation> = {
-            key: 'feasibility',
-            header: 'Faisabilité',
-            align: 'center',
-            sortKey: 'feasibility',
-            compare: (a, b) => {
-                const feasibilityMap: Record<string, number> = {
-                    gerable: 0,
-                    delicat: 1,
-                    inobservable: 2,
-                    hors_portee: 3,
-                };
-                return (feasibilityMap[a.feasibility.status] ?? 4) - (feasibilityMap[b.feasibility.status] ?? 4);
-            },
-            cellClassName: 'text-center whitespace-nowrap',
-            render: (e) => {
-                const tooltip =
-                    e.feasibility.status === 'gerable'
-                        ? 'Gérable : Cible bien visible ce soir (hauteur > 30°) et parfaitement adaptée à votre matériel.'
-                        : e.feasibility.status === 'delicat'
-                          ? "Délicat : Cible basse (< 30°) ou proche de la limite d'ouverture / magnitude de votre instrument."
-                          : e.feasibility.status === 'inobservable'
-                            ? "Inobservable : Cible sous l'horizon ou n'atteignant pas une hauteur suffisante ce soir."
-                            : 'Setup insuffisant : Magnitude trop faible pour le diamètre et le temps de pose de votre instrument.';
-                return (
-                    <span
-                        title={tooltip}
-                        className={`inline-block cursor-help rounded-sm border px-2 py-0.5 text-[11px] ${e.feasibility.color}`}
-                    >
-                        {e.feasibility.label}
-                    </span>
-                );
-            },
-        };
-
-        const scoreCol: ListColumn<EvaluatedRecommendation> = {
-            key: 'score',
-            header: 'Score',
-            align: 'right',
-            sortKey: 'score',
-            compare: (a, b) => (a.score ?? 0) - (b.score ?? 0),
-            cellClassName: 'font-mono font-bold whitespace-nowrap text-mp-accent text-right',
-            render: (e) => (
-                <span
-                    title="Score d'observabilité (0-100) basé sur l'altitude maximale au zénith (>30°), la durée utile nocturne, la taille apparente de l'objet et la période de visibilité optimale."
-                    className="inline-flex cursor-help items-center justify-end gap-1 rounded-full border border-mp-accent/20 bg-mp-accent/10 px-2 py-0.5 font-mono text-xs font-bold text-mp-accent"
-                >
-                    <Sparkles className="h-3 w-3" />
-                    {e.score ?? 0}
-                </span>
-            ),
-        };
+        const feasibilityCol = feasibilityColumn<EvaluatedRecommendation>();
+        const scoreCol = scoreColumn<EvaluatedRecommendation>(
+            "Score d'observabilité (0-100) basé sur l'altitude maximale au zénith (>30°), la durée utile nocturne, la taille apparente de l'objet et la période de visibilité optimale.",
+        );
 
         const trailingCols: ListColumn<EvaluatedRecommendation>[] = [
             {
@@ -579,34 +367,7 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
                 onReset={handleResetFilters}
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 isSettingsCustom={isLocationCustom || isCameraCustom}
-                rightControls={
-                    <div className="flex shrink-0 overflow-hidden rounded-lg border border-mp-border-light">
-                        <button
-                            type="button"
-                            onClick={() => setViewMode('grid')}
-                            className={`cursor-pointer px-3 py-2 transition-colors ${
-                                viewMode === 'grid'
-                                    ? 'bg-mp-accent font-semibold text-mp-ui-black'
-                                    : 'bg-mp-bg text-mp-text-muted hover:text-mp-text-heading'
-                            }`}
-                            title="Vue vignettes"
-                        >
-                            <LayoutGrid className="h-4 w-4" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setViewMode('table')}
-                            className={`cursor-pointer px-3 py-2 transition-colors ${
-                                viewMode === 'table'
-                                    ? 'bg-mp-accent font-semibold text-mp-ui-black'
-                                    : 'bg-mp-bg text-mp-text-muted hover:text-mp-text-heading'
-                            }`}
-                            title="Vue tableau"
-                        >
-                            <LayoutList className="h-4 w-4" />
-                        </button>
-                    </div>
-                }
+                rightControls={<ViewModeToggle value={viewMode} onChange={setViewMode} />}
             >
                 {/* 1. Type */}
                 <CustomSelect
@@ -620,28 +381,16 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
                 <CustomSelect
                     label="Visibilité"
                     value={visibilityFilter}
-                    onChange={(val) => setVisibilityFilter(val as any)}
-                    options={[
-                        { value: 'all', label: 'Tous' },
-                        { value: 'parfaite', label: 'Parfaite (>60°)' },
-                        { value: 'observable', label: 'Observable (>30°)' },
-                        { value: 'basse', label: 'Très basse (<30°)' },
-                        { value: 'invisible', label: 'Invisible' },
-                    ]}
+                    onChange={(val) => setVisibilityFilter(val as VisibilityFilter)}
+                    options={VISIBILITY_FILTER_OPTIONS}
                 />
 
                 {/* 3. Faisabilité */}
                 <CustomSelect
                     label="Faisabilité"
                     value={compatibilityFilter}
-                    onChange={(val) => setCompatibilityFilter(val as any)}
-                    options={[
-                        { value: 'all', label: 'Tous' },
-                        { value: 'gerable', label: 'Gérable' },
-                        { value: 'delicat', label: 'Délicat' },
-                        { value: 'inobservable', label: 'Inobservable' },
-                        { value: 'hors_portee', label: 'Setup insuffisant' },
-                    ]}
+                    onChange={(val) => setCompatibilityFilter(val as CompatibilityFilter)}
+                    options={COMPATIBILITY_FILTER_OPTIONS}
                 />
 
                 {/* 4. Constellation */}
@@ -660,165 +409,7 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
                     options={availableCatalogues}
                 />
 
-                {/* Magnitude */}
-                <div className="flex flex-col gap-1">
-                    <label
-                        htmlFor="reco-filter-mag-min"
-                        className="meta-label mb-1 block text-xs font-medium text-mp-text-muted/70"
-                    >
-                        Magnitude (min-max)
-                    </label>
-                    <div className="flex items-center gap-2">
-                        <input
-                            id="reco-filter-mag-min"
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            step="0.5"
-                            placeholder="Min"
-                            value={minMag}
-                            onChange={(e) => setMinMag(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                        <span className="text-mp-text-muted/30">-</span>
-                        <input
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            step="0.5"
-                            placeholder="Max"
-                            value={maxMag}
-                            onChange={(e) => setMaxMag(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                    </div>
-                </div>
-
-                {/* Nuit > 30° */}
-                <div className="flex flex-col gap-1">
-                    <label
-                        htmlFor="reco-filter-night-min"
-                        className="meta-label mb-1 block text-xs font-medium text-mp-text-muted/70"
-                    >
-                        Nuit &gt; 30° (heures min-max)
-                    </label>
-                    <div className="flex items-center gap-2">
-                        <input
-                            id="reco-filter-night-min"
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            step="0.5"
-                            placeholder="Min"
-                            value={minNightHours}
-                            onChange={(e) => setMinNightHours(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                        <span className="text-mp-text-muted/30">-</span>
-                        <input
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            step="0.5"
-                            placeholder="Max"
-                            value={maxNightHours}
-                            onChange={(e) => setMaxNightHours(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                    </div>
-                </div>
-
-                {/* Taille apparente */}
-                <div className="flex flex-col gap-1">
-                    <label
-                        htmlFor="reco-filter-size-min"
-                        className="meta-label mb-1 block text-xs font-medium text-mp-text-muted/70"
-                    >
-                        Taille apparente (′ min-max)
-                    </label>
-                    <div className="flex items-center gap-2">
-                        <input
-                            id="reco-filter-size-min"
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            step="1"
-                            placeholder="Min"
-                            value={minSize}
-                            onChange={(e) => setMinSize(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                        <span className="text-mp-text-muted/30">-</span>
-                        <input
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            step="5"
-                            placeholder="Max"
-                            value={maxSize}
-                            onChange={(e) => setMaxSize(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                    </div>
-                </div>
-
-                {/* Hauteur Max */}
-                <div className="flex flex-col gap-1">
-                    <label
-                        htmlFor="reco-filter-peakalt-min"
-                        className="meta-label mb-1 block text-xs font-medium text-mp-text-muted/70"
-                    >
-                        Hauteur Max (° min-max)
-                    </label>
-                    <div className="flex items-center gap-2">
-                        <input
-                            id="reco-filter-peakalt-min"
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            placeholder="Min"
-                            value={minPeakAlt}
-                            onChange={(e) => setMinPeakAlt(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                        <span className="text-mp-text-muted/30">-</span>
-                        <input
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            placeholder="Max"
-                            value={maxPeakAlt}
-                            onChange={(e) => setMaxPeakAlt(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                    </div>
-                </div>
-
-                {/* Score */}
-                <div className="flex flex-col gap-1">
-                    <label
-                        htmlFor="reco-filter-score-min"
-                        className="meta-label mb-1 block text-xs font-medium text-mp-text-muted/70"
-                    >
-                        Score (0-100 min-max)
-                    </label>
-                    <div className="flex items-center gap-2">
-                        <input
-                            id="reco-filter-score-min"
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            min="0"
-                            max="100"
-                            placeholder="Min"
-                            value={minScore}
-                            onChange={(e) => setMinScore(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                        <span className="text-mp-text-muted/30">-</span>
-                        <input
-                            type="number"
-                            {...NO_AUTOFILL_PROPS}
-                            min="0"
-                            max="100"
-                            placeholder="Max"
-                            value={maxScore}
-                            onChange={(e) => setMaxScore(e.target.value)}
-                            className="w-full rounded-lg border border-mp-border-light bg-mp-bg px-3 py-2 text-sm text-mp-text-heading transition-colors placeholder:text-mp-text-muted/40 focus:border-mp-accent focus:ring-1 focus:ring-mp-accent focus:outline-hidden"
-                        />
-                    </div>
-                </div>
+                <RangeFilterList idPrefix={filterId} fields={RANGE_FIELDS} values={ranges} onChange={setRange} />
             </ObjectFilterBar>
 
             <UserSettingsModal
@@ -878,8 +469,8 @@ export default function RecommendationsViewer({ initialData = null, initialDate 
                 defaultSort={{ col: 'score', dir: 'desc' }}
                 total={filtered.length}
                 hasMore={displayedRecommendations.length < filtered.length}
-                onLoadMore={() => setDisplayLimit((prev) => prev + 100)}
-                pageSize={100}
+                onLoadMore={() => setDisplayLimit((prev) => prev + PAGE_SIZE)}
+                pageSize={PAGE_SIZE}
                 loading={loading}
                 error={error}
                 view={viewMode}
