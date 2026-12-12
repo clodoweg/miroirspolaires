@@ -14,6 +14,7 @@
  * WARNING: ce fichier ne protège rien. Les pages restent gardées par `isAdminGranted()` et les routes API
  * par `requireAdmin()` et `remote-capabilities.ts`. `availability` ne sert qu'à l'affichage.
  */
+import type { ShopMode } from '@/lib/shop/shop-mode';
 
 /** Où une page fonctionne : partout, seulement en `npm run dev`, ou seulement sur l'admin distant. */
 export type AdminPageAvailability = 'both' | 'local' | 'remote';
@@ -40,11 +41,46 @@ export interface AdminPage {
     legacyHrefs?: string[];
 }
 
+/** Lien vers un service extérieur (Stripe…), listé dans la navigation sous les pages de sa section. */
+export interface AdminExternalLink {
+    id: string;
+    label: string;
+    /** Une phrase : ce qu'on y trouve. */
+    description: string;
+    /**
+     * URL selon le jeu de données de la boutique affiché par l'admin (sélecteur « Réel / Test » de la barre du haut).
+     */
+    href: (shopMode: ShopMode) => string;
+}
+
 export interface AdminSection {
     id: string;
     label: string;
     pages: AdminPage[];
+    /** Liens extérieurs de la section, ouverts dans un nouvel onglet. */
+    externalLinks?: AdminExternalLink[];
 }
+
+/**
+ * Page des paiements du tableau de bord Stripe, en mode réel ou test.
+ *
+ * POURQUOI pas d'identifiant de compte dans l'URL : Stripe ouvre le compte connecté, et le dépôt public ne doit pas
+ * exposer l'identifiant `acct_…`.
+ *
+ * @param shopMode - `live` pour les ventes réelles, `test` pour les paiements de test.
+ * @returns L'URL du tableau de bord Stripe.
+ */
+export function getStripeDashboardUrl(shopMode: ShopMode): string {
+    return shopMode === 'test' ? 'https://dashboard.stripe.com/test/payments' : 'https://dashboard.stripe.com/payments';
+}
+
+/** Lien vers le tableau de bord Stripe (paiements, remboursements, virements). */
+export const STRIPE_DASHBOARD_LINK: AdminExternalLink = {
+    id: 'stripe',
+    label: 'Stripe',
+    description: 'Tableau de bord Stripe : paiements, remboursements et virements.',
+    href: getStripeDashboardUrl,
+};
 
 export type AdminPageId =
     | 'dashboard'
@@ -207,6 +243,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 availability: 'both',
             },
         ],
+        externalLinks: [STRIPE_DASHBOARD_LINK],
     },
     {
         id: 'qualite',

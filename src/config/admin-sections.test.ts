@@ -10,6 +10,7 @@ import {
     getAdminPage,
     getAdminPageTitle,
     getAdminSectionOf,
+    getStripeDashboardUrl,
     isAdminPageAvailable,
     resolveLegacyAdminHref,
 } from './admin-sections';
@@ -149,5 +150,22 @@ describe('resolveLegacyAdminHref', () => {
         expect(resolveLegacyAdminHref('/admin/inconnue')).toBeNull();
         expect(resolveLegacyAdminHref('/admin/qualite/seo')).toBeNull();
         expect(resolveLegacyAdminHref('/admin')).toBeNull();
+    });
+});
+
+describe('liens extérieurs de l’admin', () => {
+    it('lie le tableau de bord Stripe depuis la section Boutique, en mode réel ou test', () => {
+        const shop = ADMIN_SECTIONS.find((section) => section.id === 'boutique');
+        const stripe = shop?.externalLinks?.find((link) => link.id === 'stripe');
+        expect(stripe?.href('live')).toBe('https://dashboard.stripe.com/payments');
+        expect(stripe?.href('test')).toBe('https://dashboard.stripe.com/test/payments');
+        expect(getStripeDashboardUrl('live')).toBe('https://dashboard.stripe.com/payments');
+    });
+
+    it('n’utilise que des URL HTTPS', () => {
+        for (const link of ADMIN_SECTIONS.flatMap((section) => section.externalLinks ?? [])) {
+            expect(link.href('live')).toMatch(/^https:\/\//);
+            expect(link.href('test')).toMatch(/^https:\/\//);
+        }
     });
 });
