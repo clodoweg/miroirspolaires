@@ -14,7 +14,13 @@ import SimilarPhotos from "@/components/astrophotography/SimilarPhotos.astro";
 import ContentNavigation from "@/components/ContentNavigation.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { generatePhotoSchema } from "@/utils/seo";
-import { resolveImage, imageExists, remoteAssetExists, getLocalImageDimensions } from "@/utils/imageService";
+import {
+    resolveImage,
+    imageExists,
+    remoteAssetExists,
+    getLocalImageDimensions,
+    getWebImageSet,
+} from "@/utils/imageService";
 import seoData from "@/data/seo.json";
 
 import fs from "node:fs";
@@ -102,6 +108,11 @@ const fullImageUrl = getSrcUrl(resolvedFull);
 // POURQUOI : précharger l'URL exacte de l'image affichée. AppImage ne reçoit pas `version`, donc
 // la mini s'affiche sans `?v=` ; un preload avec `?v=` la faisait télécharger deux fois.
 const mainImagePreloadUrl = getSrcUrl(resolveImage(`../../assets/astrophotographies/${photo.imagePath}`, true));
+// POURQUOI : les deux <img> principales (mobile et ordinateur, l'une masquée) sont en `eager` : une image
+// masquée se télécharge quand même. Même srcset et mêmes `sizes` pour les deux, pour qu'elles choisissent
+// la même URL (un seul téléchargement) : version web de 800 px sur téléphone, mini de 1 600 px sur grand écran.
+const MAIN_IMAGE_SIZES = "(max-width: 1023px) 100vw, (max-width: 1400px) 66vw, 933px";
+const mainWebImageSet = typeof mainImageSrc === "string" ? getWebImageSet(mainImageSrc) : null;
 
 // Probe the local file for real intrinsic dimensions, so that <picture>
 // reserves the exact box and CLS stays at 0. We probe the full (not mini)
@@ -183,7 +194,17 @@ if (photo.constellation) {
 >
     <Fragment slot="head">
         <script type="application/ld+json" set:html={schema} />
-        {mainImagePreloadUrl && <link rel="preload" as="image" href={mainImagePreloadUrl} fetchpriority="high" />}
+        {mainWebImageSet ? (
+            <link
+                rel="preload"
+                as="image"
+                imagesrcset={mainWebImageSet.srcset}
+                imagesizes={MAIN_IMAGE_SIZES}
+                fetchpriority="high"
+            />
+        ) : (
+            mainImagePreloadUrl && <link rel="preload" as="image" href={mainImagePreloadUrl} fetchpriority="high" />
+        )}
     </Fragment>
 
     <main
@@ -211,8 +232,7 @@ if (photo.constellation) {
                         zoomable={false}
                         width={mainDims.width}
                         height={mainDims.height}
-                        sizes="100vw"
-                        webImages={false}
+                        sizes={MAIN_IMAGE_SIZES}
                     />
                 ) : (
                     <div class="w-full aspect-photo flex items-center justify-center text-mp-text-muted bg-mp-bg-secondary">
@@ -258,8 +278,7 @@ if (photo.constellation) {
                                 zoomable={false}
                                 width={mainDims.width}
                                 height={mainDims.height}
-                                sizes="(max-width: 1400px) 66vw, 933px"
-                                webImages={false}
+                                sizes={MAIN_IMAGE_SIZES}
                             />
                         ) : (
                             <div class="bg-mp-bg-secondary w-full aspect-photo flex items-center justify-center text-mp-text-muted">
