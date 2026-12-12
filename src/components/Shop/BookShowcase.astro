@@ -28,7 +28,6 @@ const formattedPrice = new Intl.NumberFormat("fr-FR", {
 const stats = [
     { icon: "camera", value: photoCount ?? "", label: "astrophotos" },
     { icon: "file-text", value: pageCount ?? "", label: "pages" },
-    { icon: "ruler", value: "A4", label: "relié" },
     { icon: "tag", value: formattedPrice, label: "prix" },
 ].filter((stat) => stat.value);
 ---
@@ -71,7 +70,7 @@ const stats = [
                     un livre relié pour un voyage dans le ciel profond.
                 </p>
 
-                <div class="w-full py-4 mb-8 border-y border-mp-border text-xs-mobile md:text-xs-tablet lg:text-xs-desktop font-sans uppercase tracking-wider">
+                <div class="mb-8 text-xs-mobile md:text-xs-tablet lg:text-xs-desktop font-sans uppercase tracking-wider">
                     <StatsMetadata stats={stats} />
                 </div>
 
