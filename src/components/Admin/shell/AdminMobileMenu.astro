@@ -52,10 +52,12 @@ const sections = ADMIN_SECTIONS.map((section) => {
         ...section,
         entries,
         isOpen: entries.some((entry) => entry.isActive),
-        preview: entries.map((entry) => entry.label).join(" · "),
+        preview: [...entries, ...(section.externalLinks ?? [])].map((entry) => entry.label).join(" · "),
     };
 });
 const isDashboard = active === ADMIN_DASHBOARD.id;
+// POURQUOI : sans Stripe configuré, le lien mène aux ventes réelles, comme le sélecteur par défaut.
+const externalLinkShopMode = shopMode ?? "live";
 const unavailableBadge = mode === "remote" ? "local" : "distant";
 const iconTileClass = "grid h-10 w-10 shrink-0 place-items-center rounded-md bg-mp-accent/15 text-mp-accent-strong";
 ---
@@ -158,6 +160,21 @@ const iconTileClass = "grid h-10 w-10 shrink-0 place-items-center rounded-md bg-
                                             {unavailableBadge}
                                         </span>
                                     )}
+                                </a>
+                            </li>
+                        ))}
+                        {section.externalLinks?.map((link) => (
+                            <li class="flex">
+                                <a
+                                    href={link.href(externalLinkShopMode)}
+                                    target="_blank"
+                                    rel="noopener"
+                                    title={link.description}
+                                    class="flex min-h-touch w-full items-center gap-1 rounded-md border border-mp-border bg-mp-bg px-3 py-1.5 text-sm leading-snug text-mp-text-body no-underline touch-feedback transition-colors duration-200"
+                                >
+                                    {link.label}
+                                    <span aria-hidden="true">&nbsp;↗</span>
+                                    <span class="sr-only">(nouvel onglet)</span>
                                 </a>
                             </li>
                         ))}
