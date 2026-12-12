@@ -522,7 +522,8 @@ const { photos, showMetadata = true } = Astro.props;
                     const response = await fetch(drawerSrc);
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     // POURQUOI : fragment prérendu par le site lui-même (même origine), pas une saisie.
-                    drawerContent.innerHTML = await response.text();
+                    const fragment = new DOMParser().parseFromString(await response.text(), "text/html");
+                    drawerContent.replaceChildren(...fragment.body.childNodes);
                 } catch (error) {
                     console.error("Tiroir de la photo indisponible :", error);
                     drawerContent.dataset.drawerSrc = drawerSrc;
