@@ -167,18 +167,18 @@ export const SHOP_CONFIG: ShopConfig = {
                 alt: 'Double page du livre : la galaxie Bulle en grand format et la galaxie du Chas de l’Aiguille, accompagnées de leurs textes',
             },
             {
-                src: '/images/shop/parmi-les-etoiles-trompe-elephant.jpg',
-                srcSmall: '/images/shop/parmi-les-etoiles-trompe-elephant-800.jpg',
-                width: 1366,
-                height: 958,
-                alt: 'Double page du livre : la nébuleuse de la Trompe d’Éléphant en pleine page à gauche, son texte de présentation à droite',
-            },
-            {
                 src: '/images/shop/parmi-les-etoiles-collision.jpg',
                 srcSmall: '/images/shop/parmi-les-etoiles-collision-800.jpg',
                 width: 1366,
                 height: 957,
                 alt: 'Double page du livre : deux galaxies spirales dessinées en points blancs sur fond noir, face au titre « Collision »',
+            },
+            {
+                src: '/images/shop/parmi-les-etoiles-trompe-elephant.jpg',
+                srcSmall: '/images/shop/parmi-les-etoiles-trompe-elephant-800.jpg',
+                width: 1366,
+                height: 958,
+                alt: 'Double page du livre : la nébuleuse de la Trompe d’Éléphant en pleine page à gauche, son texte de présentation à droite',
             },
         ],
         credits: {
