@@ -7,6 +7,8 @@
  * les états (score, sauvegarde) gardent les couleurs d'état avec leur symbole.
  */
 import { useState, type ReactNode } from 'react';
+import { ExternalLink } from 'lucide-react';
+import { getStripeDashboardUrl, STRIPE_DASHBOARD_LINK } from '@/config/admin-sections';
 import type {
     AstroMetrics,
     LighthouseDetail,
@@ -109,6 +111,7 @@ export function DomainCard({
     titleId,
     href,
     hrefLabel,
+    externalLink,
     badge,
     error,
     children,
@@ -119,6 +122,8 @@ export function DomainCard({
     titleId: string;
     href?: string;
     hrefLabel?: string;
+    /** Service extérieur lié à la carte (Stripe pour la Boutique), ouvert dans un nouvel onglet. */
+    externalLink?: { href: string; label: string };
     badge?: ReactNode;
     error?: string;
     children?: ReactNode;
@@ -138,10 +143,26 @@ export function DomainCard({
                     {title}
                     {badge}
                 </h2>
-                {href && (
-                    <a href={href} className="text-sm text-mp-accent-strong mouse:hover:underline">
-                        {hrefLabel}
-                    </a>
+                {(href || externalLink) && (
+                    <div className="flex items-center gap-4">
+                        {externalLink && (
+                            <a
+                                href={externalLink.href}
+                                target="_blank"
+                                rel="noopener"
+                                className="inline-flex items-center gap-1 text-sm text-mp-accent-strong mouse:hover:underline"
+                            >
+                                {externalLink.label}
+                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span className="sr-only">(nouvel onglet)</span>
+                            </a>
+                        )}
+                        {href && (
+                            <a href={href} className="text-sm text-mp-accent-strong mouse:hover:underline">
+                                {hrefLabel}
+                            </a>
+                        )}
+                    </div>
                 )}
             </div>
             {error ? (
@@ -230,6 +251,10 @@ export function ShopCard({ metrics, unit, error }: { metrics: ShopMetrics | null
             titleId="carte-boutique"
             href="/admin/boutique/commandes"
             hrefLabel="Commandes"
+            externalLink={{
+                href: getStripeDashboardUrl(metrics?.mode ?? 'live'),
+                label: STRIPE_DASHBOARD_LINK.label,
+            }}
             badge={
                 metrics?.mode === 'test' ? (
                     <StatusBadge tone="muted" title="Données des paiements de test">

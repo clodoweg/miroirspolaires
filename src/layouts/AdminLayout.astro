@@ -130,7 +130,7 @@ const searchButtonClass =
             </button>
         </div>
         <div class="admin-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4">
-            <AdminSidebar active={active} mode={mode} idPrefix="sidebar" />
+            <AdminSidebar active={active} mode={mode} idPrefix="sidebar" shopMode={shopMode ?? "live"} />
         </div>
     </aside>
 

@@ -12,6 +12,8 @@
  * Chaque section (Publications, Boutique…) se replie (`<details>`). Les sections repliées viennent du cookie de
  * `src/lib/admin/nav-collapse.ts`, que le script d'`AdminLayout.astro` met à jour ; la section de la page courante
  * reste toujours dépliée.
+ * Les liens extérieurs d'une section (Stripe dans Boutique) suivent ses pages, avec une flèche ↗, et s'ouvrent dans
+ * un nouvel onglet ; leur URL suit le jeu de données de la boutique choisi (`shopMode`).
  * POURQUOI `block` sur les `<li>` : `base.css` met tout `<li>` en flex horizontal.
  * POURQUOI des lignes de 28 px à la souris (`lg:min-h-7`) : densité de Linear ; 48 px restent la règle au tactile.
  */
@@ -25,15 +27,18 @@ import {
     type AdminPageId,
 } from "@/config/admin-sections";
 import { ADMIN_NAV_COLLAPSED_COOKIE, parseCollapsedSections } from "@/lib/admin/nav-collapse";
+import type { ShopMode } from "@/lib/shop/shop-mode";
 
 interface Props {
     active: AdminPageId;
     mode: AdminDisplayMode;
     /** Préfixe des identifiants (deux instances par page). */
     idPrefix: string;
+    /** Jeu de données de la boutique affiché, qui choisit l'URL des liens extérieurs (Stripe réel ou test). */
+    shopMode: ShopMode;
 }
 
-const { active, mode, idPrefix } = Astro.props;
+const { active, mode, idPrefix, shopMode } = Astro.props;
 
 const collapsedSections = parseCollapsedSections(
     Astro.cookies.get(ADMIN_NAV_COLLAPSED_COOKIE)?.value,
@@ -122,6 +127,26 @@ const linkBase =
                                     {unavailableBadge}
                                 </span>
                             )}
+                        </a>
+                    </li>
+                ))}
+                {section.externalLinks?.map((link) => (
+                    <li class="block">
+                        <a
+                            href={link.href(shopMode)}
+                            target="_blank"
+                            rel="noopener"
+                            title={link.description}
+                            class:list={[
+                                linkBase,
+                                "pl-7 text-mp-text-body mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-text-heading",
+                            ]}
+                        >
+                            <span class="flex-1 truncate">{link.label}</span>
+                            <span aria-hidden="true" class="shrink-0 text-mp-text-muted">
+                                ↗
+                            </span>
+                            <span class="sr-only">(nouvel onglet)</span>
                         </a>
                     </li>
                 ))}
