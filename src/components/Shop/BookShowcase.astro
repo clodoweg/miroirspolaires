@@ -7,6 +7,7 @@
  * Rendu statique, sans JS.
  */
 import PrimaryButton from "@/components/UI/PrimaryButton.astro";
+import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { BOOK_PAGE_PATH, SHOP_CONFIG, isBoutiqueEnabled } from "@/config/shop";
 
 const book = SHOP_CONFIG.book;
@@ -23,12 +24,13 @@ const formattedPrice = new Intl.NumberFormat("fr-FR", {
     maximumFractionDigits: 2,
 }).format(book.price);
 
-const facts = [
-    { value: photoCount, label: "astrophotos" },
-    { value: pageCount, label: "pages" },
-    { value: "A4", label: "relié" },
-    { value: formattedPrice, label: "prix" },
-].filter((fact) => fact.value);
+// POURQUOI StatsMetadata : mêmes métadonnées (icône, valeur, libellé) que les en-têtes des autres sections.
+const stats = [
+    { icon: "camera", value: photoCount ?? "", label: "astrophotos" },
+    { icon: "file-text", value: pageCount ?? "", label: "pages" },
+    { icon: "ruler", value: "A4", label: "relié" },
+    { icon: "tag", value: formattedPrice, label: "prix" },
+].filter((stat) => stat.value);
 ---
 
 {isBoutiqueEnabled() && (
@@ -69,18 +71,9 @@ const facts = [
                     un livre relié pour un voyage dans le ciel profond.
                 </p>
 
-                <dl class="w-full flex flex-wrap gap-x-8 gap-y-4 py-4 mb-8 border-y border-mp-border">
-                    {facts.map((fact) => (
-                        <div class="flex flex-col-reverse">
-                            <dt class="text-micro-mobile md:text-micro-tablet lg:text-micro-desktop uppercase tracking-wider text-mp-text-muted">
-                                {fact.label}
-                            </dt>
-                            <dd class="font-serif text-h3-mobile md:text-h3-tablet lg:text-h3-desktop text-mp-text-heading">
-                                {fact.value}
-                            </dd>
-                        </div>
-                    ))}
-                </dl>
+                <div class="w-full py-4 mb-8 border-y border-mp-border text-xs-mobile md:text-xs-tablet lg:text-xs-desktop font-sans uppercase tracking-wider">
+                    <StatsMetadata stats={stats} />
+                </div>
 
                 <PrimaryButton
                     href={BOOK_PAGE_PATH}
