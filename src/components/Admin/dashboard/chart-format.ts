@@ -136,5 +136,3 @@ export function backupTone(ageHours: number | null, isStale: boolean): StatusTon
     return ageHours > 24 * 30 ? 'danger' : 'warning';
 }
 
-/** Total vide, pour une carte en cours de chargement. */
-export const EMPTY_TOTAL: PeriodTotal = { value: 0, previous: null };
