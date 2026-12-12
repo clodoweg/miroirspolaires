@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { theme, hexToRgba } from '@/lib/theme';
+import { theme, withOpacity } from '@/lib/theme';
 import { type PhotoWithImage, type AxisMode, aggregateHeatmap, formatAxisLabel } from './chartUtils';
 
 interface Props {
@@ -29,7 +29,7 @@ export default function HeatmapChart({ photos, xAxis, yAxis, valueMode }: Props)
         // Gold gradient: Use RGB of Champagne Gold (212, 180, 131)
         // Opacity from 0.1 to 1
         const opacity = 0.1 + intensity * 0.9;
-        return hexToRgba(theme.accent.primary, opacity);
+        return withOpacity(theme.accent.primary, opacity);
     };
 
     const cellWidth = Math.max(40, Math.min(80, 800 / xValues.length));
@@ -121,7 +121,7 @@ export default function HeatmapChart({ photos, xAxis, yAxis, valueMode }: Props)
                         <div
                             key={i}
                             className="w-8"
-                            style={{ backgroundColor: hexToRgba(theme.accent.primary, 0.1 + intensity * 0.9) }}
+                            style={{ backgroundColor: withOpacity(theme.accent.primary, 0.1 + intensity * 0.9) }}
                         />
                     ))}
                 </div>
