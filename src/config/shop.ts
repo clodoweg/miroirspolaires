@@ -97,10 +97,8 @@ export interface BookProduct {
         alt: string;
         isCover?: boolean;
     }[];
-    /** Doubles pages montrées dans la section « À l'intérieur » de la page du livre. */
+    /** Doubles pages affichées en vignettes sous la photo du livre, dans cet ordre. */
     interiorSpreads: BookSpread[];
-    /** Double page d'illustration présentée avec le crédit de l'illustratrice. */
-    illustrationSpread: BookSpread;
     /** Auteurs des photographies et des illustrations, affichés sous le sous-titre. */
     credits: {
         photographer: BookCredit;
@@ -163,12 +161,12 @@ export const SHOP_CONFIG: ShopConfig = {
         ],
         interiorSpreads: [
             {
-                src: '/images/shop/parmi-les-etoiles-carene.jpg',
-                srcSmall: '/images/shop/parmi-les-etoiles-carene-800.jpg',
-                width: 1368,
-                height: 958,
-                alt: 'Double page du livre : la nébuleuse de la Carène, photographiée sur toute la largeur des deux pages',
-                caption: 'Nébuleuse de la Carène (NGC 3372), en double page',
+                src: '/images/shop/parmi-les-etoiles-galaxies.jpg',
+                srcSmall: '/images/shop/parmi-les-etoiles-galaxies-800.jpg',
+                width: 1366,
+                height: 957,
+                alt: 'Double page du livre : la galaxie Bulle en grand format et la galaxie du Chas de l’Aiguille, accompagnées de leurs textes',
+                caption: 'Galaxie Bulle (NGC 3521) et Chas de l’Aiguille (NGC 247), chapitre « Cicatrices »',
             },
             {
                 src: '/images/shop/parmi-les-etoiles-trompe-elephant.jpg',
@@ -179,22 +177,14 @@ export const SHOP_CONFIG: ShopConfig = {
                 caption: 'La Trompe d’Éléphant (IC 1396), chapitre « Embrasement »',
             },
             {
-                src: '/images/shop/parmi-les-etoiles-galaxies.jpg',
-                srcSmall: '/images/shop/parmi-les-etoiles-galaxies-800.jpg',
+                src: '/images/shop/parmi-les-etoiles-collision.jpg',
+                srcSmall: '/images/shop/parmi-les-etoiles-collision-800.jpg',
                 width: 1366,
                 height: 957,
-                alt: 'Double page du livre : la galaxie Bulle en grand format et la galaxie du Chas de l’Aiguille, accompagnées de leurs textes',
-                caption: 'Galaxie Bulle (NGC 3521) et Chas de l’Aiguille (NGC 247), chapitre « Cicatrices »',
+                alt: 'Double page du livre : deux galaxies spirales dessinées en points blancs sur fond noir, face au titre « Collision »',
+                caption: '« Collision », illustration de Ness',
             },
         ],
-        illustrationSpread: {
-            src: '/images/shop/parmi-les-etoiles-collision.jpg',
-            srcSmall: '/images/shop/parmi-les-etoiles-collision-800.jpg',
-            width: 1366,
-            height: 957,
-            alt: 'Double page du livre : deux galaxies spirales dessinées en points blancs sur fond noir, face au titre « Collision »',
-            caption: '« Collision », illustration de Ness',
-        },
         credits: {
             photographer: { name: 'Julien Bourdette', href: '/a-propos' },
             illustrator: {

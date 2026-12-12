@@ -18,8 +18,8 @@ describe('Configuration Boutique (Shop Config)', () => {
     });
 
     it('référence des doubles pages présentes dans public/, avec texte alternatif et dimensions', () => {
-        const spreads = [...SHOP_CONFIG.book.interiorSpreads, SHOP_CONFIG.book.illustrationSpread];
-        expect(SHOP_CONFIG.book.interiorSpreads.length).toBeGreaterThan(0);
+        const spreads = SHOP_CONFIG.book.interiorSpreads;
+        expect(spreads.length).toBeGreaterThan(0);
         for (const spread of spreads) {
             for (const src of [spread.src, spread.srcSmall]) {
                 expect(existsSync(path.join(process.cwd(), 'public', src)), src).toBe(true);
