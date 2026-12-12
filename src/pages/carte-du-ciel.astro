@@ -26,8 +26,9 @@ const mappedPhotos = photos
         return webImageSet ? { ...p, thumbnailUrl: webImageSet.pick(400) } : p;
     });
 
-// Catalogue dataset (built once at compile time).
+// Catalogue dataset : sert seulement aux options de filtre ici ; l'îlot lit les objets dans CATALOGUE_URL.
 const { photos: cataloguePhotos } = await fetchAllCataloguesAsPhotos();
+const CATALOGUE_URL = "/carte-du-ciel/catalogue.json";
 
 const personalFilterConfig = [
     { key: "type", label: "Type", options: getUniqueTypes() },
@@ -80,11 +81,14 @@ const pageSeo = getPageSeo("/carte-du-ciel");
     breadcrumbLabel="Carte du Ciel"
     contentPaddingBottom={false}
 >
+    <Fragment slot="head">
+        <link rel="preload" href={CATALOGUE_URL} as="fetch" crossorigin="anonymous" />
+    </Fragment>
     <main class="w-full min-h-0 bg-mp-ui-black flex flex-col overflow-hidden touch-none touch-action-none h-dvh max-h-dvh">
         <StellariumMapContainer
             client:idle
             photos={mappedPhotos}
-            cataloguePhotos={cataloguePhotos}
+            catalogueUrl={CATALOGUE_URL}
             filterConfig={personalFilterConfig}
             catalogueFilterConfig={catalogueFilterConfig}
         />
