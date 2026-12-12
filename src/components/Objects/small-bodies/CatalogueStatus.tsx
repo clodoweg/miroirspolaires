@@ -50,11 +50,7 @@ export function CatalogueError({ message }: { message: string }) {
 export function LoadMoreButton({ remaining, onLoadMore }: { remaining: number; onLoadMore: () => void }) {
     return (
         <div className="flex justify-center pt-6">
-            <button
-                type="button"
-                onClick={onLoadMore}
-                className="cursor-pointer rounded-full border-0 bg-mp-accent px-6 py-2.5 font-sans text-xs font-medium tracking-uppercase text-mp-ui-black uppercase transition-colors hover:bg-mp-accent/90 disabled:opacity-50"
-            >
+            <button type="button" onClick={onLoadMore} className="btn-primary px-6 py-2.5 font-sans">
                 Charger {Math.min(100, remaining)} de plus
             </button>
         </div>

@@ -309,10 +309,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                                     >
                                         Annuler
                                     </button>
-                                    <button
-                                        type="submit"
-                                        className="rounded-full bg-mp-accent px-6 py-2.5 text-xs font-semibold tracking-wider text-white uppercase shadow-glow hover:bg-mp-accent/90"
-                                    >
+                                    <button type="submit" className="btn-primary px-6 py-2.5">
                                         Valider ce point relais
                                     </button>
                                 </div>

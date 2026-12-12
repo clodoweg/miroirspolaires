@@ -367,6 +367,18 @@ html.dark {
         @apply mx-auto w-full max-w-container px-4;
     }
 
+    /* === Bouton principal sable (PrimaryButton.astro et boutons React ou écrits à la main) === */
+    /* POURQUOI : une seule définition pour Astro et React, où PrimaryButton.astro n'est pas utilisable.
+       Le texte mp-ui-black est blanc sur le doré foncé du thème clair, noir sur le doré pâle du sombre.
+       Les utilitaires posés sur le même élément (px-6, py-2.5, w-full…) l'emportent. */
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-full border border-mp-accent bg-mp-accent px-8 py-3;
+        @apply text-xs font-medium tracking-uppercase text-mp-ui-black uppercase no-underline shadow-glow;
+        @apply cursor-pointer transition-all duration-300 ease-out;
+        @apply hover:bg-mp-accent/90 hover:no-underline hover:shadow-glow-strong;
+        @apply disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
     /* === Façade YouTube (YouTubeFacade.astro, rehype-youtube-facade.mjs, scripts/youtube-facade.ts) === */
     /* POURQUOI : classes brutes et non utilitaires, car le plugin rehype et le script client produisent ce
        balisage hors des fichiers scannés par Tailwind. */

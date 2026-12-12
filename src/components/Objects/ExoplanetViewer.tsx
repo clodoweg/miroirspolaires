@@ -377,7 +377,7 @@ export default function ExoplanetViewer() {
                             <button
                                 type="button"
                                 onClick={() => setDisplayLimit((prev) => prev + PAGE_SIZE)}
-                                className="cursor-pointer rounded-full border-0 bg-mp-accent px-6 py-2.5 font-sans text-xs font-medium tracking-uppercase text-mp-ui-black uppercase transition-colors hover:bg-mp-accent/90"
+                                className="btn-primary px-6 py-2.5 font-sans"
                             >
                                 Charger {Math.min(PAGE_SIZE, filteredPlanets.length - displayLimit)} de plus
                             </button>

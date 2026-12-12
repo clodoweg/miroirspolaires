@@ -24,9 +24,8 @@ const baseClasses =
 const accentOnInteraction =
     "hover:bg-mp-accent hover:text-white hover:border-mp-accent active:bg-mp-accent active:text-white active:border-mp-accent";
 
-// POURQUOI text-mp-ui-black : blanc sur le doré foncé du thème clair, noir sur le doré pâle du thème sombre.
-const sandFilled =
-    "bg-mp-accent text-mp-ui-black border border-mp-accent shadow-glow hover:bg-mp-accent/90 hover:shadow-glowStrong";
+// POURQUOI : style sable commun défini une seule fois (`.btn-primary`, src/styles/base.css), partagé avec React.
+const sandFilled = "btn-primary";
 
 // Variant styles
 const variants = {
