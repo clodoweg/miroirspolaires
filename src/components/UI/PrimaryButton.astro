@@ -17,14 +17,20 @@ import { ArrowRight } from "lucide-react";
 
 // Base styles
 const baseClasses =
-    "inline-flex items-center justify-center gap-2 bg-transparent uppercase tracking-uppercase text-xs no-underline font-medium transition-all duration-300 ease-out hover:no-underline hover:bg-mp-accent hover:text-white hover:border-mp-accent active:bg-mp-accent active:text-white active:border-mp-accent rounded-full py-3 px-8";
+    "inline-flex items-center justify-center gap-2 uppercase tracking-uppercase text-xs no-underline font-medium transition-all duration-300 ease-out hover:no-underline rounded-full py-3 px-8";
+
+// POURQUOI hors de la base : un fond transparent ou un survol doré communs écrasaient les fonds pleins
+// de `filled` et `inverted` (deux classes du même utilitaire, Tailwind n'applique pas la dernière écrite).
+const accentOnInteraction =
+    "hover:bg-mp-accent hover:text-white hover:border-mp-accent active:bg-mp-accent active:text-white active:border-mp-accent";
 
 // Variant styles
 const variants = {
-    default: "border border-mp-border-light text-mp-text-heading hover:border-mp-accent",
-    glow: "border border-mp-accent text-mp-text-heading shadow-glow hover:shadow-glowStrong",
-    secondary: "bg-mp-accent/10 text-mp-accent border border-mp-accent/30 shadow-xs hover:bg-mp-accent/20",
-    filled: "bg-mp-accent text-white border-mp-accent shadow-glow hover:bg-mp-accent/90 hover:shadow-glowStrong",
+    default: `bg-transparent border border-mp-border-light text-mp-text-heading ${accentOnInteraction}`,
+    glow: `bg-transparent border border-mp-accent text-mp-text-heading shadow-glow hover:shadow-glowStrong ${accentOnInteraction}`,
+    secondary: `bg-mp-accent/10 text-mp-accent border border-mp-accent/30 shadow-xs ${accentOnInteraction}`,
+    // POURQUOI text-mp-ui-black : blanc sur le doré foncé du thème clair, noir sur le doré pâle du thème sombre.
+    filled: "bg-mp-accent text-mp-ui-black border border-mp-accent shadow-glow hover:bg-mp-accent/90 hover:shadow-glowStrong",
     inverted:
         "bg-mp-accent text-white border-mp-accent hover:bg-transparent hover:text-mp-text-heading hover:border-mp-border-light",
 };

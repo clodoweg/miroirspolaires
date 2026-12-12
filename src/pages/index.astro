@@ -8,6 +8,7 @@ import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import BentoGridItem from "@/components/UI/BentoGridItem.astro";
 import PrimaryButton from "@/components/UI/PrimaryButton.astro";
 import NewsletterInline from "@/components/Newsletter/NewsletterInline.astro";
+import BookShowcase from "@/components/Shop/BookShowcase.astro";
 import { Play } from "lucide-react";
 import { getHomepageData } from "@/utils/homepage";
 import { generateSiteSchema } from "@/utils/seo";
@@ -61,6 +62,8 @@ const pageSeo = getPageSeo("/");
         secondaryCtaText="S'abonner"
         secondaryCtaHref="/newsletter"
     />
+
+    <BookShowcase />
 
     <!-- Blog Section -->
     <section
