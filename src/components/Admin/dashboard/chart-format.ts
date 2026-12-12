@@ -5,7 +5,7 @@
  * Responsabilité : la logique pure partagée par les cartes (`DashboardCards.tsx`) et les graphiques
  * (`charts.tsx`), testable sans rendu.
  */
-import type { PeriodTotal, PeriodUnit } from '@/lib/admin/dashboard-period';
+import type { PeriodUnit } from '@/lib/admin/dashboard-period';
 import type { StatusTone } from '../ui/StatusBadge';
 
 /** Domaines des cartes. Chaque domaine garde la même teinte partout (icône, séries). */
