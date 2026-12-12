@@ -44,6 +44,8 @@ export default defineConfig({
                 const { pathname } = new URL(page);
                 // POURQUOI : /admin et /api n'existent qu'en dev (404 en production) et ne doivent pas être indexés.
                 if (/^\/(admin|api)(\/|$)/.test(pathname)) return false;
+                // POURQUOI : fragments des tiroirs de la vue liste des astrophotos, sans <head>, chargés par GalleryGrid.
+                if (/^\/astrophotographies\/[^/]+\/tiroir\/?$/.test(pathname)) return false;
                 // POURQUOI : pages de résultat du formulaire d'abonnement, sans intérêt pour la recherche.
                 if (/^\/newsletter\/(envoye|confirme|confirmer|erreur|desinscription)\/?$/.test(pathname)) return false;
                 // La boutique et les CGV ne sont indexées que lorsque la boutique est activée.
