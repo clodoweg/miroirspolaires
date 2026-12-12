@@ -114,7 +114,6 @@ export interface BookSpread {
     width: number;
     height: number;
     alt: string;
-    caption: string;
 }
 
 export interface BookCredit {
@@ -166,7 +165,6 @@ export const SHOP_CONFIG: ShopConfig = {
                 width: 1366,
                 height: 957,
                 alt: 'Double page du livre : la galaxie Bulle en grand format et la galaxie du Chas de l’Aiguille, accompagnées de leurs textes',
-                caption: 'Galaxie Bulle (NGC 3521) et Chas de l’Aiguille (NGC 247), chapitre « Cicatrices »',
             },
             {
                 src: '/images/shop/parmi-les-etoiles-trompe-elephant.jpg',
@@ -174,7 +172,6 @@ export const SHOP_CONFIG: ShopConfig = {
                 width: 1366,
                 height: 958,
                 alt: 'Double page du livre : la nébuleuse de la Trompe d’Éléphant en pleine page à gauche, son texte de présentation à droite',
-                caption: 'La Trompe d’Éléphant (IC 1396), chapitre « Embrasement »',
             },
             {
                 src: '/images/shop/parmi-les-etoiles-collision.jpg',
@@ -182,7 +179,6 @@ export const SHOP_CONFIG: ShopConfig = {
                 width: 1366,
                 height: 957,
                 alt: 'Double page du livre : deux galaxies spirales dessinées en points blancs sur fond noir, face au titre « Collision »',
-                caption: '« Collision », illustration de Ness',
             },
         ],
         credits: {

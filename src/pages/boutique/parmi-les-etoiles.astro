@@ -98,7 +98,7 @@ const pageSeo = getPageSeo("/boutique/parmi-les-etoiles");
                         </span>
                     </div>
 
-                    <!-- POURQUOI data-full-src : la Lightbox agrandit les vignettes en pleine résolution, avec leur légende. -->
+                    <!-- POURQUOI data-full-src : la Lightbox agrandit les vignettes en pleine résolution, sans légende. -->
                     <div class="grid grid-cols-3 gap-3">
                         {book.interiorSpreads.map((spread) => (
                             <img
@@ -107,7 +107,6 @@ const pageSeo = getPageSeo("/boutique/parmi-les-etoiles");
                                 width="800"
                                 height={Math.round((spread.height * 800) / spread.width)}
                                 data-full-src={spread.src}
-                                data-caption={spread.caption}
                                 loading="lazy"
                                 decoding="async"
                                 class="w-full h-auto rounded-xl border border-mp-border-hover shadow-md cursor-zoom-in mouse:hover:border-mp-accent transition-colors"
@@ -199,5 +198,5 @@ const pageSeo = getPageSeo("/boutique/parmi-les-etoiles");
         </div>
     </main>
 
-    <Lightbox defaultCaption={book.title} />
+    <Lightbox />
 </BaseLayout>
