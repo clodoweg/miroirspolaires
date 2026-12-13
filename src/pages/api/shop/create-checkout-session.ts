@@ -13,6 +13,7 @@
  * - `POST /api/shop/create-checkout-session`
  *   Body JSON : `{ carrierId: "mondial_relay", quantity: 1, relayPoint: { ... } }`
  *   ou `{ carrierId: "remise_main_propre", quantity: 1, pickupCode: "MP-7K4Q-X9RT" }`
+ *   Champ facultatif `newsletterOptIn: true` : case « nouvelles publications » cochée (métadonnée `newsletter_opt_in`).
  *   Réponse JSON : `{ url: "https://checkout.stripe.com/c/pay/..." }`
  *
  * STOCK : le stock et la précommande sont lus dans Turso (`src/lib/shop/inventory.ts`, jeu de données `test` ou `live`
@@ -76,7 +77,7 @@ export const POST: APIRoute = async ({ request, url }) => {
     if (!body || typeof body !== 'object') {
         return errorResponse(400, 'Corps de requête JSON manquant ou invalide.');
     }
-    const { carrierId, quantity, relayPoint, pickupCode } = body as Record<string, unknown>;
+    const { carrierId, quantity, relayPoint, pickupCode, newsletterOptIn } = body as Record<string, unknown>;
 
     const safeQuantity = parseQuantity(quantity);
     if (safeQuantity === null) {
@@ -160,6 +161,10 @@ export const POST: APIRoute = async ({ request, url }) => {
         metadata.is_preorder = 'true';
         if (preorderMonth) metadata.preorder_month = preorderMonth;
     }
+
+    // POURQUOI une métadonnée : l'inscription (double opt-in) ne part qu'une fois la commande payée, depuis le webhook ou
+    // la page de confirmation (`requestBuyerSubscription`).
+    if (newsletterOptIn === true) metadata.newsletter_opt_in = 'true';
 
     if (pickupRequest) {
         metadata.pickup_request_id = pickupRequest.id;

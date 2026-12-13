@@ -143,6 +143,15 @@ describe('POST /api/shop/create-checkout-session', () => {
         expect(params.custom_text.terms_of_service_acceptance.message).toMatch(/\]\(https?:\/\/[^)]+\/cgv\)/);
     });
 
+    it('note la case « nouvelles publications » seulement si elle vaut exactement true', async () => {
+        await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY, newsletterOptIn: true });
+        expect(createSession.mock.calls[0][0].metadata.newsletter_opt_in).toBe('true');
+        await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY, newsletterOptIn: 'true' });
+        expect(createSession.mock.calls[1][0].metadata.newsletter_opt_in).toBeUndefined();
+        await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY });
+        expect(createSession.mock.calls[2][0].metadata.newsletter_opt_in).toBeUndefined();
+    });
+
     it.each([[2.5], [0], [11], ['abc'], [-3]])('refuse la quantité %s', async (quantity) => {
         const response = await callRoute({ carrierId: 'mondial_relay', relayPoint: VALID_RELAY, quantity });
         expect(response.status).toBe(400);

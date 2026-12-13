@@ -159,7 +159,12 @@ describe('mode, dates et disponibilité (logique pure)', () => {
             customerPhone: '',
             isPreorder: true,
             preorderMonth: '2027-01',
+            newsletterOptIn: false,
         });
+        expect(
+            orderFromCheckoutSession({ ...session, metadata: { ...session.metadata, newsletter_opt_in: 'true' } })
+                ?.newsletterOptIn,
+        ).toBe(true);
         // POURQUOI : sessions créées avant le passage au mois, avec une date complète.
         expect(
             orderFromCheckoutSession({
