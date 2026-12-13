@@ -20,6 +20,14 @@ describe('buildConfirmationEmail', () => {
         expect(email.html).toContain('token=a&amp;b');
         expect(email.html).toContain('src="https://www.miroirspolaires.fr/images/email/logo-mp-blanc.png"');
     });
+
+    it('annonce la désinscription en un clic et renvoie à la politique de confidentialité', () => {
+        const email = buildConfirmationEmail('https://dev.miroirspolaires.fr/newsletter/confirmer?token=a');
+        for (const body of [email.text, email.html]) {
+            expect(body).toContain('désinscrire en un clic');
+            expect(body).toContain('https://dev.miroirspolaires.fr/confidentialite#lettre-information');
+        }
+    });
 });
 
 describe('buildAnnouncementEmail', () => {
