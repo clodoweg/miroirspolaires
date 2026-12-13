@@ -1,4 +1,5 @@
 import React, { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Sparkles, X } from 'lucide-react';
 
 interface ObservabilityModalProps {
@@ -26,9 +27,11 @@ export function ObservabilityModal({
 
     if (!isOpen) return null;
 
-    return (
+    // POURQUOI : portail vers <body> et z-fullscreen, au-dessus de la barre de navigation fixe (z-navbar) qui
+    // recouvrait sinon le haut de la fenêtre ; le portail évite qu'un parent (transform, container-type) la piège.
+    return createPortal(
         <div
-            className="animate-in fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs duration-200"
+            className="animate-in fade-in fixed inset-0 z-fullscreen flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs duration-200"
             role="presentation"
             // POURQUOI : seul un clic sur le fond (hors de la fenêtre) ferme la modale ; Échap est géré par l'écouteur clavier ci-dessus.
             // Les clics dans la fenêtre ne doivent pas remonter aux parents (lignes cliquables), comme avant.
@@ -61,6 +64,7 @@ export function ObservabilityModal({
                 {/* Contenu de la modale */}
                 <div className="space-y-4 text-mp-text-body">{children}</div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }
