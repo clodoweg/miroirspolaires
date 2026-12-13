@@ -31,7 +31,7 @@ Les identifiants des bases sont dans `scripts/notion/notion-databases.json`. Les
 
 ## Lancement
 
-- **GitHub Actions** (`.github/workflows/notion-sync.yml`) : à chaque push sur `main` qui touche le contenu, le CSV ou les JSON de `src/data/` concernés, et chaque jour à 5 h 23 UTC pour les tables Turso. À la demande depuis l'onglet Actions, avec les cases « force » et « archive_orphans ». Depuis l'admin distant, l'entrée `notion-archive-shop-orphans` (`admin-job.yml`) archive les fiches des seules bases de la boutique ; le panneau « Données de test » de `/admin/boutique` la lance après chaque suppression.
+- **GitHub Actions** (`.github/workflows/notion-sync.yml`) : à chaque push sur `main` qui touche le contenu, le CSV ou les JSON de `src/data/` concernés, et chaque jour à 5 h 23 UTC pour les tables Turso. À la demande depuis l'onglet Actions, avec les cases « force » et « archive_orphans ». Depuis l'admin distant, le panneau « Synchroniser Notion » de `/admin/publication` (`NotionSyncPanel.tsx`, `POST /api/admin/notion/sync`) déclenche ce même workflow sur `main`, avec la case « force » en option (jamais l'archivage). Depuis l'admin distant, l'entrée `notion-archive-shop-orphans` (`admin-job.yml`) archive les fiches des seules bases de la boutique ; le panneau « Données de test » de `/admin/boutique` la lance après chaque suppression.
 - **En local** :
 
 ```bash
