@@ -69,6 +69,7 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'POST', pattern: /^\/api\/admin\/release\/merge\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/release\/redeploy\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/release\/redeploy\/?$/ },
+    { method: 'POST', pattern: /^\/api\/admin\/notion\/sync\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/shop\/pickup-requests\/?$/ },
     // POURQUOI ouvert à distance : les routes de la boutique n'écrivent que dans Turso, partagé avec la production.
     { method: 'POST', pattern: /^\/api\/admin\/shop\/pickup-requests\/[0-9a-f-]{36}\/?$/ },
