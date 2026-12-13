@@ -358,13 +358,13 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                 {/* POURQUOI ici et pas sur la page Stripe, à côté de la case des CGV : Checkout n'accepte aucune case à
                     cocher personnalisée (sa case « offres » n'existe que pour les entreprises américaines). */}
                 <label
-                    className={`min-h-touch cursor-pointer items-center gap-2.5 text-xs leading-relaxed text-mp-text-body ${isClosed ? 'hidden' : 'flex'}`}
+                    className={`min-h-touch cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-mp-text-body ${isClosed ? 'hidden' : 'flex'}`}
                 >
                     <input
                         type="checkbox"
                         checked={newsletterOptIn}
                         onChange={(event) => setNewsletterOptIn(event.target.checked)}
-                        className="h-4 w-4 shrink-0 accent-[#D4B483]"
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#D4B483]"
                     />
                     <span>
                         Je souhaite être informé(e) des nouvelles publications de ce site.{' '}
