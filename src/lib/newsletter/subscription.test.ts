@@ -6,6 +6,7 @@ import { createSignupToken, verifySignupToken } from './signup-token';
 import {
     confirmSubscription,
     isSubscriptionConfigured,
+    requestBuyerSubscription,
     requestSubscription,
     unsubscribeWithToken,
 } from './subscription';
@@ -48,6 +49,46 @@ describe('subscription', () => {
     it('isSubscriptionConfigured exige clé, segment et secret', () => {
         expect(isSubscriptionConfigured(CONFIG)).toBe(true);
         expect(isSubscriptionConfigured({ ...CONFIG, secret: null })).toBe(false);
+    });
+
+    describe('requestBuyerSubscription', () => {
+        const order = { id: 'cs_test_1', customerEmail: 'acheteur@example.org', newsletterOptIn: true };
+
+        it('n’envoie rien si la case n’est pas cochée', async () => {
+            expect(await requestBuyerSubscription({ ...order, newsletterOptIn: false }, { config: CONFIG })).toBeNull();
+            expect(await requestBuyerSubscription({ id: 'x', customerEmail: 'a@b.fr' }, { config: CONFIG })).toBeNull();
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('envoie la demande de confirmation à l’adresse de la commande', async () => {
+            const result = await requestBuyerSubscription(order, {
+                config: CONFIG,
+                database: memoryDatabase(),
+                now: NOW,
+            });
+            expect(result).toBe('sent');
+            const body = JSON.parse(fetchMock.mock.calls[0][1].body as string) as { to: string[] };
+            expect(body.to).toEqual(['acheteur@example.org']);
+        });
+
+        it('ne plafonne pas les acheteurs entre eux', async () => {
+            const database = memoryDatabase();
+            for (let index = 0; index < 12; index += 1) {
+                await requestBuyerSubscription(
+                    { ...order, id: `cs_test_${index}`, customerEmail: `acheteur${index}@example.org` },
+                    { config: CONFIG, database, now: NOW },
+                );
+            }
+            expect(fetchMock).toHaveBeenCalledTimes(12);
+        });
+
+        it('n’échoue jamais', async () => {
+            const database = {
+                execute: vi.fn().mockRejectedValue(new Error('Turso KO')),
+            } as unknown as NewsletterDatabase;
+            expect(await requestBuyerSubscription(order, { config: CONFIG, database, now: NOW })).toBeNull();
+            expect(console.error).toHaveBeenCalled();
+        });
     });
 
     describe('requestSubscription', () => {

@@ -1,7 +1,8 @@
 /**
  * @file src/pages/api/shop/stripe-webhook.ts
  * @description Webhook Stripe de la boutique : à chaque commande payée (paiement immédiat ou différé), enregistre la commande et sa sortie de stock
- * (`recordPaidOrder`, `src/lib/shop/inventory.ts`), prévient l'auteur par e-mail (`notifyAuthorOfNewOrder`) et marque
+ * (`recordPaidOrder`, `src/lib/shop/inventory.ts`), prévient l'auteur par e-mail (`notifyAuthorOfNewOrder`), envoie à
+ * l'acheteur l'e-mail de confirmation d'abonnement s'il a coché la case (`requestBuyerSubscription`) et marque
  * `used` le code de remise en main propre.
  *
  * POURQUOI la page de confirmation enregistre aussi la commande : si un événement se perd, la vente est quand
@@ -24,6 +25,7 @@ import { errorResponse, jsonResponse } from '../../../lib/api/http';
 import { orderFromCheckoutSession, recordPaidOrder } from '../../../lib/shop/inventory';
 import { markPickupCodeUsed } from '../../../lib/shop/pickup-codes';
 import { notifyAuthorOfNewOrder } from '../../../lib/shop/pickup-mailer';
+import { requestBuyerSubscription } from '../../../lib/newsletter/subscription';
 
 export const prerender = false;
 
@@ -63,7 +65,10 @@ export const POST: APIRoute = async ({ request }) => {
     try {
         // POURQUOI après l'insertion seulement : la page de confirmation enregistre aussi la commande ; seul le premier
         // des deux prévient l'auteur. Un échec d'envoi ne doit pas faire rejouer l'événement par Stripe.
-        if (order && (await recordPaidOrder(order))) await notifyAuthorOfNewOrder(order);
+        if (order && (await recordPaidOrder(order))) {
+            await notifyAuthorOfNewOrder(order);
+            await requestBuyerSubscription(order);
+        }
         // POURQUOI même impayée : la session terminée engage le code, il ne doit pas servir à une seconde commande.
         if (pickupRequestId) await markPickupCodeUsed(pickupRequestId, session.id, new Date());
         return jsonResponse({ received: true });

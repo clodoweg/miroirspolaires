@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { constructEvent, markUsed, recordPaidOrder, notifyAuthor } = vi.hoisted(() => ({
+const { constructEvent, markUsed, recordPaidOrder, notifyAuthor, requestBuyerSubscription } = vi.hoisted(() => ({
     constructEvent: vi.fn(),
     markUsed: vi.fn(),
     recordPaidOrder: vi.fn(),
     notifyAuthor: vi.fn(),
+    requestBuyerSubscription: vi.fn(),
 }));
 
 vi.mock('stripe', () => {
@@ -15,6 +16,7 @@ vi.mock('stripe', () => {
 });
 vi.mock('../../../lib/shop/pickup-codes', () => ({ markPickupCodeUsed: markUsed }));
 vi.mock('../../../lib/shop/pickup-mailer', () => ({ notifyAuthorOfNewOrder: notifyAuthor }));
+vi.mock('../../../lib/newsletter/subscription', () => ({ requestBuyerSubscription }));
 vi.mock('../../../lib/shop/inventory', async (importOriginal) => ({
     ...(await importOriginal<typeof import('../../../lib/shop/inventory')>()),
     recordPaidOrder,
@@ -102,16 +104,29 @@ describe('POST /api/shop/stripe-webhook', () => {
         );
         expect(markUsed).not.toHaveBeenCalled();
         expect(notifyAuthor).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_test_1' }));
+        expect(requestBuyerSubscription).toHaveBeenCalledWith(expect.objectContaining({ newsletterOptIn: false }));
+    });
+
+    it('transmet la case d’abonnement cochée', async () => {
+        constructEvent.mockResolvedValue(
+            completed({ carrier_id: 'mondial_relay', carrier_type: 'relay', quantity: '1', newsletter_opt_in: 'true' }),
+        );
+        expect((await callRoute()).status).toBe(200);
+        expect(requestBuyerSubscription).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'cs_test_1', newsletterOptIn: true }),
+        );
     });
 
     it('ne prévient pas l’auteur d’une commande déjà enregistrée', async () => {
         notifyAuthor.mockClear();
+        requestBuyerSubscription.mockClear();
         recordPaidOrder.mockResolvedValueOnce(false);
         constructEvent.mockResolvedValue(
             completed({ carrier_id: 'mondial_relay', carrier_type: 'relay', quantity: '1' }),
         );
         expect((await callRoute()).status).toBe(200);
         expect(notifyAuthor).not.toHaveBeenCalled();
+        expect(requestBuyerSubscription).not.toHaveBeenCalled();
     });
 
     it('attend le paiement différé avant d’enregistrer la vente, mais engage le code dès la fin de la session', async () => {
