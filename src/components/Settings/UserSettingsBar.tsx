@@ -112,10 +112,11 @@ export function UserSettingsModal({
     // d'empilement : la modale ne couvrait alors ni la barre de navigation ni les barres flottantes.
     return createPortal(
         <div
-            className="animate-in fade-in fixed inset-0 z-fullscreen flex items-stretch justify-center bg-black/80 safe-top safe-bottom backdrop-blur-xs duration-200 sm:z-50 sm:items-center sm:p-4"
+            className="animate-in fade-in fixed inset-0 z-fullscreen flex items-stretch justify-center bg-black/80 safe-top safe-bottom backdrop-blur-xs duration-200 sm:items-center sm:p-4"
             role="presentation"
-            // POURQUOI : sous `sm`, la fenêtre occupe tout l'écran comme une page (pas de marge ni de coins arrondis) ;
-            // elle passe alors au-dessus de la barre de navigation du site (z-navbar), qui la recouvrirait sinon.
+            // POURQUOI : sous `sm`, la fenêtre occupe tout l'écran comme une page (pas de marge ni de coins arrondis).
+            // Elle passe au-dessus de la barre de navigation du site (z-navbar) à toutes les tailles : sur ordinateur,
+            // la barre fixe recouvrait sinon le haut de la fenêtre centrée.
             // POURQUOI : seul un clic sur le fond (hors de la fenêtre) ferme la modale ; Échap est géré par l'écouteur clavier ci-dessus.
             // Les clics dans la fenêtre ne doivent pas remonter aux parents (lignes cliquables), comme avant.
             onClick={(e) => {
