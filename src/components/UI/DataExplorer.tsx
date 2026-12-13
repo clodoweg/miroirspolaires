@@ -202,6 +202,45 @@ export default function DataExplorer({ photos }: Props) {
     // Shared XAxis tick component
     const renderAxisTick = (props: any) => <RotatedAxisTick {...props} axisMode={xAxis} />;
 
+    // POURQUOI des tableaux d'éléments : Recharts lit ses enfants directs, un composant intermédiaire le masquerait.
+    const categoryAxes = [
+        <CartesianGrid key="grid" strokeDasharray="3 3" stroke={theme.border.light} vertical={false} />,
+        <XAxis
+            key="x"
+            dataKey="x"
+            stroke={theme.border.light}
+            fontSize={11}
+            interval={0}
+            height={xAxisHeight}
+            tick={renderAxisTick}
+        />,
+        <YAxis
+            key="y"
+            stroke={theme.border.light}
+            fontSize={12}
+            domain={['auto', 'auto']}
+            tickFormatter={(val) => formatAxisLabel(val, yAxis)}
+        />,
+    ];
+    const seriesTooltip = (
+        <Tooltip
+            content={({ active, payload, label }) => {
+                if (!active || !payload?.length) return null;
+                return (
+                    <ChartTooltip
+                        label={label}
+                        entries={payload.map((p) => ({
+                            name: String(p.name),
+                            value: Number(p.value) || 0,
+                            color: String(p.color),
+                        }))}
+                        valueMode={yAxis}
+                    />
+                );
+            }}
+        />
+    );
+
     if (!photos || photos.length === 0) {
         return (
             <ChartCard>
@@ -353,21 +392,7 @@ export default function DataExplorer({ photos }: Props) {
                 {chartType === 'bar' && (
                     <ResponsiveContainer width="100%" height={500}>
                         <BarChart data={barData} margin={{ top: 20, right: 30, bottom: chartMarginBottom, left: 10 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke={theme.border.light} vertical={false} />
-                            <XAxis
-                                dataKey="x"
-                                stroke={theme.border.light}
-                                fontSize={11}
-                                interval={0}
-                                height={xAxisHeight}
-                                tick={renderAxisTick}
-                            />
-                            <YAxis
-                                stroke={theme.border.light}
-                                fontSize={12}
-                                domain={['auto', 'auto']}
-                                tickFormatter={(val) => formatAxisLabel(val, yAxis)}
-                            />
+                            {categoryAxes}
                             <Tooltip
                                 content={({ active, payload, label }) => {
                                     if (!active || !payload?.length) return null;
@@ -404,37 +429,8 @@ export default function DataExplorer({ photos }: Props) {
                 {chartType === 'line' && (
                     <ResponsiveContainer width="100%" height={500}>
                         <LineChart data={barData} margin={{ top: 20, right: 30, bottom: chartMarginBottom, left: 10 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke={theme.border.light} vertical={false} />
-                            <XAxis
-                                dataKey="x"
-                                stroke={theme.border.light}
-                                fontSize={11}
-                                interval={0}
-                                height={xAxisHeight}
-                                tick={renderAxisTick}
-                            />
-                            <YAxis
-                                stroke={theme.border.light}
-                                fontSize={12}
-                                domain={['auto', 'auto']}
-                                tickFormatter={(val) => formatAxisLabel(val, yAxis)}
-                            />
-                            <Tooltip
-                                content={({ active, payload, label }) => {
-                                    if (!active || !payload?.length) return null;
-                                    return (
-                                        <ChartTooltip
-                                            label={label}
-                                            entries={payload.map((p) => ({
-                                                name: String(p.name),
-                                                value: Number(p.value) || 0,
-                                                color: String(p.color),
-                                            }))}
-                                            valueMode={yAxis}
-                                        />
-                                    );
-                                }}
-                            />
+                            {categoryAxes}
+                            {seriesTooltip}
                             {legendGroups.map((group) => (
                                 <Line
                                     key={group}
@@ -455,37 +451,8 @@ export default function DataExplorer({ photos }: Props) {
                 {chartType === 'area' && (
                     <ResponsiveContainer width="100%" height={500}>
                         <AreaChart data={barData} margin={{ top: 20, right: 30, bottom: chartMarginBottom, left: 10 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke={theme.border.light} vertical={false} />
-                            <XAxis
-                                dataKey="x"
-                                stroke={theme.border.light}
-                                fontSize={11}
-                                interval={0}
-                                height={xAxisHeight}
-                                tick={renderAxisTick}
-                            />
-                            <YAxis
-                                stroke={theme.border.light}
-                                fontSize={12}
-                                domain={['auto', 'auto']}
-                                tickFormatter={(val) => formatAxisLabel(val, yAxis)}
-                            />
-                            <Tooltip
-                                content={({ active, payload, label }) => {
-                                    if (!active || !payload?.length) return null;
-                                    return (
-                                        <ChartTooltip
-                                            label={label}
-                                            entries={payload.map((p) => ({
-                                                name: String(p.name),
-                                                value: Number(p.value) || 0,
-                                                color: String(p.color),
-                                            }))}
-                                            valueMode={yAxis}
-                                        />
-                                    );
-                                }}
-                            />
+                            {categoryAxes}
+                            {seriesTooltip}
                             {legendGroups.map((group) => (
                                 <Area
                                     key={group}

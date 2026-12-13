@@ -7,9 +7,9 @@
  */
 
 import { useId } from 'react';
-import { NO_AUTOFILL_PROPS } from '@/utils/constants';
-import { FILTER_LABEL_CLASS, FILTER_INPUT_CLASS } from '@/components/Filters/constants';
 import CustomSelect from '@/components/UI/CustomSelect';
+import { RangeFilterList, type RangeFilterField } from '@/components/Objects/small-bodies/RangeFilters';
+import { COMPATIBILITY_FILTER_OPTIONS } from '@/lib/objects/small-bodies';
 import type {
     ExoplanetCategory,
     ExoplanetFilterCriteria,
@@ -25,54 +25,11 @@ interface ExoplanetFilterFieldsProps {
     constellationOptions: { value: string; label: string }[];
 }
 
-interface RangeFieldProps {
-    inputId: string;
-    label: string;
-    minKey: RangeKey;
-    maxKey: RangeKey;
-    /** Attributs numériques communs aux deux champs (`step`, ou `min`/`max`). */
-    numberProps: { step?: string; min?: string; max?: string };
-    filters: ExoplanetFilterCriteria;
-    onChange: ExoplanetFilterFieldsProps['onChange'];
-}
-
-/**
- * Paire de champs numériques min–max sous un libellé.
- *
- * @param props - Identifiant du premier champ, libellé, clés de filtre et attributs numériques.
- * @returns Le bloc libellé + deux champs.
- */
-function RangeField({ inputId, label, minKey, maxKey, numberProps, filters, onChange }: RangeFieldProps) {
-    return (
-        <div className="flex flex-col gap-1">
-            <label htmlFor={inputId} className={FILTER_LABEL_CLASS}>
-                {label}
-            </label>
-            <div className="flex items-center gap-2">
-                <input
-                    id={inputId}
-                    type="number"
-                    {...NO_AUTOFILL_PROPS}
-                    {...numberProps}
-                    placeholder="Min"
-                    value={filters[minKey]}
-                    onChange={(e) => onChange(minKey, e.target.value)}
-                    className={FILTER_INPUT_CLASS}
-                />
-                <span className="text-mp-text-muted/30">-</span>
-                <input
-                    type="number"
-                    {...NO_AUTOFILL_PROPS}
-                    {...numberProps}
-                    placeholder="Max"
-                    value={filters[maxKey]}
-                    onChange={(e) => onChange(maxKey, e.target.value)}
-                    className={FILTER_INPUT_CLASS}
-                />
-            </div>
-        </div>
-    );
-}
+const RANGE_FIELDS: RangeFilterField<RangeKey>[] = [
+    { label: 'Magnitude Étoile (V min-max)', minKey: 'minMag', maxKey: 'maxMag', step: '0.5' },
+    { label: 'Profondeur (% min-max)', minKey: 'minDepth', maxKey: 'maxDepth', step: '0.1' },
+    { label: 'Score (0-100 min-max)', minKey: 'minScore', maxKey: 'maxScore', min: '0', max: '100' },
+];
 
 /**
  * Champs de filtres avancés des exoplanètes.
@@ -117,13 +74,7 @@ export default function ExoplanetFilterFields({ filters, onChange, constellation
                 label="Faisabilité"
                 value={filters.difficultyFilter}
                 onChange={(val) => onChange('difficultyFilter', val as FeasibilityFilter)}
-                options={[
-                    { value: 'all', label: 'Tous' },
-                    { value: 'gerable', label: 'Gérable' },
-                    { value: 'delicat', label: 'Délicat' },
-                    { value: 'inobservable', label: 'Inobservable' },
-                    { value: 'hors_portee', label: 'Setup insuffisant' },
-                ]}
+                options={COMPATIBILITY_FILTER_OPTIONS}
             />
 
             {/* 4. Constellation */}
@@ -134,35 +85,7 @@ export default function ExoplanetFilterFields({ filters, onChange, constellation
                 options={constellationOptions}
             />
 
-            <RangeField
-                inputId={`${filterId}-1`}
-                label="Magnitude Étoile (V min-max)"
-                minKey="minMag"
-                maxKey="maxMag"
-                numberProps={{ step: '0.5' }}
-                filters={filters}
-                onChange={onChange}
-            />
-
-            <RangeField
-                inputId={`${filterId}-2`}
-                label="Profondeur (% min-max)"
-                minKey="minDepth"
-                maxKey="maxDepth"
-                numberProps={{ step: '0.1' }}
-                filters={filters}
-                onChange={onChange}
-            />
-
-            <RangeField
-                inputId={`${filterId}-3`}
-                label="Score (0-100 min-max)"
-                minKey="minScore"
-                maxKey="maxScore"
-                numberProps={{ min: '0', max: '100' }}
-                filters={filters}
-                onChange={onChange}
-            />
+            <RangeFilterList idPrefix={filterId} fields={RANGE_FIELDS} values={filters} onChange={onChange} />
         </>
     );
 }

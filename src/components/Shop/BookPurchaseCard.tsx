@@ -43,6 +43,8 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [pickupCode, setPickupCode] = useState<string>('');
+    // WARNING: RGPD. Décochée par défaut : une case pré-cochée ne vaut pas consentement (CJUE, Planet49, 2019).
+    const [newsletterOptIn, setNewsletterOptIn] = useState<boolean>(false);
 
     const selectedCarrier = activeCarriers.find((c) => c.id === selectedCarrierId);
     const unitPrice = SHOP_CONFIG.book.price;
@@ -110,6 +112,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     quantity,
                     relayPoint: selectedCarrier?.type === 'relay' ? selectedRelay : null,
                     pickupCode: selectedCarrier?.requiresPriorAgreement ? pickupCode : undefined,
+                    newsletterOptIn,
                 }),
             });
 
@@ -351,6 +354,27 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                         <p className="pt-1 text-[11px] text-mp-text-muted">{SHOP_CONFIG.promoFootnote}</p>
                     )}
                 </div>
+
+                {/* POURQUOI ici et pas sur la page Stripe, à côté de la case des CGV : Checkout n'accepte aucune case à
+                    cocher personnalisée (sa case « offres » n'existe que pour les entreprises américaines). */}
+                <label
+                    className={`min-h-touch cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-mp-text-body ${isClosed ? 'hidden' : 'flex'}`}
+                >
+                    <input
+                        type="checkbox"
+                        checked={newsletterOptIn}
+                        onChange={(event) => setNewsletterOptIn(event.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#D4B483]"
+                    />
+                    <span>
+                        Je souhaite être informé(e) des nouvelles publications de ce site.{' '}
+                        {/* POURQUOI ce lien : le RGPD impose d'informer la personne là où l'adresse est collectée.
+                            Confirmation et désinscription sont expliquées dans l'e-mail de confirmation. */}
+                        <a href="/confidentialite#lettre-information" className="text-mp-accent hover:underline">
+                            Confidentialité
+                        </a>
+                    </span>
+                </label>
 
                 {/* Bouton de validation vers Stripe */}
                 <button

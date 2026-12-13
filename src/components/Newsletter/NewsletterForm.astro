@@ -10,7 +10,7 @@ import PrimaryButton from "@/components/UI/PrimaryButton.astro";
 interface Props {
     /** Identifiant du champ e-mail, unique dans la page. */
     inputId?: string;
-    /** Variante compacte : libellé réservé aux lecteurs d'écran et mention légale raccourcie. */
+    /** Variante compacte : libellé réservé aux lecteurs d'écran. */
     compact?: boolean;
 }
 
@@ -42,13 +42,11 @@ const { inputId = "newsletter-email", compact = false } = Astro.props;
         <label for={`${inputId}-website`}>Ne pas remplir</label>
         <input type="text" name="website" id={`${inputId}-website`} tabindex="-1" autocomplete="off" />
     </div>
+    {/* POURQUOI ce seul lien : le RGPD impose d'informer là où l'adresse est collectée ; confirmation et
+        désinscription sont expliquées dans l'e-mail de confirmation. */}
     <p class="text-xs text-mp-text-muted">
-        {compact
-            ? "Désinscription en un clic depuis chaque e-mail ("
-            : "Vous pourrez vous désinscrire en un clic depuis chaque e-mail. Votre adresse sert uniquement à ces envois (voir les "}
         <a href="/confidentialite#lettre-information" class="underline hover:text-mp-text-primary">
-            politique de confidentialité
+            Confidentialité
         </a>
-        ).
     </p>
 </form>

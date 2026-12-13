@@ -107,6 +107,8 @@ export interface PaidOrderInput {
     pickupRequestId: string | null;
     isPreorder: boolean;
     preorderMonth: string | null;
+    /** Case « être informé(e) des nouvelles publications » cochée sur la page du livre. Non enregistrée en base. */
+    newsletterOptIn?: boolean;
 }
 
 export type Availability =
@@ -717,5 +719,6 @@ export function orderFromCheckoutSession(session: CheckoutSessionLike): PaidOrde
         pickupRequestId: metadata.pickup_request_id || null,
         isPreorder: metadata.is_preorder === 'true',
         preorderMonth: normalizeEstimatedMonth(metadata.preorder_month ?? metadata.preorder_date),
+        newsletterOptIn: metadata.newsletter_opt_in === 'true',
     };
 }

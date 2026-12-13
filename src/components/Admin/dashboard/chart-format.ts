@@ -5,7 +5,7 @@
  * Responsabilité : la logique pure partagée par les cartes (`DashboardCards.tsx`) et les graphiques
  * (`charts.tsx`), testable sans rendu.
  */
-import type { PeriodTotal, PeriodUnit } from '@/lib/admin/dashboard-period';
+import type { PeriodUnit } from '@/lib/admin/dashboard-period';
 import type { StatusTone } from '../ui/StatusBadge';
 
 /** Domaines des cartes. Chaque domaine garde la même teinte partout (icône, séries). */
@@ -135,6 +135,3 @@ export function backupTone(ageHours: number | null, isStale: boolean): StatusTon
     if (!isStale) return 'success';
     return ageHours > 24 * 30 ? 'danger' : 'warning';
 }
-
-/** Total vide, pour une carte en cours de chargement. */
-export const EMPTY_TOTAL: PeriodTotal = { value: 0, previous: null };

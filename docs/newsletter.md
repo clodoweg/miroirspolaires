@@ -14,6 +14,8 @@ Les deux lisent la même liste, `loadPublications()` (`src/lib/newsletter/public
 3. Le lien ouvre `/newsletter/confirmer`, qui confirme aussitôt (sans bouton) et redirige vers `/newsletter/confirme`. Contrepartie : un antivirus de messagerie qui ouvre les liens peut confirmer une adresse ; la désinscription reste à un clic.
 4. La confirmation ajoute l'adresse au segment Resend des abonnés (`subscribeContact`). Un ancien abonné désinscrit y est réabonné.
 
+Au moment de commander le livre, la case « Je souhaite être informé(e) des nouvelles publications de ce site » de `BookPurchaseCard.tsx` (décochée par défaut : une case pré-cochée ne vaut pas consentement, arrêt CJUE Planet49) passe par la métadonnée Stripe `newsletter_opt_in`. Une fois la commande payée et enregistrée, le webhook ou `/boutique/confirmation` (le premier des deux) appelle `requestBuyerSubscription`, qui envoie le même e-mail de confirmation à l'adresse de la commande. La case est sur la page du livre et non sur Stripe, à côté de celle des CGV : Checkout n'accepte pas de case personnalisée, et sa case « offres » (`consent_collection.promotions`) est réservée aux entreprises américaines.
+
 Garde-fous :
 - champ piège `website` ;
 - plafonds de 3 demandes par adresse sur 24 h et de 10 par client sur 1 h (`newsletter_signups` dans Turso, empreintes SHA-256 seulement, purgées après 7 jours) ;

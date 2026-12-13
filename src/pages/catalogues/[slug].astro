@@ -37,24 +37,27 @@ const headerStats = [
             </Fragment>
         </PageHeader>
 
-        <CatalogueViewer client:idle slug={catalogue.slug} catalogue={catalogue}>
-            <div class="mt-6 space-y-6">
-                <CatalogueWikipedia
-                    description={catalogue.longDescription ?? catalogue.description}
-                    candidates={catalogue.wikiCandidates ?? []}
-                />
+        {/* POURQUOI : la liste se remplit après hydratation ; sans hauteur réservée, elle repoussait le pied de page (CLS). */}
+        <div class="min-h-screen">
+            <CatalogueViewer client:idle slug={catalogue.slug} catalogue={catalogue}>
+                <div class="mt-6 space-y-6">
+                    <CatalogueWikipedia
+                        description={catalogue.longDescription ?? catalogue.description}
+                        candidates={catalogue.wikiCandidates ?? []}
+                    />
 
-                <div class="flex flex-wrap gap-2">
-                    <a
-                        href={`/carte-du-ciel?mode=catalogue&catalogue=${encodeURIComponent(catalogue.shortName)}`}
-                        class="btn-primary px-4 py-2"
-                    >
-                        <Map className="w-4 h-4" />
-                        Voir sur la carte du ciel
-                    </a>
+                    <div class="flex flex-wrap gap-2">
+                        <a
+                            href={`/carte-du-ciel?mode=catalogue&catalogue=${encodeURIComponent(catalogue.shortName)}`}
+                            class="btn-primary px-4 py-2"
+                        >
+                            <Map className="w-4 h-4" />
+                            Voir sur la carte du ciel
+                        </a>
+                    </div>
                 </div>
-            </div>
-        </CatalogueViewer>
+            </CatalogueViewer>
+        </div>
 
         <p class="mt-12 text-xs text-mp-text-muted border-t border-mp-glass-border pt-6">
             Sources : SIMBAD &amp; VizieR (CDS Strasbourg). Vignettes générées par hips2fits depuis le survey DSS2

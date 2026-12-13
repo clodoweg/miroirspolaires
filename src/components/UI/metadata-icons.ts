@@ -1,0 +1,62 @@
+/**
+ * Icônes Lucide des pastilles de métadonnées, par nom court (`calendar`, `pin`…).
+ *
+ * Responsabilité : table unique partagée par `Badge.astro`, `MetadataItem.astro` et `StatsMetadata.astro`.
+ */
+
+import {
+    Calendar,
+    Camera,
+    Check,
+    Clock,
+    Compass,
+    Cpu,
+    FileText,
+    Film,
+    Globe,
+    Hourglass,
+    Leaf,
+    MapPin,
+    Mountain,
+    Orbit,
+    Ruler,
+    SatelliteDish,
+    Settings,
+    Snowflake,
+    Sparkles,
+    Star,
+    Sun,
+    Tag,
+    Telescope,
+    Weight,
+    Wind,
+    type LucideIcon,
+} from 'lucide-react';
+
+export const METADATA_ICONS: Record<string, LucideIcon> = {
+    calendar: Calendar,
+    tag: Tag,
+    clock: Clock,
+    compass: Compass,
+    star: Star,
+    telescope: Telescope,
+    camera: Camera,
+    hourglass: Hourglass,
+    globe: Globe,
+    film: Film,
+    pin: MapPin,
+    dish: SatelliteDish,
+    cog: Settings,
+    mountain: Mountain,
+    'file-text': FileText,
+    cpu: Cpu,
+    snowflake: Snowflake,
+    leaf: Leaf,
+    sun: Sun,
+    wind: Wind,
+    check: Check,
+    sparkles: Sparkles,
+    orbit: Orbit,
+    ruler: Ruler,
+    weight: Weight,
+};

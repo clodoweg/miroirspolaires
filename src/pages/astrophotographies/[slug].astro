@@ -14,7 +14,13 @@ import SimilarPhotos from "@/components/astrophotography/SimilarPhotos.astro";
 import ContentNavigation from "@/components/ContentNavigation.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import { generatePhotoSchema } from "@/utils/seo";
-import { resolveImage, imageExists, remoteAssetExists, getLocalImageDimensions } from "@/utils/imageService";
+import {
+    resolveImage,
+    imageExists,
+    remoteAssetExists,
+    getLocalImageDimensions,
+    getWebImageSet,
+} from "@/utils/imageService";
 import seoData from "@/data/seo.json";
 
 import fs from "node:fs";
@@ -102,6 +108,11 @@ const fullImageUrl = getSrcUrl(resolvedFull);
 // POURQUOI : précharger l'URL exacte de l'image affichée. AppImage ne reçoit pas `version`, donc
 // la mini s'affiche sans `?v=` ; un preload avec `?v=` la faisait télécharger deux fois.
 const mainImagePreloadUrl = getSrcUrl(resolveImage(`../../assets/astrophotographies/${photo.imagePath}`, true));
+// POURQUOI : les deux <img> principales (mobile et ordinateur, l'une masquée) sont en `eager` : une image
+// masquée se télécharge quand même. Même srcset et mêmes `sizes` pour les deux, pour qu'elles choisissent
+// la même URL (un seul téléchargement) : version web de 800 px sur téléphone, mini de 1 600 px sur grand écran.
+const MAIN_IMAGE_SIZES = "(max-width: 1023px) 100vw, (max-width: 1400px) 66vw, 933px";
+const mainWebImageSet = typeof mainImageSrc === "string" ? getWebImageSet(mainImageSrc) : null;
 
 // Probe the local file for real intrinsic dimensions, so that <picture>
 // reserves the exact box and CLS stays at 0. We probe the full (not mini)
@@ -183,7 +194,17 @@ if (photo.constellation) {
 >
     <Fragment slot="head">
         <script type="application/ld+json" set:html={schema} />
-        {mainImagePreloadUrl && <link rel="preload" as="image" href={mainImagePreloadUrl} fetchpriority="high" />}
+        {mainWebImageSet ? (
+            <link
+                rel="preload"
+                as="image"
+                imagesrcset={mainWebImageSet.srcset}
+                imagesizes={MAIN_IMAGE_SIZES}
+                fetchpriority="high"
+            />
+        ) : (
+            mainImagePreloadUrl && <link rel="preload" as="image" href={mainImagePreloadUrl} fetchpriority="high" />
+        )}
     </Fragment>
 
     <main
@@ -211,8 +232,7 @@ if (photo.constellation) {
                         zoomable={false}
                         width={mainDims.width}
                         height={mainDims.height}
-                        sizes="100vw"
-                        webImages={false}
+                        sizes={MAIN_IMAGE_SIZES}
                     />
                 ) : (
                     <div class="w-full aspect-photo flex items-center justify-center text-mp-text-muted bg-mp-bg-secondary">
@@ -258,8 +278,7 @@ if (photo.constellation) {
                                 zoomable={false}
                                 width={mainDims.width}
                                 height={mainDims.height}
-                                sizes="(max-width: 1400px) 66vw, 933px"
-                                webImages={false}
+                                sizes={MAIN_IMAGE_SIZES}
                             />
                         ) : (
                             <div class="bg-mp-bg-secondary w-full aspect-photo flex items-center justify-center text-mp-text-muted">
@@ -443,46 +462,22 @@ if (photo.constellation) {
 
             const layers = document.querySelectorAll(".annotation-layer");
             const toggleBtn = document.getElementById("toggle-annotation");
-            const toggleBtnIcon = document.getElementById("annotation-btn-icon");
-            const actionText = document.getElementById("annotation-action-text");
 
             if (layers.length === 0) return;
 
-            // Check current state: are we showing them?
-            const isVisible = layers[0].classList.contains("opacity-100");
-            const shouldShow = !isVisible;
+            const shouldShow = !layers[0].classList.contains("opacity-100");
 
-            // Toggle layers
             layers.forEach((layer) => {
-                if (shouldShow) {
-                    layer.classList.remove("opacity-0");
-                    layer.classList.add("opacity-100");
-                } else {
-                    layer.classList.remove("opacity-100");
-                    layer.classList.add("opacity-0");
-                }
+                layer.classList.toggle("opacity-100", shouldShow);
+                layer.classList.toggle("opacity-0", !shouldShow);
             });
 
-            // Update button style and text
             if (toggleBtn) {
-                // Tailwind classes for Primary state (active)
-                const primaryClasses = ["bg-mp-accent/10", "text-mp-accent", "border-mp-accent", "shadow-xs"];
-                // Tailwind classes for Secondary state (inactive)
-                const secondaryClasses = ["bg-transparent", "text-mp-text-primary", "border-mp-border-light"];
-
-                if (shouldShow) {
-                    if (actionText) actionText.textContent = "Masquer ";
-                    if (toggleBtnIcon) toggleBtnIcon.textContent = "✖️";
-
-                    toggleBtn.classList.remove(...secondaryClasses);
-                    toggleBtn.classList.add(...primaryClasses);
-                } else {
-                    if (actionText) actionText.textContent = "Voir ";
-                    if (toggleBtnIcon) toggleBtnIcon.textContent = "📋";
-
-                    toggleBtn.classList.remove(...primaryClasses);
-                    toggleBtn.classList.add(...secondaryClasses);
-                }
+                // POURQUOI : on retire au masquage les classes posées à l'affichage, pour retrouver le style
+                // sable d'origine (`btn-primary`) au lieu d'y empiler un état « inactif » d'un autre style.
+                const activeClasses = ["bg-mp-accent/10", "text-mp-accent", "border-mp-accent", "shadow-xs"];
+                activeClasses.forEach((className) => toggleBtn.classList.toggle(className, shouldShow));
+                toggleBtn.setAttribute("aria-pressed", String(shouldShow));
             }
         }
 

@@ -1,4 +1,6 @@
 ---
+import { METADATA_ICONS } from "@/components/UI/metadata-icons";
+
 interface Stat {
     icon?: string;
     value: string | number | { mobile: string; desktop: string };
@@ -13,68 +15,11 @@ interface Props {
 }
 
 const { stats } = Astro.props;
-
-import {
-    Calendar,
-    Tag,
-    Clock,
-    Compass,
-    Star,
-    Telescope,
-    Camera,
-    Hourglass,
-    Globe,
-    Film,
-    MapPin,
-    SatelliteDish,
-    Settings,
-    Mountain,
-    FileText,
-    Cpu,
-    Snowflake,
-    Leaf,
-    Sun,
-    Wind,
-    Check,
-    Sparkles,
-    Orbit,
-    Ruler,
-    Weight,
-} from "lucide-react";
-
-// Map icon strings to Lucide components
-const IconMap: Record<string, any> = {
-    calendar: Calendar,
-    tag: Tag,
-    clock: Clock,
-    compass: Compass,
-    star: Star,
-    telescope: Telescope,
-    camera: Camera,
-    hourglass: Hourglass,
-    globe: Globe,
-    film: Film,
-    pin: MapPin,
-    dish: SatelliteDish,
-    cog: Settings,
-    mountain: Mountain,
-    "file-text": FileText,
-    cpu: Cpu,
-    snowflake: Snowflake,
-    leaf: Leaf,
-    sun: Sun,
-    wind: Wind,
-    check: Check,
-    sparkles: Sparkles,
-    orbit: Orbit,
-    ruler: Ruler,
-    weight: Weight,
-};
 ---
 
 <div class="metadata-container flex flex-wrap items-center gap-6 gap-y-2 text-mp-text-body overflow-hidden transition-all duration-300">
     {stats.map((stat) => {
-        const IconComponent = stat.icon ? IconMap[stat.icon] : null;
+        const IconComponent = stat.icon ? METADATA_ICONS[stat.icon] : null;
         const isResponsiveValue = typeof stat.value === "object" && stat.value !== null && "mobile" in stat.value;
 
         return (

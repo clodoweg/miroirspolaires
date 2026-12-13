@@ -119,6 +119,18 @@ describe('Composant RecommendationsViewer (Island de Recommandations)', () => {
     });
 
     /**
+     * @test Valide que le bouton « Synthèse » ouvre la fenêtre d'observation.
+     */
+    it('ouvre la fenêtre de synthèse depuis la barre de filtres', () => {
+        render(<RecommendationsViewer initialData={mockInitialData as any} initialDate="2026-05-26T12:00:00.000Z" />);
+
+        fireEvent.click(screen.getByTitle("Synthèse d'observabilité & configuration"));
+
+        expect(screen.getByText("Fenêtre d'observation optimale")).toBeInTheDocument();
+        expect(screen.getByText(/Pool analysé : 320 objets/)).toBeInTheDocument();
+    });
+
+    /**
      * @test Valide le chargement asynchrone lorsque l'état de date initiale change.
      */
     it('lance une requête de rechargement API lorsque la date ou la configuration change', async () => {

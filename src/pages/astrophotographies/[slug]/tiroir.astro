@@ -1,0 +1,19 @@
+---
+/**
+ * Fragment HTML du tiroir d'une astrophoto (vue liste de /astrophotographies), sans <head> ni mise en page.
+ * GalleryGrid le charge au premier dépliage d'une ligne et l'insère dans le tiroir.
+ * Exclu du sitemap (astro.config.mjs).
+ */
+import PhotoDrawer from "@/components/Gallery/PhotoDrawer.astro";
+import { photos } from "@/lib/photos";
+
+export const partial = true;
+
+export function getStaticPaths() {
+    return photos.map((photo) => ({ params: { slug: photo.slug }, props: { photo } }));
+}
+
+const { photo } = Astro.props;
+---
+
+<PhotoDrawer photo={photo} />

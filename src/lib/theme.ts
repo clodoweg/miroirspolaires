@@ -125,6 +125,3 @@ export function withOpacity(color: string, alpha: number): string {
     // Fallback for non-hex colors (like rgba strings already)
     return color;
 }
-
-// Alias pour backward compatibility
-export const hexToRgba = withOpacity;

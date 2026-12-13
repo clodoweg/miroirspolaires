@@ -1,7 +1,8 @@
 /**
  * Inscription à la lettre d'information, en deux temps (double opt-in).
  *
- * Responsabilité : la logique des routes publiques `POST /api/newsletter/subscribe` (e-mail de confirmation)
+ * Responsabilité : la logique des routes publiques `POST /api/newsletter/subscribe` (e-mail de confirmation, aussi
+ * envoyé à l'acheteur qui coche la case d'abonnement en commandant le livre : `requestBuyerSubscription`)
  * et `/newsletter/confirmer` (entrée dans le segment Resend, dès l'ouverture du lien), sans dépendre d'Astro, pour être testée
  * directement. Chaque issue se traduit par une page de `/newsletter/*` vers laquelle la route redirige.
  *
@@ -100,6 +101,34 @@ export async function requestSubscription(
         ...buildConfirmationEmail(confirmUrl),
     });
     return sent ? 'sent' : 'unavailable';
+}
+
+/**
+ * Envoie l'e-mail de confirmation d'abonnement à l'acheteur qui a coché la case « nouvelles publications » au moment
+ * de commander. Même double opt-in que le formulaire `/newsletter` : rien n'est inscrit sans clic sur le lien.
+ *
+ * N'échoue jamais : un échec est journalisé, il ne doit ni bloquer la commande ni faire rejouer le webhook Stripe.
+ *
+ * @param order - Commande payée qui vient d'être enregistrée (appelée une seule fois par commande).
+ * @param dependencies - Configuration, base et horloge injectables (tests).
+ * @returns L'issue, ou `null` si l'acheteur n'a pas coché la case ou que l'envoi a échoué.
+ */
+export async function requestBuyerSubscription(
+    order: { id: string; customerEmail: string; newsletterOptIn?: boolean },
+    dependencies: SubscriptionDependencies = {},
+): Promise<NewsletterResult | null> {
+    if (!order.newsletterOptIn) return null;
+    try {
+        // POURQUOI l'identifiant de commande comme « client » : le plafond par client vise les robots du formulaire
+        // public ; une adresse IP commune à tous les acheteurs (le serveur Stripe) les bloquerait au bout de quelques-uns.
+        return await requestSubscription(
+            { email: order.customerEmail, honeypot: '', clientAddress: `order:${order.id}` },
+            dependencies,
+        );
+    } catch (error) {
+        console.error('[newsletter] inscription après commande impossible', error);
+        return null;
+    }
 }
 
 /**

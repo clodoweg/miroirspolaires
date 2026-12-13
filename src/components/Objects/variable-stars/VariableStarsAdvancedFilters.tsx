@@ -7,55 +7,11 @@
  * L'état reste dans `VariableStarsViewer` : ce composant ne fait que l'afficher et le modifier.
  */
 
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId } from 'react';
 import CustomSelect from '@/components/UI/CustomSelect';
-import { NO_AUTOFILL_PROPS } from '@/utils/constants';
-import { FILTER_LABEL_CLASS, FILTER_INPUT_CLASS } from '@/components/Filters/constants';
+import { RangeFilterInput } from '@/components/Objects/small-bodies/RangeFilters';
+import { COMPATIBILITY_FILTER_OPTIONS, VISIBILITY_FILTER_OPTIONS } from '@/lib/objects/small-bodies';
 import type { CompatibilityFilter, VariableStarType, VisibilityFilter } from '@/lib/objects/variable-stars';
-
-interface RangeFieldProps {
-    id: string;
-    label: string;
-    minValue: string;
-    maxValue: string;
-    onMinChange: (value: string) => void;
-    onMaxChange: (value: string) => void;
-    /** Attributs numériques communs aux deux champs (`step`, ou `min`/`max`). */
-    inputProps: Pick<InputHTMLAttributes<HTMLInputElement>, 'step' | 'min' | 'max'>;
-}
-
-/** Paire de champs numériques « Min - Max » sous un libellé. */
-function RangeField({ id, label, minValue, maxValue, onMinChange, onMaxChange, inputProps }: RangeFieldProps) {
-    return (
-        <div className="flex flex-col gap-1">
-            <label htmlFor={id} className={FILTER_LABEL_CLASS}>
-                {label}
-            </label>
-            <div className="flex items-center gap-2">
-                <input
-                    id={id}
-                    type="number"
-                    {...NO_AUTOFILL_PROPS}
-                    {...inputProps}
-                    placeholder="Min"
-                    value={minValue}
-                    onChange={(e) => onMinChange(e.target.value)}
-                    className={FILTER_INPUT_CLASS}
-                />
-                <span className="text-mp-text-muted/30">-</span>
-                <input
-                    type="number"
-                    {...NO_AUTOFILL_PROPS}
-                    {...inputProps}
-                    placeholder="Max"
-                    value={maxValue}
-                    onChange={(e) => onMaxChange(e.target.value)}
-                    className={FILTER_INPUT_CLASS}
-                />
-            </div>
-        </div>
-    );
-}
 
 export interface VariableStarsAdvancedFiltersProps {
     filterType: 'all' | VariableStarType;
@@ -117,13 +73,7 @@ export default function VariableStarsAdvancedFilters(props: VariableStarsAdvance
                 label="Visibilité"
                 value={props.visibilityFilter}
                 onChange={(val) => props.onVisibilityFilterChange(val as VisibilityFilter)}
-                options={[
-                    { value: 'all', label: 'Tous' },
-                    { value: 'parfaite', label: 'Parfaite (>60°)' },
-                    { value: 'observable', label: 'Observable (>30°)' },
-                    { value: 'basse', label: 'Très basse (<30°)' },
-                    { value: 'invisible', label: 'Invisible' },
-                ]}
+                options={VISIBILITY_FILTER_OPTIONS}
             />
 
             {/* 3. Faisabilité */}
@@ -131,13 +81,7 @@ export default function VariableStarsAdvancedFilters(props: VariableStarsAdvance
                 label="Faisabilité"
                 value={props.compatibilityFilter}
                 onChange={(val) => props.onCompatibilityFilterChange(val as CompatibilityFilter)}
-                options={[
-                    { value: 'all', label: 'Tous' },
-                    { value: 'gerable', label: 'Gérable' },
-                    { value: 'delicat', label: 'Délicat' },
-                    { value: 'inobservable', label: 'Inobservable' },
-                    { value: 'hors_portee', label: 'Setup insuffisant' },
-                ]}
+                options={COMPATIBILITY_FILTER_OPTIONS}
             />
 
             {/* 4. Constellation */}
@@ -148,44 +92,45 @@ export default function VariableStarsAdvancedFilters(props: VariableStarsAdvance
                 options={props.constellationOptions}
             />
 
-            <RangeField
+            <RangeFilterInput
                 id={`${filterId}-1`}
                 label="Magnitude Étoile (V min-max)"
                 minValue={props.minMag}
                 maxValue={props.maxMag}
                 onMinChange={props.onMinMagChange}
                 onMaxChange={props.onMaxMagChange}
-                inputProps={{ step: '0.5' }}
+                step="0.5"
             />
 
-            <RangeField
+            <RangeFilterInput
                 id={`${filterId}-2`}
                 label="Amplitude (mag min-max)"
                 minValue={props.minAmplitude}
                 maxValue={props.maxAmplitude}
                 onMinChange={props.onMinAmplitudeChange}
                 onMaxChange={props.onMaxAmplitudeChange}
-                inputProps={{ step: '0.1' }}
+                step="0.1"
             />
 
-            <RangeField
+            <RangeFilterInput
                 id={`${filterId}-3`}
                 label="Période (jours min-max)"
                 minValue={props.minPeriod}
                 maxValue={props.maxPeriod}
                 onMinChange={props.onMinPeriodChange}
                 onMaxChange={props.onMaxPeriodChange}
-                inputProps={{ step: '0.1' }}
+                step="0.1"
             />
 
-            <RangeField
+            <RangeFilterInput
                 id={`${filterId}-4`}
                 label="Score (0-100 min-max)"
                 minValue={props.minScore}
                 maxValue={props.maxScore}
                 onMinChange={props.onMinScoreChange}
                 onMaxChange={props.onMaxScoreChange}
-                inputProps={{ min: '0', max: '100' }}
+                min="0"
+                max="100"
             />
         </>
     );

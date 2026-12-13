@@ -4,9 +4,10 @@
  * Responsabilité : formules partagées par les pages comètes, astéroïdes et étoiles variables
  * (et par `api/variable-stars.ts`).
  *
- * WARNING: `CatalogueViewer` et `RecommendationsViewer` utilisent une autre formule visuelle
- * (2,7 + 5·log10 D). L'écart de 1,3 mag est connu (audit 2026-10) : les unifier changerait les
- * verdicts affichés, décision laissée à l'auteur du site.
+ * WARNING: `CatalogueViewer` et `RecommendationsViewer` (`deepSkyPhotoLimitMagnitude` de
+ * `components/Catalogues/deep-sky.tsx`) utilisent une autre formule visuelle (2,7 + 5·log10 D).
+ * L'écart de 1,3 mag est connu (audit 2026-10) : les unifier changerait les verdicts affichés,
+ * décision laissée à l'auteur du site.
  */
 
 /**

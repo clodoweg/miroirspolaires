@@ -1,0 +1,123 @@
+---
+/**
+ * PhotoDrawer - Contenu du tiroir dépliant d'une ligne de la vue liste des astrophotos (GalleryGrid) :
+ * image principale et calque d'annotation, boutons d'action, carte du ciel et fiche technique.
+ * Servi seul par la route partielle `/astrophotographies/<slug>/tiroir`, chargée au premier dépliage.
+ */
+import type { ImageMetadata } from "astro";
+import type { Photo } from "@/lib/photos";
+import { resolveImage, getLocalImageDimensions } from "@/utils/imageService";
+import AppImage from "@/components/UI/AppImage.astro";
+import StaticSkyMap from "@/components/SkyMap/StaticSkyMap";
+import TechnicalDetails from "@/components/astrophotography/TechnicalDetails.astro";
+import ActionButtons from "@/components/astrophotography/ActionButtons.astro";
+import wikipediaDataJson from "@/data/wikipedia.json";
+import { getAnnotationVersion } from "@/lib/annotation-version";
+
+interface Props {
+    photo: Photo;
+}
+
+const { photo } = Astro.props;
+const wikipediaData = wikipediaDataJson as Record<string, any>;
+
+const getSrcUrl = (resolved: ImageMetadata | string | undefined | null) => {
+    if (!resolved) return undefined;
+    if (typeof resolved === "string") return resolved;
+    return resolved.src;
+};
+
+const imagePath = `../../assets/astrophotographies/${photo.imagePath}`;
+const resolvedImage = resolveImage(imagePath, true, photo.version);
+const fullImageUrl = getSrcUrl(resolveImage(imagePath, false, photo.version));
+const annotationUrl = photo.annotationPath
+    ? getSrcUrl(
+          resolveImage(
+              `../../assets/astrophotographies/${photo.annotationPath}`,
+              false,
+              getAnnotationVersion(photo.id) ?? photo.version,
+          ),
+      )
+    : undefined;
+const mainDims = getLocalImageDimensions(imagePath) || { width: 3, height: 2 };
+const wikiDesc = wikipediaData[String(photo.id)] || wikipediaData[Number(photo.id)] || null;
+---
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    {/* Colonne principale (Image, boutons d'action, carte interactive) */}
+    <div class="lg:col-span-8 space-y-6">
+        {/* Image principale & calque d'annotation */}
+        <div
+            class={`bg-mp-bg-secondary rounded-xl overflow-hidden shadow-2xl relative group image-container-row ${annotationUrl ? "cursor-pointer" : ""}`}
+            data-has-annotation={annotationUrl ? "true" : "false"}
+        >
+            {/* WARNING: jamais l'original (resolvedFull) : le worker le renvoie entier,
+                91,5 Mo mesurés à l'ouverture d'une ligne. La mini/ et ses versions web
+                suffisent pour 66vw, comme sur la fiche de la photo. */}
+            {resolvedImage ? (
+                <AppImage
+                    src={resolvedImage}
+                    alt={photo.title}
+                    class="w-full h-auto rounded-xl"
+                    loading="lazy"
+                    width={mainDims.width}
+                    height={mainDims.height}
+                    sizes="(max-width: 1400px) 66vw, 933px"
+                />
+            ) : (
+                <div class="bg-mp-bg-secondary w-full aspect-photo flex items-center justify-center text-mp-text-muted">
+                    Image non trouvée
+                </div>
+            )}
+
+            {/* Annotation Overlay Layer */}
+            {/* POURQUOI <img> : SVG servi depuis R2 avec sa version (?v=),
+                sans worker ni srcset (voir la page de la photo). */}
+            {annotationUrl && (
+                <img
+                    src={annotationUrl}
+                    alt={`Annotation pour ${photo.title}`}
+                    class="annotation-layer absolute inset-0 w-full h-full object-contain pointer-events-none opacity-0 transition-opacity duration-300 z-10"
+                    width={1920}
+                    height={1280}
+                    loading="lazy"
+                    decoding="async"
+                    fetchpriority="low"
+                />
+            )}
+        </div>
+
+        {/* Boutons d'action (Télécharger, AstroBin, Objets, etc.) */}
+        <div class="space-y-4">
+            <ActionButtons photo={photo} mainImageUrl={fullImageUrl} annotationUrl={annotationUrl} />
+        </div>
+
+        {/* Carte du ciel interactive StaticSkyMap */}
+        {photo.raVal != null && photo.decVal != null && (
+            <a
+                href={`/carte-du-ciel?slug=${photo.slug}`}
+                class="block group relative cursor-pointer"
+                title="Voir sur la carte interactive"
+            >
+                <div
+                    class="aspect-photo md:aspect-2/1 bg-mp-bg-secondary rounded-xl overflow-hidden shadow-md transition-transform duration-300 group-hover:scale-[1.01]"
+                    style="content-visibility: auto; contain-intrinsic-size: auto 400px;"
+                >
+                    <StaticSkyMap
+                        client:visible
+                        raVal={photo.raVal}
+                        decVal={photo.decVal}
+                        radius={photo.radius}
+                        fieldSize={photo.fieldSize}
+                        title={photo.title}
+                    />
+                </div>
+            </a>
+        )}
+    </div>
+
+    {/* Colonne latérale (Fiche Technique, Description Wikipedia, Matériel & Acquisition) */}
+    <div class="lg:col-span-4 h-fit">
+        <TechnicalDetails photo={photo} wikiDesc={wikiDesc} />
+    </div>
+</div>

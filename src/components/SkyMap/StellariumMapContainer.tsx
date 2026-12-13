@@ -6,6 +6,7 @@ import StellariumWrapper from './StellariumWrapper';
 import StatsFilterBar from '../UI/StatsFilterBar';
 import type { FilterConfig } from '@/types/filters';
 import { hips2fitsUrl } from '@/lib/objects/hips2fits-url';
+import { fromCatalogueWire, type CatalogueWireEntry } from '@/lib/sky-map/catalogue-wire';
 
 /** Build a transient `Photo` for an object resolved by the explorer API. Used
  *  when the typed identifier (e.g. faint NGC galaxy) falls outside the local
@@ -45,11 +46,14 @@ function synthesiseResolvedPhoto(query: string, name: string, ra: number, dec: n
 
 type MapMode = 'photos' | 'catalogue';
 
+/** Liste vide stable (même référence d'un rendu à l'autre) pendant le chargement du catalogue. */
+const NO_PHOTOS: Photo[] = [];
+
 interface StellariumMapContainerProps {
     /** Personal astrophoto entries. */
     photos: Photo[];
-    /** Catalogue entries (Messier, NGC, …). When provided, a mode toggle is shown. */
-    cataloguePhotos?: Photo[];
+    /** URL du JSON des objets de catalogue (Messier, NGC, …), chargé après hydratation. Fourni : bascule de mode affichée. */
+    catalogueUrl?: string;
     filterConfig: FilterConfig[];
     /** Filter config used in catalogue mode. */
     catalogueFilterConfig?: FilterConfig[];
@@ -63,15 +67,32 @@ function readInitialMode(): MapMode {
 
 const StellariumMapContainer: React.FC<StellariumMapContainerProps> = ({
     photos,
-    cataloguePhotos,
+    catalogueUrl,
     filterConfig,
     catalogueFilterConfig,
 }) => {
-    const hasCatalogueMode = !!cataloguePhotos && !!catalogueFilterConfig;
+    const hasCatalogueMode = !!catalogueUrl && !!catalogueFilterConfig;
     const [mode, setMode] = useState<MapMode>(() => (hasCatalogueMode ? readInitialMode() : 'photos'));
 
+    // POURQUOI : les ~5 000 objets de catalogue ne sont plus dans les props (8,5 Mo de HTML) ; la page les
+    // précharge (`<link rel="preload">`) et on les lit ici. Liste vide le temps du chargement.
+    const [cataloguePhotos, setCataloguePhotos] = useState<Photo[] | null>(null);
+    useEffect(() => {
+        if (!catalogueUrl) return;
+        let cancelled = false;
+        fetch(catalogueUrl)
+            .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+            .then((entries: CatalogueWireEntry[]) => {
+                if (!cancelled) setCataloguePhotos(entries.map(fromCatalogueWire));
+            })
+            .catch((err) => console.error('Catalogue de la carte du ciel indisponible :', err));
+        return () => {
+            cancelled = true;
+        };
+    }, [catalogueUrl]);
+
     // Active dataset depends on mode.
-    const activePhotos = mode === 'catalogue' && cataloguePhotos ? cataloguePhotos : photos;
+    const activePhotos = mode === 'catalogue' ? (cataloguePhotos ?? NO_PHOTOS) : photos;
     const activeFilters = mode === 'catalogue' && catalogueFilterConfig ? catalogueFilterConfig : filterConfig;
     const [filteredPhotos, setFilteredPhotos] = useState<Photo[]>(activePhotos);
     /** Object resolved on Enter that isn't in the local dataset (faint catalogue

@@ -165,10 +165,13 @@ export function buildConfirmationEmail(confirmUrl: string): EmailContent {
     const intro =
         'Vous avez demandé à recevoir un e-mail à chaque nouvelle publication de Miroirs Polaires : articles, galeries de photos de voyage, astrophotographies et vidéos.';
     const action = 'Pour confirmer votre inscription, ouvrez ce lien (valable 7 jours) :';
+    const unsubscribe = 'Chaque e-mail contient un lien pour vous désinscrire en un clic.';
+    const privacyUrl = `${assetBaseUrl}/confidentialite#lettre-information`;
+    const privacy = 'Usage de votre adresse :';
     const ignore = 'Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : vous ne serez pas inscrit.';
     return {
         subject: 'Confirmez votre inscription · Miroirs Polaires',
-        text: [intro, '', action, confirmUrl, '', ignore].join('\n'),
+        text: [intro, '', action, confirmUrl, '', unsubscribe, `${privacy} ${privacyUrl}`, '', ignore].join('\n'),
         html: layout({
             preheader: 'Un clic pour confirmer votre inscription.',
             assetBaseUrl,
@@ -177,7 +180,7 @@ ${heading('Confirmez votre inscription')}
 ${paragraph(escapeHtml(intro), 'text-align:center')}
 ${button(confirmUrl, 'Confirmer')}
 <p style="margin:28px 0 0;text-align:center;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLORS.muted}">${escapeHtml(action)}<br><a href="${escapeHtml(confirmUrl)}" style="color:${EMAIL_COLORS.muted};word-break:break-all">${escapeHtml(confirmUrl)}</a></p>`,
-            footer: escapeHtml(ignore),
+            footer: `${escapeHtml(unsubscribe)}<br>${footerLink(escapeHtml(privacyUrl), 'Confidentialité')}<br><br>${escapeHtml(ignore)}`,
         }),
     };
 }
