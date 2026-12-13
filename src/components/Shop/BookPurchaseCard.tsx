@@ -368,13 +368,11 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     />
                     <span>
                         Je souhaite être informé(e) des nouvelles publications de ce site.{' '}
-                        <span className="text-mp-text-muted">
-                            Un e-mail vous demandera de confirmer ; désinscription en un clic (
-                            <a href="/confidentialite#lettre-information" className="text-mp-accent hover:underline">
-                                confidentialité
-                            </a>
-                            ).
-                        </span>
+                        {/* POURQUOI ce lien : le RGPD impose d'informer la personne là où l'adresse est collectée.
+                            Confirmation et désinscription sont expliquées dans l'e-mail de confirmation. */}
+                        <a href="/confidentialite#lettre-information" className="text-mp-accent hover:underline">
+                            Confidentialité
+                        </a>
                     </span>
                 </label>
 
