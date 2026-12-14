@@ -3,7 +3,8 @@
  *
  * Responsabilité : lire, pour une période, les totaux (visiteurs, visites, pages vues, rebond, durée), leurs
  * séries et les classements (pages, sites référents, pays, appareils), par l'API d'Umami et une clé d'API
- * (`Authorization: Bearer umami_…`). Lecture seule : uniquement des GET.
+ * (`Authorization: Bearer umami_…`) ; pour la page Audience (`fetchAudienceReport`), en plus les visiteurs en ligne
+ * et toutes les répartitions d'`AUDIENCE_BREAKDOWNS`. Lecture seule : uniquement des GET.
  *
  * Configuration (côté serveur, jamais exposée au navigateur) :
  * - `UMAMI_API_KEY` : clé d'API créée dans Umami (Paramètres, Clés d'API).
@@ -138,6 +139,14 @@ const COUNTRY_NAMES = (() => {
     }
 })();
 
+const LANGUAGE_NAMES = (() => {
+    try {
+        return new Intl.DisplayNames(['fr'], { type: 'language' });
+    } catch {
+        return null;
+    }
+})();
+
 const DEVICE_LABELS: Record<string, string> = {
     desktop: 'Ordinateur',
     laptop: 'Portable',
@@ -145,12 +154,80 @@ const DEVICE_LABELS: Record<string, string> = {
     tablet: 'Tablette',
 };
 
-function toRanking(points: unknown, label: (value: string) => string = (value) => value): RankingItem[] {
+/** Canaux d'acquisition calculés par Umami 3 (`type=channel`). */
+const CHANNEL_LABELS: Record<string, string> = {
+    direct: 'Accès direct',
+    referral: 'Sites référents',
+    organicSearch: 'Moteurs de recherche',
+    paidSearch: 'Recherche payante',
+    organicSocial: 'Réseaux sociaux',
+    paidSocial: 'Réseaux sociaux (payant)',
+    organicVideo: 'Vidéo',
+    paidVideo: 'Vidéo (payant)',
+    organicShopping: 'Comparateurs d’achat',
+    paidShopping: 'Comparateurs d’achat (payant)',
+    paidAds: 'Publicité',
+    email: 'E-mail',
+    sms: 'SMS',
+    affiliate: 'Affiliation',
+    llm: 'Assistants IA',
+};
+
+function labelOf(labels: Record<string, string>) {
+    return (value: string) => labels[value] ?? value;
+}
+
+function toRanking(
+    points: unknown,
+    label: (value: string) => string = (value) => value,
+    limit = RANKING_LIMIT,
+    emptyLabel = '(direct)',
+): RankingItem[] {
     if (!Array.isArray(points)) return [];
     return points
         .filter((point): point is UmamiPoint => point && typeof point === 'object' && 'x' in point)
-        .map((point) => ({ label: point.x ? label(String(point.x)) : '(direct)', value: Number(point.y) || 0 }))
-        .slice(0, RANKING_LIMIT);
+        .map((point) => ({ label: point.x ? label(String(point.x)) : emptyLabel, value: Number(point.y) || 0 }))
+        .slice(0, limit);
+}
+
+const countryLabel = (code: string) => COUNTRY_NAMES?.of(code.toUpperCase()) ?? code;
+const languageLabel = (code: string) => {
+    try {
+        return LANGUAGE_NAMES?.of(code) ?? code;
+    } catch {
+        // POURQUOI : `Intl.DisplayNames` lève sur une étiquette mal formée (« xx_YY ») ; on garde la valeur brute.
+        return code;
+    }
+};
+
+interface UmamiRange {
+    startAt: string;
+    endAt: string;
+    /** Fenêtre des séries : pour « Tout », commence à la création du site. */
+    seriesWindow: PeriodWindow;
+}
+
+async function resolveRange(config: UmamiConfig, window: PeriodWindow, fetchImpl: Fetch): Promise<UmamiRange> {
+    let startMs = window.start ? Date.parse(window.start) : null;
+    if (startMs === null) {
+        // POURQUOI : pour « Tout », Umami exige une date de début ; la création du site en est une sûre.
+        const website = await getJson<{ createdAt?: string }>(config, '', {}, fetchImpl);
+        startMs = Date.parse(website.createdAt ?? '') || Date.UTC(new Date(window.end).getUTCFullYear(), 0, 1);
+    }
+    return {
+        startAt: String(startMs),
+        endAt: String(Date.parse(window.end)),
+        seriesWindow: window.start ? window : { ...window, start: new Date(startMs).toISOString() },
+    };
+}
+
+function fetchRanking(config: UmamiConfig, range: UmamiRange, type: string, limit: number, fetchImpl: Fetch) {
+    return getJson<unknown>(
+        config,
+        '/metrics',
+        { startAt: range.startAt, endAt: range.endAt, type, limit: String(limit) },
+        fetchImpl,
+    );
 }
 
 /**
@@ -159,6 +236,7 @@ function toRanking(points: unknown, label: (value: string) => string = (value) =
  * @param config - Configuration (`resolveUmamiConfig`).
  * @param window - Période.
  * @param fetchImpl - `fetch` (injectable pour les tests).
+ * @param rankingLimit - Nombre de lignes par classement (8 sur le tableau de bord).
  * @returns Les chiffres de la carte Audience.
  * @throws Si Umami refuse une requête ou ne répond pas à temps.
  */
@@ -166,22 +244,26 @@ export async function fetchAudienceMetrics(
     config: UmamiConfig,
     window: PeriodWindow,
     fetchImpl: Fetch = fetch,
+    rankingLimit = RANKING_LIMIT,
 ): Promise<AudienceMetrics> {
-    let startMs = window.start ? Date.parse(window.start) : null;
-    if (startMs === null) {
-        // POURQUOI : pour « Tout », Umami exige une date de début ; la création du site en est une sûre.
-        const website = await getJson<{ createdAt?: string }>(config, '', {}, fetchImpl);
-        startMs = Date.parse(website.createdAt ?? '') || Date.UTC(new Date(window.end).getUTCFullYear(), 0, 1);
-    }
-    const range = { startAt: String(startMs), endAt: String(Date.parse(window.end)) };
-    const ranking = (type: string) =>
-        getJson<unknown>(config, '/metrics', { ...range, type, limit: String(RANKING_LIMIT) }, fetchImpl);
+    return fetchOverview(config, window, await resolveRange(config, window, fetchImpl), fetchImpl, rankingLimit);
+}
+
+async function fetchOverview(
+    config: UmamiConfig,
+    window: PeriodWindow,
+    range: UmamiRange,
+    fetchImpl: Fetch,
+    rankingLimit: number,
+): Promise<Extract<AudienceMetrics, { configured: true }>> {
+    const { startAt, endAt } = range;
+    const ranking = (type: string) => fetchRanking(config, range, type, rankingLimit, fetchImpl);
     const [stats, series, pages, referrers, countries, devices] = await Promise.all([
-        getJson<UmamiStats>(config, '/stats', { ...range, compare: 'prev' }, fetchImpl),
+        getJson<UmamiStats>(config, '/stats', { startAt, endAt, compare: 'prev' }, fetchImpl),
         getJson<{ pageviews?: UmamiPoint[]; sessions?: UmamiPoint[] }>(
             config,
             '/pageviews',
-            { ...range, unit: window.unit, timezone: 'UTC' },
+            { startAt, endAt, unit: window.unit, timezone: 'UTC' },
             fetchImpl,
         ),
         ranking('path'),
@@ -201,7 +283,7 @@ export async function fetchAudienceMetrics(
     const previousValue = (name: keyof UmamiStats) => (hasPrevious ? readNumber(previous[name]) : null);
     const toEntries = (points: UmamiPoint[] | undefined) =>
         (points ?? []).map((point) => ({ date: String(point.x), value: Number(point.y) || 0 }));
-    const seriesWindow = window.start ? window : { ...window, start: new Date(startMs).toISOString() };
+    const { seriesWindow } = range;
     const previousVisits = previousValue('visits');
     return {
         configured: true,
@@ -218,9 +300,120 @@ export async function fetchAudienceMetrics(
         },
         visitorsSeries: buildSeries(toEntries(series.sessions), seriesWindow),
         pageviewsSeries: buildSeries(toEntries(series.pageviews), seriesWindow),
-        topPages: toRanking(pages),
-        referrers: toRanking(referrers),
-        countries: toRanking(countries, (code) => COUNTRY_NAMES?.of(code.toUpperCase()) ?? code),
-        devices: toRanking(devices, (device) => DEVICE_LABELS[device] ?? device),
+        topPages: toRanking(pages, undefined, rankingLimit),
+        referrers: toRanking(referrers, undefined, rankingLimit),
+        countries: toRanking(countries, countryLabel, rankingLimit),
+        devices: toRanking(devices, labelOf(DEVICE_LABELS), rankingLimit),
+    };
+}
+
+/** Thème d'une répartition, qui range les blocs de la page Audience. */
+export type AudienceBreakdownGroup = 'pages' | 'sources' | 'lieux' | 'technique' | 'evenements';
+
+/** Répartitions de la page Audience, dans l'ordre d'affichage : type de `/metrics` d'Umami 3 et titre. */
+export const AUDIENCE_BREAKDOWNS: readonly { type: string; title: string; group: AudienceBreakdownGroup }[] = [
+    { type: 'path', title: 'Pages les plus vues', group: 'pages' },
+    { type: 'entry', title: 'Pages d’entrée', group: 'pages' },
+    { type: 'exit', title: 'Pages de sortie', group: 'pages' },
+    { type: 'title', title: 'Titres de page', group: 'pages' },
+    { type: 'channel', title: 'Canaux', group: 'sources' },
+    { type: 'referrer', title: 'Sites référents', group: 'sources' },
+    { type: 'utmSource', title: 'Campagnes : source', group: 'sources' },
+    { type: 'utmMedium', title: 'Campagnes : support', group: 'sources' },
+    { type: 'utmCampaign', title: 'Campagnes : nom', group: 'sources' },
+    { type: 'country', title: 'Pays', group: 'lieux' },
+    { type: 'region', title: 'Régions', group: 'lieux' },
+    { type: 'city', title: 'Villes', group: 'lieux' },
+    { type: 'language', title: 'Langues', group: 'lieux' },
+    { type: 'device', title: 'Appareils', group: 'technique' },
+    { type: 'browser', title: 'Navigateurs', group: 'technique' },
+    { type: 'os', title: 'Systèmes', group: 'technique' },
+    { type: 'screen', title: 'Tailles d’écran', group: 'technique' },
+    { type: 'event', title: 'Événements', group: 'evenements' },
+];
+
+const BREAKDOWN_LABELS: Record<string, (value: string) => string> = {
+    channel: labelOf(CHANNEL_LABELS),
+    country: countryLabel,
+    language: languageLabel,
+    device: labelOf(DEVICE_LABELS),
+};
+
+/** Répartition de la page Audience ; `error` si Umami a refusé ce classement (les autres restent affichés). */
+export interface AudienceBreakdown {
+    type: string;
+    title: string;
+    group: AudienceBreakdownGroup;
+    items: RankingItem[];
+    error?: string;
+}
+
+export type AudienceReport =
+    | { configured: false; missingVariables: string[] }
+    | {
+          configured: true;
+          window: PeriodWindow;
+          /** Visiteurs des cinq dernières minutes (`null` si Umami ne répond pas sur ce point). */
+          activeVisitors: number | null;
+          overview: Extract<AudienceMetrics, { configured: true }>;
+          breakdowns: AudienceBreakdown[];
+      };
+
+/** Lignes par répartition sur la page Audience. */
+export const REPORT_RANKING_LIMIT = 20;
+
+/** Répartitions déjà lues par `fetchOverview`, pour ne pas les redemander. */
+const OVERVIEW_RANKINGS: Record<string, keyof Extract<AudienceMetrics, { configured: true }>> = {
+    path: 'topPages',
+    referrer: 'referrers',
+    country: 'countries',
+    device: 'devices',
+};
+
+/**
+ * Lit tout ce qu'affiche la page Audience : totaux et séries, visiteurs en ligne et chaque répartition.
+ *
+ * @param config - Configuration (`resolveUmamiConfig`).
+ * @param window - Période.
+ * @param fetchImpl - `fetch` (injectable pour les tests).
+ * @returns Le rapport ; une répartition refusée porte son erreur sans faire échouer le reste.
+ * @throws Si Umami refuse les totaux ou ne répond pas à temps.
+ */
+export async function fetchAudienceReport(
+    config: UmamiConfig,
+    window: PeriodWindow,
+    fetchImpl: Fetch = fetch,
+): Promise<Extract<AudienceReport, { configured: true }>> {
+    const range = await resolveRange(config, window, fetchImpl);
+    const extraTypes = AUDIENCE_BREAKDOWNS.filter(({ type }) => !(type in OVERVIEW_RANKINGS));
+    const [overview, active, extras] = await Promise.all([
+        fetchOverview(config, window, range, fetchImpl, REPORT_RANKING_LIMIT),
+        getJson<{ visitors?: unknown; x?: unknown }>(config, '/active', {}, fetchImpl).catch(() => null),
+        Promise.allSettled(
+            extraTypes.map(({ type }) => fetchRanking(config, range, type, REPORT_RANKING_LIMIT, fetchImpl)),
+        ),
+    ]);
+    const extraByType = new Map(extraTypes.map(({ type }, index) => [type, extras[index]]));
+    const breakdowns = AUDIENCE_BREAKDOWNS.map((breakdown): AudienceBreakdown => {
+        const overviewKey = OVERVIEW_RANKINGS[breakdown.type];
+        if (overviewKey) return { ...breakdown, items: overview[overviewKey] as RankingItem[] };
+        const result = extraByType.get(breakdown.type);
+        if (!result || result.status === 'rejected') {
+            const reason = result?.status === 'rejected' ? result.reason : null;
+            return { ...breakdown, items: [], error: reason instanceof Error ? reason.message : 'Umami muet' };
+        }
+        const emptyLabel = breakdown.type === 'channel' ? 'Accès direct' : '(inconnu)';
+        return {
+            ...breakdown,
+            items: toRanking(result.value, BREAKDOWN_LABELS[breakdown.type], REPORT_RANKING_LIMIT, emptyLabel),
+        };
+    });
+    return {
+        configured: true,
+        window,
+        // POURQUOI les deux formes : Umami 3 répond `{ visitors }`, Umami 2 répondait `{ x }`.
+        activeVisitors: active ? readNumber(active.visitors ?? active.x) : null,
+        overview,
+        breakdowns,
     };
 }

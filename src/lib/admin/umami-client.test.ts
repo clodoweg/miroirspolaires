@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resolvePeriodWindow } from './dashboard-period';
-import { fetchAudienceMetrics, resolveUmamiConfig, type UmamiConfig } from './umami-client';
+import {
+    AUDIENCE_BREAKDOWNS,
+    fetchAudienceMetrics,
+    fetchAudienceReport,
+    resolveUmamiConfig,
+    type UmamiConfig,
+} from './umami-client';
 
 const NOW = new Date('2026-12-10T12:00:00Z');
 const CONFIG: UmamiConfig = { apiUrl: 'https://stats.exemple.test', apiKey: 'umami_cle', websiteId: 'site-1' };
@@ -132,5 +138,46 @@ describe('fetchAudienceMetrics', () => {
         await expect(
             fetchAudienceMetrics(CONFIG, resolvePeriodWindow('30d', NOW), fetchMock as typeof fetch),
         ).rejects.toThrow('Umami répond 401 sur /stats');
+    });
+});
+
+describe('fetchAudienceReport', () => {
+    it('lit chaque répartition une seule fois, les visiteurs en ligne et nomme canaux et langues', async () => {
+        const fetchMock = umamiFetch({
+            '/active': { visitors: 3 },
+            '/metrics:channel': [
+                { x: 'organicSearch', y: 30 },
+                { x: 'direct', y: 20 },
+            ],
+            '/metrics:language': [{ x: 'fr-FR', y: 50 }],
+            '/metrics:browser': [{ x: '', y: 2 }],
+            '/metrics:event': [],
+        });
+        const report = await fetchAudienceReport(CONFIG, resolvePeriodWindow('7d', NOW), fetchMock as typeof fetch);
+        expect(report.activeVisitors).toBe(3);
+        expect(report.breakdowns.map((breakdown) => breakdown.type)).toEqual(
+            AUDIENCE_BREAKDOWNS.map((breakdown) => breakdown.type),
+        );
+        const byType = Object.fromEntries(report.breakdowns.map((breakdown) => [breakdown.type, breakdown]));
+        expect(byType.path.items).toEqual([{ label: '/', value: 90 }]);
+        expect(byType.channel.items.map((item) => item.label)).toEqual(['Moteurs de recherche', 'Accès direct']);
+        expect(byType.language.items[0].label).toBe('français (France)');
+        expect(byType.browser.items[0].label).toBe('(inconnu)');
+        expect(byType.event).toMatchObject({ items: [] });
+        expect(byType.event.error).toBeUndefined();
+        // POURQUOI : une répartition absente (404 du faux Umami) n'empêche pas les autres.
+        expect(byType.city.error).toBe('Umami répond 404 sur /metrics');
+        const metricTypes = fetchMock.mock.calls
+            .map(([input]) => new URL(String(input)))
+            .filter((url) => url.pathname.endsWith('/metrics'))
+            .map((url) => url.searchParams.get('type'));
+        expect(metricTypes).toHaveLength(new Set(metricTypes).size);
+        expect(fetchMock.mock.calls.every(([, options]) => !options?.method || options.method === 'GET')).toBe(true);
+    });
+
+    it('laisse les visiteurs en ligne vides si Umami ne répond pas sur ce point', async () => {
+        const report = await fetchAudienceReport(CONFIG, resolvePeriodWindow('24h', NOW), umamiFetch() as typeof fetch);
+        expect(report.activeVisitors).toBeNull();
+        expect(report.window.unit).toBe('hour');
     });
 });

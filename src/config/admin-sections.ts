@@ -84,6 +84,7 @@ export const STRIPE_DASHBOARD_LINK: AdminExternalLink = {
 
 export type AdminPageId =
     | 'dashboard'
+    | 'audience'
     | 'astrophotos'
     | 'astro-import'
     | 'astro-textes'
@@ -124,7 +125,7 @@ export const ADMIN_DASHBOARD: AdminPage = {
     availability: 'both',
 };
 
-/** Sections de la barre latérale, dans l'ordre d'usage (publier, vendre, contrôler, données, système). */
+/** Sections de la barre latérale, dans l'ordre d'usage (publier, vendre, contrôler, mesurer, données, système). */
 export const ADMIN_SECTIONS: AdminSection[] = [
     {
         id: 'publications',
@@ -264,6 +265,20 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 description: 'Dernier rapport Lighthouse et Core Web Vitals.',
                 availability: 'both',
                 legacyHrefs: ['/admin/lighthouse'],
+            },
+        ],
+    },
+    {
+        id: 'audience',
+        label: 'Audience',
+        pages: [
+            {
+                id: 'audience',
+                label: 'Statistiques',
+                href: '/admin/audience',
+                description:
+                    'Mesure d’audience Umami : visiteurs, pages, sources, pays, appareils et événements, par période.',
+                availability: 'both',
             },
         ],
     },
