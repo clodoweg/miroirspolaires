@@ -18,7 +18,7 @@ import type {
     ShopMetrics,
     SystemMetrics,
 } from '@/lib/admin/dashboard-metrics';
-import type { PeriodTotal, PeriodUnit, SeriesPoint } from '@/lib/admin/dashboard-period';
+import type { DashboardPeriod, PeriodTotal, PeriodUnit, SeriesPoint } from '@/lib/admin/dashboard-period';
 import type { RecentContent } from '@/lib/admin/dashboard';
 import { formatBytes } from '@/lib/admin/format-bytes';
 import { formatDate, formatDecimal, formatEuros, formatInteger, formatRelative, pluralize } from '@/lib/admin/formats';
@@ -38,8 +38,8 @@ import {
 import { ProgressList, RankingBars, ScoreRing, Sparkline, TimeBarChart } from './charts';
 
 export const formatHours = (value: number) => `${formatDecimal(value, value >= 100 ? 0 : 1)} h`;
-const formatPercent = (value: number) => `${formatDecimal(value * 100, 0)} %`;
-const formatDuration = (seconds: number) =>
+export const formatPercent = (value: number) => `${formatDecimal(value * 100, 0)} %`;
+export const formatDuration = (seconds: number) =>
     seconds >= 60
         ? `${Math.floor(seconds / 60)} min ${String(Math.round(seconds % 60)).padStart(2, '0')} s`
         : `${Math.round(seconds)} s`;
@@ -53,22 +53,25 @@ const sectionTitleClass = 'font-sans text-xs font-semibold tracking-wide text-mp
 export function DeltaText({
     total,
     unit,
+    period,
 }: {
     total: { value: number | null; previous: number | null };
     unit: PeriodUnit;
+    /** Période, quand le pas ne suffit pas à nommer la comparaison (7 ou 30 jours). */
+    period?: DashboardPeriod;
 }) {
     const delta = describeDelta(total);
     if (!delta) return null;
     const arrow = delta.direction === 'up' ? '▲' : delta.direction === 'down' ? '▼' : '';
     return (
-        <span className="text-xs text-mp-text-muted" title={describeComparison(unit)}>
+        <span className="text-xs text-mp-text-muted" title={describeComparison(unit, period)}>
             {arrow && (
                 <span aria-hidden="true" className="mr-0.5">
                     {arrow}
                 </span>
             )}
             <span className="text-mp-text-body">{delta.text}</span>
-            <span className="sr-only"> {describeComparison(unit)}</span>
+            <span className="sr-only"> {describeComparison(unit, period)}</span>
         </span>
     );
 }
@@ -454,7 +457,14 @@ export function AudienceCard({
 }) {
     const [measure, setMeasure] = useState<'visitors' | 'pageviews'>('visitors');
     return (
-        <DomainCard domain="audience" title="Audience" titleId="carte-audience" error={error}>
+        <DomainCard
+            domain="audience"
+            title="Audience"
+            titleId="carte-audience"
+            href="/admin/audience"
+            hrefLabel="Statistiques complètes"
+            error={error}
+        >
             {!metrics ? (
                 <p className="text-sm text-mp-text-muted">Lecture d’Umami…</p>
             ) : !metrics.configured ? (

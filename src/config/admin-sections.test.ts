@@ -78,11 +78,12 @@ describe('registre des pages de l’admin', () => {
 });
 
 describe('zones de l’admin', () => {
-    it('range les pages en Publications, Boutique, Qualité, Données astro et Système', () => {
+    it('range les pages en Publications, Boutique, Qualité, Audience, Données astro et Système', () => {
         expect(ADMIN_SECTIONS.map((section) => section.label)).toEqual([
             'Publications',
             'Boutique',
             'Qualité',
+            'Audience',
             'Données astro',
             'Système',
         ]);

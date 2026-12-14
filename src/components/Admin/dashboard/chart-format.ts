@@ -5,7 +5,7 @@
  * Responsabilité : la logique pure partagée par les cartes (`DashboardCards.tsx`) et les graphiques
  * (`charts.tsx`), testable sans rendu.
  */
-import type { PeriodUnit } from '@/lib/admin/dashboard-period';
+import type { DashboardPeriod, PeriodUnit } from '@/lib/admin/dashboard-period';
 import type { StatusTone } from '../ui/StatusBadge';
 
 /** Domaines des cartes. Chaque domaine garde la même teinte partout (icône, séries). */
@@ -30,6 +30,14 @@ export const DOMAIN_COLORS: Record<DashboardDomain, { fill: string; css: string 
 const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
 const longMonthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const hourFormat = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+const longHourFormat = new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+});
 const longDayFormat = new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric',
     month: 'long',
@@ -37,15 +45,21 @@ const longDayFormat = new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'UTC',
 });
 
+function formatHourKey(key: string, format: Intl.DateTimeFormat): string {
+    const date = new Date(`${key}:00:00Z`);
+    return Number.isNaN(date.getTime()) ? key : format.format(date);
+}
+
 /**
  * Libellé court d'une barre (axe horizontal).
  *
- * @param key - Clé `AAAA-MM-JJ`, `AAAA-MM` ou `AAAA`.
+ * @param key - Clé `AAAA-MM-JJTHH`, `AAAA-MM-JJ`, `AAAA-MM` ou `AAAA`.
  * @param unit - Pas des barres.
- * @returns « 11 nov. », « janv. » ou « 2026 ».
+ * @returns « 08:00 » (UTC), « 11 nov. », « janv. » ou « 2026 ».
  */
 export function formatBucketTick(key: string, unit: PeriodUnit): string {
     if (unit === 'year') return key;
+    if (unit === 'hour') return formatHourKey(key, hourFormat);
     const date = new Date(`${unit === 'month' ? `${key}-01` : key}T00:00:00Z`);
     if (Number.isNaN(date.getTime())) return key;
     return unit === 'month' ? monthFormat.format(date) : dayFormat.format(date);
@@ -56,10 +70,11 @@ export function formatBucketTick(key: string, unit: PeriodUnit): string {
  *
  * @param key - Clé de la barre.
  * @param unit - Pas des barres.
- * @returns « 11 novembre 2026 », « novembre 2026 » ou « 2026 ».
+ * @returns « 14 décembre à 08:00 » (UTC), « 11 novembre 2026 », « novembre 2026 » ou « 2026 ».
  */
 export function formatBucketLabel(key: string, unit: PeriodUnit): string {
     if (unit === 'year') return key;
+    if (unit === 'hour') return `${formatHourKey(key, longHourFormat)} UTC`;
     const date = new Date(`${unit === 'month' ? `${key}-01` : key}T00:00:00Z`);
     if (Number.isNaN(date.getTime())) return key;
     return unit === 'month' ? longMonthFormat.format(date) : longDayFormat.format(date);
@@ -92,9 +107,17 @@ export function describeDelta(total: { value: number | null; previous: number | 
     };
 }
 
-/** Libellé de la comparaison selon la période. */
-export function describeComparison(unit: PeriodUnit): string {
-    return unit === 'day' ? 'vs 30 jours précédents' : 'vs 12 mois précédents';
+/**
+ * Libellé de la comparaison selon la période.
+ *
+ * @param unit - Pas des barres (suffit pour les périodes du tableau de bord).
+ * @param period - Période, pour distinguer 7 et 30 jours (page Audience).
+ * @returns « vs 30 jours précédents »…
+ */
+export function describeComparison(unit: PeriodUnit, period?: DashboardPeriod): string {
+    if (unit === 'hour') return 'vs 24 heures précédentes';
+    if (unit === 'day') return period === '7d' ? 'vs 7 jours précédents' : 'vs 30 jours précédents';
+    return 'vs 12 mois précédents';
 }
 
 /**

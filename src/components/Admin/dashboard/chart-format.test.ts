@@ -18,6 +18,8 @@ describe('formatBucketTick et formatBucketLabel', () => {
         expect(formatBucketLabel('2026-11-05', 'day')).toBe('5 novembre 2026');
         expect(formatBucketLabel('2026-01', 'month')).toBe('janvier 2026');
         expect(formatBucketLabel('2024', 'year')).toBe('2024');
+        expect(formatBucketTick('2026-12-10T08', 'hour')).toBe('08:00');
+        expect(formatBucketLabel('2026-12-10T08', 'hour')).toBe('10 décembre à 08:00 UTC');
     });
 
     it('rend la clé telle quelle si elle ne se lit pas', () => {
