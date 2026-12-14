@@ -36,7 +36,12 @@ const { inputId = "newsletter-email", compact = false } = Astro.props;
             placeholder="prenom@exemple.fr"
             class="min-h-touch w-full flex-1 bg-transparent border-b border-mp-text-muted/30 focus:border-mp-accent outline-hidden py-2 transition-colors duration-300 text-mp-text-body"
         />
-        <PrimaryButton type="submit" label="S'abonner" class="min-h-touch shrink-0" />
+        <PrimaryButton
+            type="submit"
+            label="S'abonner"
+            class="min-h-touch shrink-0"
+            data-umami-event="inscription-lettre"
+        />
     </div>
     <div class="hidden" aria-hidden="true">
         <label for={`${inputId}-website`}>Ne pas remplir</label>
