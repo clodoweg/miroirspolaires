@@ -24,7 +24,7 @@ import Callout from './ui/Callout';
 import FilterBar from './ui/FilterBar';
 import HelpText from './ui/HelpText';
 import StatusBadge from './ui/StatusBadge';
-import { describeComparison } from './dashboard/chart-format';
+import { AUDIENCE_COLORS, describeComparison, type DashboardDomain } from './dashboard/chart-format';
 import { RankingBars, Sparkline, TimeBarChart } from './dashboard/charts';
 import { DeltaText, DomainCard, formatDuration, formatPercent } from './dashboard/DashboardCards';
 
@@ -62,6 +62,7 @@ function AudienceFigure({
     unit,
     period,
     series,
+    domain = AUDIENCE_COLORS.visitors,
 }: {
     label: string;
     value: ReactNode;
@@ -69,6 +70,7 @@ function AudienceFigure({
     unit: PeriodUnit;
     period: DashboardPeriod;
     series?: SeriesPoint[];
+    domain?: DashboardDomain;
 }) {
     return (
         <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-mp-border bg-mp-bg-secondary px-4 pt-3 pb-2">
@@ -79,7 +81,7 @@ function AudienceFigure({
             </dd>
             {series && (
                 <dd>
-                    <Sparkline points={series.map((point) => point.value)} domain="audience" className="h-8 w-full" />
+                    <Sparkline points={series.map((point) => point.value)} domain={domain} className="h-8 w-full" />
                 </dd>
             )}
         </div>
@@ -87,7 +89,15 @@ function AudienceFigure({
 }
 
 /** Une répartition, repliée à quelques lignes. */
-function Breakdown({ breakdown, empty }: { breakdown: AudienceBreakdown; empty?: string }) {
+function Breakdown({
+    breakdown,
+    empty,
+    domain,
+}: {
+    breakdown: AudienceBreakdown;
+    empty?: string;
+    domain: DashboardDomain;
+}) {
     const [isExpanded, setIsExpanded] = useState(false);
     const hidden = breakdown.items.length - VISIBLE_ROWS;
     return (
@@ -95,7 +105,7 @@ function Breakdown({ breakdown, empty }: { breakdown: AudienceBreakdown; empty?:
             <RankingBars
                 title={breakdown.title}
                 items={isExpanded ? breakdown.items : breakdown.items.slice(0, VISIBLE_ROWS)}
-                domain="audience"
+                domain={domain}
                 empty={breakdown.error ? `Indisponible : ${breakdown.error}` : (empty ?? 'Rien sur la période.')}
             />
             {hidden > 0 && (
@@ -258,6 +268,7 @@ export default function AudiencePanel() {
                             unit={unit}
                             period={shownPeriod}
                             series={overview.pageviewsSeries}
+                            domain={AUDIENCE_COLORS.pageviews}
                         />
                         <AudienceFigure
                             label="Pages par visite"
@@ -296,7 +307,7 @@ export default function AudiencePanel() {
                                     {
                                         id: 'visitors',
                                         label: 'Visiteurs',
-                                        domain: 'audience',
+                                        domain: AUDIENCE_COLORS.visitors,
                                         points: overview.visitorsSeries,
                                     },
                                 ]}
@@ -309,7 +320,7 @@ export default function AudiencePanel() {
                                     {
                                         id: 'pageviews',
                                         label: 'Pages vues',
-                                        domain: 'audience',
+                                        domain: AUDIENCE_COLORS.pageviews,
                                         points: overview.pageviewsSeries,
                                     },
                                 ]}
@@ -323,7 +334,7 @@ export default function AudiencePanel() {
                         return (
                             <DomainCard
                                 key={group.id}
-                                domain="audience"
+                                domain={AUDIENCE_COLORS[group.id]}
                                 title={group.title}
                                 titleId={`audience-${group.id}`}
                             >
@@ -331,7 +342,12 @@ export default function AudiencePanel() {
                                     className={`grid gap-6 ${breakdowns.length > 1 ? 'sm:grid-cols-2 xl:grid-cols-4' : ''}`}
                                 >
                                     {breakdowns.map((breakdown) => (
-                                        <Breakdown key={breakdown.type} breakdown={breakdown} empty={group.empty} />
+                                        <Breakdown
+                                            key={breakdown.type}
+                                            breakdown={breakdown}
+                                            empty={group.empty}
+                                            domain={AUDIENCE_COLORS[group.id]}
+                                        />
                                     ))}
                                 </div>
                             </DomainCard>
