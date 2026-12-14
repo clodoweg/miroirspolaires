@@ -125,7 +125,7 @@ export const ADMIN_DASHBOARD: AdminPage = {
     availability: 'both',
 };
 
-/** Sections de la barre latérale, dans l'ordre d'usage (publier, vendre, contrôler, mesurer, données, système). */
+/** Sections de la barre latérale, dans l'ordre d'usage (publier, vendre, contrôler, données, système). */
 export const ADMIN_SECTIONS: AdminSection[] = [
     {
         id: 'publications',
@@ -266,12 +266,6 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 availability: 'both',
                 legacyHrefs: ['/admin/lighthouse'],
             },
-        ],
-    },
-    {
-        id: 'audience',
-        label: 'Audience',
-        pages: [
             {
                 id: 'audience',
                 label: 'Statistiques',
