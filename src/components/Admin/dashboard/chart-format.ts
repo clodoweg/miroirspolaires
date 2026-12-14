@@ -27,6 +27,22 @@ export const DOMAIN_COLORS: Record<DashboardDomain, { fill: string; css: string 
     system: { fill: 'bg-mp-text-muted', css: 'var(--color-mp-text-muted)' },
 };
 
+/**
+ * Teintes des graphiques d'audience (carte du tableau de bord et page Statistiques), pour ne pas tout peindre en rose.
+ *
+ * POURQUOI les teintes de domaine : déjà validées pour le daltonisme dans les deux thèmes ; elles servent ici de
+ * palette par sujet (les pages vues et les pages partagent le violet).
+ */
+export const AUDIENCE_COLORS = {
+    visitors: 'audience',
+    pageviews: 'blog',
+    pages: 'blog',
+    sources: 'voyages',
+    lieux: 'shop',
+    technique: 'astro',
+    evenements: 'newsletter',
+} as const satisfies Record<string, DashboardDomain>;
+
 const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
 const longMonthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });

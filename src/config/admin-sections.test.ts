@@ -78,17 +78,17 @@ describe('registre des pages de l’admin', () => {
 });
 
 describe('zones de l’admin', () => {
-    it('range les pages en Publications, Boutique, Qualité, Audience, Données astro et Système', () => {
+    it('range les pages en Publications, Boutique, Qualité, Données astro et Système', () => {
         expect(ADMIN_SECTIONS.map((section) => section.label)).toEqual([
             'Publications',
             'Boutique',
             'Qualité',
-            'Audience',
             'Données astro',
             'Système',
         ]);
         expect(getAdminSectionOf('newsletter')?.id).toBe('publications');
         expect(getAdminSectionOf('publication')?.id).toBe('systeme');
+        expect(getAdminSectionOf('audience')?.id).toBe('qualite');
     });
 
     it('regroupe chaque groupe de pages en une seule entrée de la barre latérale', () => {

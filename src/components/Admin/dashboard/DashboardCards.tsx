@@ -27,6 +27,7 @@ import ConfigurationNotice from '../ConfigurationNotice';
 import Callout from '../ui/Callout';
 import StatusBadge from '../ui/StatusBadge';
 import {
+    AUDIENCE_COLORS,
     backupTone,
     describeComparison,
     describeDelta,
@@ -522,16 +523,20 @@ export function AudienceCard({
                             {
                                 id: measure,
                                 label: measure === 'visitors' ? 'Visiteurs' : 'Pages vues',
-                                domain: 'audience',
+                                domain: AUDIENCE_COLORS[measure],
                                 points: measure === 'visitors' ? metrics.visitorsSeries : metrics.pageviewsSeries,
                             },
                         ]}
                     />
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <RankingBars title="Pages les plus vues" items={metrics.topPages} domain="audience" />
-                        <RankingBars title="Sources" items={metrics.referrers} domain="audience" />
-                        <RankingBars title="Pays" items={metrics.countries} domain="audience" />
-                        <RankingBars title="Appareils" items={metrics.devices} domain="audience" />
+                        <RankingBars
+                            title="Pages les plus vues"
+                            items={metrics.topPages}
+                            domain={AUDIENCE_COLORS.pages}
+                        />
+                        <RankingBars title="Sources" items={metrics.referrers} domain={AUDIENCE_COLORS.sources} />
+                        <RankingBars title="Pays" items={metrics.countries} domain={AUDIENCE_COLORS.lieux} />
+                        <RankingBars title="Appareils" items={metrics.devices} domain={AUDIENCE_COLORS.technique} />
                     </div>
                 </>
             )}
