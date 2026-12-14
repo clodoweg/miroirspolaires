@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    AUDIENCE_PERIODS,
     buildSeries,
     isWithin,
     isWithinPrevious,
@@ -20,6 +21,12 @@ describe('parseDashboardPeriod', () => {
         expect(parseDashboardPeriod('7d')).toBe('12m');
         expect(parseDashboardPeriod(null)).toBe('12m');
     });
+
+    it('accepte les périodes de la page Audience quand elle les propose', () => {
+        expect(parseDashboardPeriod('7d', AUDIENCE_PERIODS, '30d')).toBe('7d');
+        expect(parseDashboardPeriod('24h', AUDIENCE_PERIODS, '30d')).toBe('24h');
+        expect(parseDashboardPeriod('3j', AUDIENCE_PERIODS, '30d')).toBe('30d');
+    });
 });
 
 describe('resolvePeriodWindow', () => {
@@ -30,6 +37,28 @@ describe('resolvePeriodWindow', () => {
         expect(window.previousStart).toBe('2026-10-12T00:00:00.000Z');
         expect(window.previousEnd).toBe(window.start);
         expect(listBucketKeys(window)).toHaveLength(30);
+    });
+
+    it('24 heures : par heure, l’heure en cours comprise', () => {
+        const window = resolvePeriodWindow('24h', new Date('2026-12-10T12:34:00Z'));
+        expect(window.unit).toBe('hour');
+        expect(window.start).toBe('2026-12-09T13:00:00.000Z');
+        expect(window.previousStart).toBe('2026-12-08T13:00:00.000Z');
+        const keys = listBucketKeys(window);
+        expect(keys).toHaveLength(24);
+        expect([keys[0], keys.at(-1)]).toEqual(['2026-12-09T13', '2026-12-10T12']);
+        // POURQUOI : Umami écrit les heures avec une espace.
+        expect(buildSeries([{ date: '2026-12-10 12:00:00', value: 3 }], window).at(-1)).toEqual({
+            key: '2026-12-10T12',
+            value: 3,
+        });
+    });
+
+    it('7 jours : par jour, aujourd’hui compris', () => {
+        const window = resolvePeriodWindow('7d', NOW);
+        expect(window.start).toBe('2026-12-04T00:00:00.000Z');
+        expect(window.previousStart).toBe('2026-11-27T00:00:00.000Z');
+        expect(listBucketKeys(window)).toHaveLength(7);
     });
 
     it('12 mois : par mois, le mois en cours compris', () => {
