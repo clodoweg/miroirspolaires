@@ -63,13 +63,7 @@ const metrics: DashboardMetrics = {
         hours: { value: 62.5, previous: 40 },
         photosSeries: series([4, 5, 5]),
         hoursSeries: series([20, 20, 22.5]),
-        byType: [{ label: 'Nébuleuse', value: 8 }],
-        byBand: [{ label: 'Hα', value: 30 }],
         narrowbandShare: 0.6,
-        telescopes: [{ label: 'Lunette 80 mm', value: 10 }],
-        cameras: [{ label: 'Caméra mono', value: 10 }],
-        locations: [{ label: 'Jardin', value: 10 }],
-        constellations: [{ label: 'Cygne', value: 3 }],
         completeness: [{ id: 'alt', label: 'Texte alternatif', done: 70, total: 80 }],
     },
     publications: {
