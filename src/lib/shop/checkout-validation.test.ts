@@ -85,6 +85,12 @@ describe('getVisitorPostCode', () => {
         expect(getVisitorPostCode(headersOf('FR', '69003'))).toBe('69003');
     });
 
+    it('remplace le code générique de Paris, Lyon ou Marseille par celui du 1er arrondissement', () => {
+        expect(getVisitorPostCode(headersOf('FR', '75000'))).toBe('75001');
+        expect(getVisitorPostCode(headersOf('FR', '69000'))).toBe('69001');
+        expect(getVisitorPostCode(headersOf('FR', '13000'))).toBe('13001');
+    });
+
     it('ignore un visiteur hors de France, un code invalide ou un en-tête absent', () => {
         expect(getVisitorPostCode(headersOf('BE', '1000'))).toBeNull();
         expect(getVisitorPostCode(headersOf('FR', '75<x>'))).toBeNull();
