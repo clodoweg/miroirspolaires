@@ -20,6 +20,7 @@ import {
     isPreorderOpeningSoon,
 } from "@/lib/shop/inventory";
 import { ShieldCheck } from "lucide-react";
+import { getVisitorPostCode } from "@/lib/shop/checkout-validation";
 import { getPageSeo } from "@/config/page-seo";
 
 export const prerender = false;
@@ -32,6 +33,7 @@ if (!isBoutiqueEnabled()) {
 
 const book = SHOP_CONFIG.book;
 const brandId = import.meta.env.PUBLIC_MONDIAL_RELAY_BRAND_ID || "BDTEST13";
+const visitorPostCode = getVisitorPostCode(Astro.request.headers);
 const coverImage = book.images.find((img) => img.isCover) || book.images[0];
 const { photographer, illustrator } = book.credits;
 const pageCount = parseInt(book.specs.find((spec) => spec.label === "Pagination")?.value ?? "", 10);
@@ -146,7 +148,12 @@ const pageSeo = getPageSeo("/boutique/parmi-les-etoiles");
             <!-- Colonne Droite : Bloc de Commande Interactif & Rassurance (5 col) -->
             <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
                 <!-- Composant React interactif de commande -->
-                <BookPurchaseCard client:idle brandId={brandId} availability={availability} />
+                <BookPurchaseCard
+                    client:idle
+                    brandId={brandId}
+                    availability={availability}
+                    defaultPostCode={visitorPostCode}
+                />
 
                 <!-- Encadré d'engagement & rassurance -->
                 <div class="p-5 rounded-2xl border border-mp-border-hover bg-mp-bg-secondary/70 text-xs space-y-3.5">

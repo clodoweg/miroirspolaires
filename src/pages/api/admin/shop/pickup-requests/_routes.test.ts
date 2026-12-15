@@ -32,10 +32,10 @@ function list(query = '', shopMode?: string) {
     return { locals: GRANTED, cookies: cookieJar(shopMode), url } as unknown as Parameters<typeof GET>[0];
 }
 
-function post(action: unknown, id = ID, locals: App.Locals = GRANTED) {
+function post(action: unknown, id = ID, locals: App.Locals = GRANTED, note?: unknown) {
     const request = new Request(`http://localhost/api/admin/shop/pickup-requests/${id}`, {
         method: 'POST',
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, note }),
     });
     return POST({ request, params: { id }, locals } as unknown as Parameters<typeof POST>[0]);
 }
@@ -92,6 +92,21 @@ describe('API admin des remises en main propre', () => {
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ request: APPROVED, emailSent: true });
         expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.stringMatching(/^https:\/\//));
+        expect(store.approvePickupRequest).toHaveBeenCalledWith(ID, expect.any(Date), undefined, '');
+    });
+
+    it('enregistre le message libre de l’auteur avec la demande, et refuse un message trop long', async () => {
+        store.getPickupRequest.mockResolvedValue(PENDING);
+        store.approvePickupRequest.mockResolvedValue(APPROVED);
+        await post('approve', ID, GRANTED, 'Rendez-vous samedi au club.');
+        expect(store.approvePickupRequest).toHaveBeenCalledWith(
+            ID,
+            expect.any(Date),
+            undefined,
+            'Rendez-vous samedi au club.',
+        );
+        expect((await post('approve', ID, GRANTED, 'x'.repeat(2001))).status).toBe(400);
+        expect((await post('approve', ID, GRANTED, 42)).status).toBe(400);
     });
 
     it('renvoie vers le site de test d’où vient la demande', async () => {

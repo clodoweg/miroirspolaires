@@ -83,6 +83,7 @@ describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
         expect((await getPickupRequest(created.id, database))?.siteUrl).toBe('http://localhost:4321');
         const publicRequest = await createPickupRequest(INPUT, NOW, database);
         expect((await getPickupRequest(publicRequest.id, database))?.siteUrl).toBeNull();
+        expect((await approvePickupRequest(publicRequest.id, NOW, database, 'Merci !'))?.authorNote).toBe('Merci !');
     });
 
     it('crée, liste puis accepte une demande avec un code valable 30 jours', async () => {
@@ -91,8 +92,10 @@ describe('cycle de vie d’une demande (SQL réel, base en mémoire)', () => {
         expect(created.status).toBe('pending');
         expect(await listPickupRequests('live', 10, database)).toEqual([created]);
 
-        const approved = await approvePickupRequest(created.id, NOW, database);
+        const approved = await approvePickupRequest(created.id, NOW, database, '  Samedi au club.  ');
         expect(approved?.status).toBe('approved');
+        expect(approved?.authorNote).toBe('Samedi au club.');
+        expect(created.authorNote).toBeNull();
         expect(normalizePickupCode(approved?.code)).toBe(approved?.code);
         expect(new Date(approved!.expiresAt!).getTime() - NOW.getTime()).toBe(PICKUP_CODE_VALIDITY_DAYS * 86_400_000);
         // POURQUOI : une seconde acceptation ne doit pas changer le code déjà envoyé.

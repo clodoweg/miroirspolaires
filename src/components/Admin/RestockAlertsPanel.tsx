@@ -14,7 +14,6 @@ import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
-import EffectHint from './ui/EffectHint';
 import StatTile from './ui/StatTile';
 import { formatDateTime, formatInteger, formatRelative, pluralize } from '@/lib/admin/formats';
 import type { ShopMode } from '@/lib/shop/shop-mode';
@@ -199,12 +198,6 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
                                 highlight={alerts.length > 0}
                             />
                         </div>
-                        <EffectHint
-                            effects={[
-                                '« Prévenir tout le monde » : un e-mail chacun (Resend)',
-                                'puis adresses effacées',
-                            ]}
-                        />
                     </section>
                     <DataTable
                         caption="Personnes inscrites à l’alerte de retour en stock"

@@ -94,6 +94,7 @@ WARNING: le dépôt GitHub est public et son historique est permanent (une suppr
 
 ## Pour aller plus loin
 
+- `README.md` est la vitrine publique du site (images dans `docs/readme/`) : pas de consigne technique. Installation, variables d'environnement, scripts de maintenance et CI sont dans `docs/developpement.md`.
 - `docs/conception-boutique.md` : conception de la boutique (Stripe Checkout, Mondial Relay).
 - `docs/admin-distant.md` : admin sur la Preview de `dev` (GitHub App, variables, phases à venir).
 - `docs/notion.md` : bases de suivi Notion (contenu, boutique, journal de l'admin) tenues à jour par `scripts/notion/sync-notion.mjs` et `notion-sync.yml`.

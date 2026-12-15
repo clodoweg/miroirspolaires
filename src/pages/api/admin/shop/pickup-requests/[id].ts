@@ -1,9 +1,10 @@
 /**
  * POST /api/admin/shop/pickup-requests/:id : décision sur une demande de remise en main propre.
- * Body JSON `{ action }` :
- * - `approve` : tire un code (valable `PICKUP_CODE_VALIDITY_DAYS` jours) et l'envoie à l'acheteur ;
+ * Body JSON `{ action, note? }` :
+ * - `approve` : tire un code (valable `PICKUP_CODE_VALIDITY_DAYS` jours) et l'envoie à l'acheteur, avec le message
+ *   libre `note` de l'auteur s'il est fourni (`MAX_NOTE_LENGTH` caractères au plus, gardé avec la demande) ;
  * - `reject` : refuse une demande en attente ; `revoke` : annule un code accepté et pas encore utilisé ;
- * - `resend` : renvoie le code d'une demande acceptée.
+ * - `resend` : renvoie le code d'une demande acceptée, avec le message gardé.
  *
  * Réponse : `{ request, emailSent }`. 409 si le statut de la demande ne permet pas l'action.
  *
@@ -25,6 +26,7 @@ const ACTIONS = ['approve', 'reject', 'revoke', 'resend'] as const;
 type PickupAction = (typeof ACTIONS)[number];
 const ID_PATTERN = /^[0-9a-f-]{36}$/;
 const FALLBACK_SITE_URL = 'https://www.miroirspolaires.fr';
+const MAX_NOTE_LENGTH = 2000;
 
 export const POST: APIRoute = async ({ locals, params, request }) => {
     const blocked = requireAdmin(locals);
@@ -32,10 +34,14 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
 
     const id = params.id ?? '';
     if (!ID_PATTERN.test(id)) return jsonResponse({ error: 'Identifiant invalide.' }, 400);
-    const body = (await request.json().catch(() => null)) as { action?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { action?: unknown; note?: unknown } | null;
     const action = body?.action;
     if (typeof action !== 'string' || !ACTIONS.includes(action as PickupAction)) {
         return jsonResponse({ error: 'Action inconnue.' }, 400);
+    }
+    const note = body?.note ?? '';
+    if (typeof note !== 'string' || note.length > MAX_NOTE_LENGTH) {
+        return jsonResponse({ error: `Message limité à ${MAX_NOTE_LENGTH} caractères.` }, 400);
     }
     if (!(await resolvePickupDatabase())) {
         return jsonResponse({ error: 'Turso n’est pas configuré sur ce déploiement.' }, 503);
@@ -48,7 +54,7 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
 
         let updated = current;
         if (action === 'approve') {
-            updated = (await approvePickupRequest(id, now)) ?? current;
+            updated = (await approvePickupRequest(id, now, undefined, note)) ?? current;
             if (updated === current) return jsonResponse({ error: 'Cette demande n’est plus en attente.' }, 409);
         } else if (action === 'reject' || action === 'revoke') {
             const expected = action === 'reject' ? 'pending' : 'approved';

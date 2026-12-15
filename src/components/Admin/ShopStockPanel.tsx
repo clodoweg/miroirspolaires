@@ -14,7 +14,6 @@ import { useToast } from './Toast';
 import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
-import EffectHint from './ui/EffectHint';
 import StatTile from './ui/StatTile';
 import { formatDateTime, formatInteger, formatMonth, pluralize } from '@/lib/admin/formats';
 import type { ManualMovementKind, PreorderSettings, StockMovement, StockSummary } from '@/lib/shop/inventory';
@@ -37,8 +36,8 @@ const KIND_LABELS: Record<StockMovement['kind'], string> = {
     cancel: 'Commande annulée',
 };
 
-const FORM_KINDS: { value: ManualMovementKind; label: string; help: string }[] = [
-    { value: 'restock', label: 'Arrivée de livres', help: 'Exemplaires reçus de l’imprimeur.' },
+const FORM_KINDS: { value: ManualMovementKind; label: string; help?: string }[] = [
+    { value: 'restock', label: 'Arrivée de livres' },
     { value: 'gift', label: 'Don', help: 'Exemplaire offert : il sort du stock.' },
     { value: 'return', label: 'Retour', help: 'Exemplaire revenu (rétractation, colis non retiré).' },
     {
@@ -313,13 +312,6 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                                 Enregistrer
                             </AdminButton>
                         </div>
-                        <EffectHint
-                            effects={[
-                                'Turso',
-                                mode === 'live' ? 'page du livre en production' : 'données de test',
-                                'détails dans le mode d’emploi',
-                            ]}
-                        />
                     </section>
 
                     <form
@@ -390,14 +382,7 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                                 Enregistrer
                             </AdminButton>
                         </div>
-                        {selectedKind && <p className="text-xs text-mp-text-muted">{selectedKind.help}</p>}
-                        <EffectHint
-                            effects={[
-                                'Turso',
-                                mode === 'live' ? 'stock affiché en production' : 'données de test',
-                                'se corrige par une correction, jamais en effaçant',
-                            ]}
-                        />
+                        {selectedKind?.help && <p className="text-xs text-mp-text-muted">{selectedKind.help}</p>}
                     </form>
                 </div>
             )}

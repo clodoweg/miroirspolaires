@@ -60,6 +60,7 @@ const APPROVED = {
     stripeSessionId: null as string | null,
     usedAt: null,
     siteUrl: null,
+    authorNote: null,
 };
 
 function callRoute(body: unknown) {

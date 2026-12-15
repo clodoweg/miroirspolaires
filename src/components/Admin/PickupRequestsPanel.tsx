@@ -3,7 +3,8 @@
  *
  * Responsabilité : lister les demandes lues dans Turso (`GET /api/admin/shop/pickup-requests`) pour le jeu de données
  * choisi dans la barre du haut (ventes réelles ou paiements de test, `AdminShopModeSwitch`), les filtrer par statut
- * dans un tableau, et, depuis le tiroir de détail, les accepter (code tiré et envoyé à l'acheteur), refuser, révoquer ou renvoyer le code
+ * dans un tableau, et, depuis le tiroir de détail, les accepter (code tiré et envoyé à l'acheteur, avec un message libre
+ * facultatif), refuser, révoquer ou renvoyer le code
  * (`POST /api/admin/shop/pickup-requests/:id`). Signale aussi la configuration e-mail manquante.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -16,7 +17,6 @@ import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
-import EffectHint from './ui/EffectHint';
 import FilterTabs from './ui/FilterTabs';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import { formatDateTime, formatRelative } from '@/lib/admin/formats';
@@ -98,6 +98,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
     const [busyId, setBusyId] = useState<string | null>(null);
     const [mode, setMode] = useState<ShopMode | null>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [approvalNote, setApprovalNote] = useState('');
 
     const applyResult = useCallback((result: LoadResult) => {
         if ('error' in result) {
@@ -167,7 +168,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
             const response = await fetch(`/api/admin/shop/pickup-requests/${request.id}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action }),
+                body: JSON.stringify(action === 'approve' ? { action, note: approvalNote } : { action }),
             });
             const body = (await response.json().catch(() => ({}))) as {
                 request?: PickupRequest;
@@ -177,6 +178,7 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
             if (!response.ok || !body.request) throw new Error(body.error ?? `HTTP ${response.status}`);
             const updated = body.request;
             setRequests((list) => (list ?? []).map((item) => (item.id === updated.id ? updated : item)));
+            if (action === 'approve') setApprovalNote('');
             if (updated.status === 'approved') {
                 if (body.emailSent) toast.success(`Code ${updated.code} envoyé à ${updated.email}.`);
                 else
@@ -270,7 +272,10 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         columns={columns}
                         rows={visible}
                         getRowId={(request) => request.id}
-                        onRowSelect={(request) => setSelectedId(request.id)}
+                        onRowSelect={(request) => {
+                            if (request.id !== selectedId) setApprovalNote('');
+                            setSelectedId(request.id);
+                        }}
                         selectedId={selectedId}
                         rowLabel={(request) => `Ouvrir la demande de ${request.name}`}
                         empty="Aucune demande dans cet onglet."
@@ -305,6 +310,12 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                                 <dd className="whitespace-pre-line">{selected.message}</dd>
                             </>
                         )}
+                        {selected.authorNote && (
+                            <>
+                                <dt className="text-mp-text-muted">Ton message</dt>
+                                <dd className="whitespace-pre-line">{selected.authorNote}</dd>
+                            </>
+                        )}
                         {selected.code && (
                             <>
                                 <dt className="text-mp-text-muted">Code</dt>
@@ -334,6 +345,17 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
             return (
                 <div className="flex flex-col gap-4">
                     <div className="flex flex-col gap-2">
+                        <label className="flex flex-col gap-1 text-sm">
+                            <span className="text-mp-text-muted">Message à la personne (facultatif)</span>
+                            <textarea
+                                value={approvalNote}
+                                onChange={(event) => setApprovalNote(event.target.value)}
+                                rows={3}
+                                maxLength={2000}
+                                placeholder="ex. Je serai au club d’astronomie samedi, on peut se retrouver là-bas."
+                                className="admin-input field-sizing-content min-h-16 w-full text-sm tracking-normal normal-case"
+                            />
+                        </label>
                         <AdminButton
                             variant="primary"
                             disabled={busyId !== null}
@@ -341,7 +363,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         >
                             Accepter et envoyer le code
                         </AdminButton>
-                        <EffectHint effects={['Turso', 'e-mail à la personne', 'code valable 30 jours']} />
                     </div>
                     <div className="flex flex-col gap-2 border-t border-mp-border pt-4">
                         <AdminButton
@@ -351,7 +372,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         >
                             Refuser…
                         </AdminButton>
-                        <EffectHint effects={['Turso', 'aucun e-mail']} />
                     </div>
                 </div>
             );
@@ -363,7 +383,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         <AdminButton disabled={busyId !== null} onClick={() => void runAction(request, 'resend')}>
                             Renvoyer le code
                         </AdminButton>
-                        <EffectHint effects={['e-mail à la personne']} />
                     </div>
                     <div className="flex flex-col gap-2 border-t border-mp-border pt-4">
                         <AdminButton
@@ -373,9 +392,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         >
                             Révoquer le code…
                         </AdminButton>
-                        <EffectHint
-                            effects={['Turso', 'le code ne sert plus', 'un paiement déjà ouvert reste payable']}
-                        />
                     </div>
                 </div>
             );

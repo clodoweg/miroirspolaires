@@ -22,7 +22,7 @@ import {
     Truck,
 } from 'lucide-react';
 import { LOW_STOCK_THRESHOLD, SHOP_CONFIG, type BookAvailability, type ShippingCarrier } from '../../config/shop';
-import { MondialRelayModal, type RelayPoint } from './MondialRelayModal';
+import { MondialRelayModal, preloadRelayPicker, type RelayPoint } from './MondialRelayModal';
 import { PickupCodeSection } from './PickupCodeSection';
 import { RestockAlertForm } from './RestockAlertForm';
 
@@ -30,11 +30,17 @@ interface BookPurchaseCardProps {
     brandId?: string;
     /** Stock et précommande ; `null` si Turso n'a pas répondu (le serveur tranchera au paiement). */
     availability?: BookAvailability | null;
+    /** Code postal déduit de l'IP du visiteur, pour centrer d'office le choix du point relais. */
+    defaultPostCode?: string | null;
 }
 
 const MAX_QUANTITY = 10;
 
-export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'BDTEST13', availability = null }) => {
+export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({
+    brandId = 'BDTEST13',
+    availability = null,
+    defaultPostCode = null,
+}) => {
     const activeCarriers = SHOP_CONFIG.shippingCarriers.filter((c) => c.enabled);
     const [selectedCarrierId, setSelectedCarrierId] = useState<string>(activeCarriers[0]?.id ?? 'mondial_relay');
     const [quantity, setQuantity] = useState<number>(1);
@@ -290,6 +296,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                                                     <button
                                                         type="button"
                                                         onClick={() => setIsModalOpen(true)}
+                                                        onPointerEnter={preloadRelayPicker}
+                                                        onFocus={preloadRelayPicker}
+                                                        onTouchStart={preloadRelayPicker}
                                                         className="shrink-0 text-[11px] text-mp-accent hover:underline"
                                                     >
                                                         Modifier
@@ -299,6 +308,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                                                 <button
                                                     type="button"
                                                     onClick={() => setIsModalOpen(true)}
+                                                    onPointerEnter={preloadRelayPicker}
+                                                    onFocus={preloadRelayPicker}
+                                                    onTouchStart={preloadRelayPicker}
                                                     className="flex w-full items-center justify-center gap-2 rounded-lg border border-mp-accent/40 bg-mp-accent/20 px-4 py-2.5 text-xs font-semibold tracking-wider text-mp-accent uppercase shadow-xs transition-all hover:bg-mp-accent/30"
                                                 >
                                                     <MapPin className="h-4 w-4" />
@@ -423,6 +435,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     setErrorMessage(null);
                 }}
                 currentRelay={selectedRelay}
+                defaultPostCode={defaultPostCode}
                 brandId={brandId}
             />
         </div>

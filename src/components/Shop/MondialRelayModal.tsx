@@ -22,11 +22,77 @@ export interface RelayPoint {
     country: string;
 }
 
+const JQUERY_URL = 'https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js';
+const WIDGET_URL =
+    'https://widget.mondialrelay.com/parcelshop-picker/jquery.plugin.mondialrelay.parcelshoppicker.min.js';
+
+// POURQUOI : promesses partagées au niveau du module, pour que le préchargement (survol du bouton) et
+// l'ouverture de la modale réutilisent le même chargement au lieu de recommencer.
+let widgetScriptsRequest: Promise<void> | null = null;
+let positionRequest: Promise<boolean> | null = null;
+
+function loadScript(src: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error(`Erreur de chargement ${src}`));
+        document.head.appendChild(script);
+    });
+}
+
+/** Charge jQuery puis le plugin Mondial Relay, une seule fois par page (nouvel essai après un échec). */
+function loadWidgetScripts(): Promise<void> {
+    widgetScriptsRequest ??= (async () => {
+        if (!(window as any).jQuery) await loadScript(JQUERY_URL);
+        if (!(window as any).$?.fn?.MR_ParcelShopPicker) await loadScript(WIDGET_URL);
+    })().catch((error: unknown) => {
+        widgetScriptsRequest = null;
+        throw error;
+    });
+    return widgetScriptsRequest;
+}
+
+/** Demande la position au navigateur ; une demande en cours est partagée. Résout `true` si elle est obtenue. */
+function requestBrowserPosition(): Promise<boolean> {
+    positionRequest ??= new Promise<boolean>((resolve) => {
+        // POURQUOI : `navigator.geolocation` manque hors HTTPS et dans certains environnements de test.
+        if (!navigator.geolocation) return resolve(false);
+        navigator.geolocation.getCurrentPosition(
+            () => resolve(true),
+            () => resolve(false),
+            { maximumAge: 120000, timeout: 10000 },
+        );
+    }).finally(() => {
+        positionRequest = null;
+    });
+    return positionRequest;
+}
+
+/**
+ * Prépare le choix du point relais avant le clic (survol, focus ou toucher du bouton) : charge le widget
+ * et, si le visiteur a déjà autorisé la géolocalisation, obtient sa position sans rien lui demander.
+ */
+export function preloadRelayPicker(): void {
+    loadWidgetScripts().catch(() => undefined);
+    // POURQUOI : seulement si l'autorisation est déjà accordée ; sinon la fenêtre du navigateur s'ouvrirait
+    // au simple survol du bouton.
+    navigator.permissions
+        ?.query({ name: 'geolocation' })
+        .then((status) => {
+            if (status.state === 'granted') void requestBrowserPosition();
+        })
+        .catch(() => undefined);
+}
+
 interface MondialRelayModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSelectRelay: (relay: RelayPoint) => void;
     currentRelay?: RelayPoint | null;
+    /** Code postal déduit de l'IP du visiteur ; Paris (75001) à défaut. */
+    defaultPostCode?: string | null;
     brandId?: string;
 }
 
@@ -35,9 +101,9 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
     onClose,
     onSelectRelay,
     currentRelay,
+    defaultPostCode,
     brandId = 'BDTEST13',
 }) => {
-    const [postalCode] = useState('');
     const [isWidgetLoaded, setIsWidgetLoaded] = useState(false);
     const [loadError, setLoadError] = useState(false);
     const [manualName, setManualName] = useState('');
@@ -45,6 +111,8 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
     const [manualZip, setManualZip] = useState('');
     const [manualCity, setManualCity] = useState('');
     const widgetContainerRef = useRef<HTMLDivElement>(null);
+    // Position du navigateur accordée (true) ou non (false), demandée dès l'ouverture de la modale.
+    const positionRequestRef = useRef<Promise<boolean> | null>(null);
 
     // Empêcher le défilement de l'arrière-plan lorsque la modale est ouverte
     useEffect(() => {
@@ -58,54 +126,35 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         };
     }, [isOpen]);
 
+    // POURQUOI : la position (fenêtre d'autorisation, puis plusieurs secondes de localisation) est demandée
+    // dès l'ouverture, en même temps que le widget se charge et fait sa première recherche, et pas après.
+    // Le widget la relit ensuite du cache du navigateur (`maximumAge`).
+    useEffect(() => {
+        if (!isOpen || currentRelay || !('geolocation' in navigator)) {
+            positionRequestRef.current = null;
+            return;
+        }
+        positionRequestRef.current = requestBrowserPosition();
+    }, [isOpen]);
+
     // Chargement asynchrone du widget officiel Mondial Relay
     useEffect(() => {
         if (!isOpen) return;
 
         let isMounted = true;
 
-        const loadScripts = async () => {
-            try {
-                // Charger jQuery si absent
-                if (!(window as any).jQuery) {
-                    await new Promise<void>((resolve, reject) => {
-                        const jq = document.createElement('script');
-                        jq.src = 'https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js';
-                        jq.async = true;
-                        jq.onload = () => resolve();
-                        jq.onerror = () => reject(new Error('Erreur de chargement jQuery'));
-                        document.head.appendChild(jq);
-                    });
-                }
-
-                // Charger le plugin Mondial Relay ParcelShop Picker
-                if (!(window as any).$?.fn?.MR_ParcelShopPicker) {
-                    await new Promise<void>((resolve, reject) => {
-                        const mr = document.createElement('script');
-                        mr.src =
-                            'https://widget.mondialrelay.com/parcelshop-picker/jquery.plugin.mondialrelay.parcelshoppicker.min.js';
-                        mr.async = true;
-                        mr.onload = () => resolve();
-                        mr.onerror = () => reject(new Error('Erreur de chargement Mondial Relay Widget'));
-                        document.head.appendChild(mr);
-                    });
-                }
-
-                if (isMounted) {
-                    setIsWidgetLoaded(true);
-                }
-            } catch (err) {
-                if (isMounted) {
-                    console.warn(
-                        "Le widget officiel Mondial Relay n'a pas pu être chargé (bloqueur de pub ou réseau) :",
-                        err,
-                    );
-                    setLoadError(true);
-                }
-            }
-        };
-
-        loadScripts();
+        loadWidgetScripts()
+            .then(() => {
+                if (isMounted) setIsWidgetLoaded(true);
+            })
+            .catch((err: unknown) => {
+                if (!isMounted) return;
+                console.warn(
+                    "Le widget officiel Mondial Relay n'a pas pu être chargé (bloqueur de pub ou réseau) :",
+                    err,
+                );
+                setLoadError(true);
+            });
 
         return () => {
             isMounted = false;
@@ -121,12 +170,31 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
 
         const container = $(widgetContainerRef.current);
 
+        // POURQUOI : le code postal de l'IP ne situe que le fournisseur d'accès (souvent Paris). Une fois la
+        // première recherche (par ce code postal) terminée et la position obtenue, on lance la recherche
+        // « autour de moi » du widget (bouton `.MRW-BtGeoGo`, par latitude et longitude). Pas quand un point
+        // relais est déjà choisi : la carte repart de lui.
+        let geolocationStep: 'initial-search' | 'locating' | 'done' = currentRelay ? 'done' : 'initial-search';
+        let isActive = true;
+
+        const geolocateAfterInitialSearch = () => {
+            if (geolocationStep !== 'initial-search') return;
+            geolocationStep = 'done';
+            // POURQUOI : le widget n'est sollicité qu'une fois la position accordée, car il affiche une alerte
+            // native en cas de refus ; et après la première recherche, pour que les deux ne se croisent pas.
+            void positionRequestRef.current?.then((isGranted) => {
+                if (!isGranted || !isActive) return;
+                geolocationStep = 'locating';
+                container.find('.MRW-BtGeoGo').trigger('click');
+            });
+        };
+
         try {
             container.MR_ParcelShopPicker({
                 Target: '#Zone_Widget',
                 Brand: brandId,
                 Country: 'FR',
-                PostCode: postalCode || (currentRelay?.zipCode ?? '75001'),
+                PostCode: currentRelay?.zipCode ?? defaultPostCode ?? '75001',
                 ColLivMod: '24R',
                 NbResults: '7',
                 // POURQUOI : pas de carte Leaflet sur téléphone. Sur Safari iOS, le widget restait bloqué
@@ -138,6 +206,21 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 // de 390 px ; en mode responsive il remplit son conteneur, donc toute la fenêtre.
                 Responsive: true,
                 DisplayMapInfo: true,
+                OnNoResultReturned: geolocateAfterInitialSearch,
+                OnSearchSuccess: (data: { PRList?: { CP: string; Ville: string }[] }) => {
+                    if (geolocationStep === 'locating') {
+                        geolocationStep = 'done';
+                        // POURQUOI : la recherche par position laisse la ville vide et l'ancien code postal ; on
+                        // y met ceux du point relais le plus proche, pour que le visiteur voie où il cherche.
+                        const nearest = data.PRList?.[0];
+                        if (nearest) {
+                            container.find('input.Arg2').val(nearest.CP);
+                            container.find('input.iArg0').val(nearest.Ville);
+                        }
+                        return;
+                    }
+                    geolocateAfterInitialSearch();
+                },
                 OnParcelShopSelected: (data: any) => {
                     const selected: RelayPoint = {
                         id: data.ID || data.Num,
@@ -155,6 +238,9 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
             console.error('Erreur initialisation widget Mondial Relay :', e);
             setLoadError(true);
         }
+        return () => {
+            isActive = false;
+        };
     }, [isWidgetLoaded, isOpen, brandId]);
 
     if (!isOpen) return null;

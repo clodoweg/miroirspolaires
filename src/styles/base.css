@@ -135,6 +135,8 @@
    THEME VARIABLES - LIGHT (Default) & DARK
    ============================================ */
 :root {
+    /* POURQUOI : les contrôles natifs (liste d'un <select>, barres de défilement, calendriers) suivent color-scheme, pas nos variables. */
+    color-scheme: light;
     --color-mp-bg: #f8f9fa;
     --color-mp-bg-secondary: #ffffff;
     --color-mp-ui-black: #ffffff;
@@ -185,6 +187,7 @@
 }
 
 html.dark {
+    color-scheme: dark;
     --color-mp-bg: #141414;
     --color-mp-bg-secondary: #0a0a0a;
     --color-mp-ui-black: #050505;
@@ -265,6 +268,12 @@ html.dark {
         @apply text-base leading-relaxed;
         /* Empêcher zoom sur input focus iOS */
         touch-action: manipulation;
+    }
+
+    /* POURQUOI : sous Windows, la liste ouverte d'un <select> peint le fond (translucide, ex. bg-mp-surface)
+       sur du blanc et garde le texte clair du thème sombre : les options doivent porter un fond opaque. */
+    option {
+        @apply bg-mp-bg-secondary text-mp-text-primary;
     }
 
     /* === Typography === */
