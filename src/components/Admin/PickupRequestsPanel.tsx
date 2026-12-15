@@ -17,7 +17,6 @@ import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
-import EffectHint from './ui/EffectHint';
 import FilterTabs from './ui/FilterTabs';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import { formatDateTime, formatRelative } from '@/lib/admin/formats';
@@ -373,7 +372,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         >
                             Refuser…
                         </AdminButton>
-                        <EffectHint effects={['Turso', 'aucun e-mail']} />
                     </div>
                 </div>
             );
