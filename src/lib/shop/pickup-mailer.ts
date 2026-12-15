@@ -131,21 +131,21 @@ function authorNoteBlock(note: string): string {
 
 /**
  * Envoie à l'acheteur le code qui ouvre la remise en main propre sur la page du livre (`BOOK_PAGE_PATH`).
+ * Le message de l'auteur (`request.authorNote`), s'il y en a un, est mis en avant après l'annonce de l'acceptation :
+ * encadré titré « Un mot de l'auteur » en HTML, entre deux traits en texte brut.
  *
  * @param request - Demande acceptée (avec son code et sa date d'expiration).
  * @param siteUrl - URL de base du site public.
- * @param note - Message libre de l'auteur (facultatif), mis en avant après l'annonce de l'acceptation : encadré titré
- *   « Un mot de l'auteur » en HTML, entre deux traits en texte brut.
  * @returns `true` si Resend a accepté l'e-mail.
  */
-export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: string, note?: string): Promise<boolean> {
+export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: string): Promise<boolean> {
     if (!request.code || !request.expiresAt) return false;
     const shopUrl = `${siteUrl.replace(/\/+$/, '')}${BOOK_PAGE_PATH}`;
     const expiry = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(
         new Date(request.expiresAt),
     );
     const notifyEmail = readEnv('SHOP_NOTIFY_EMAIL');
-    const personalNote = note?.trim() ?? '';
+    const personalNote = request.authorNote?.trim() ?? '';
     const lines = [
         `Bonjour ${request.name},`,
         'Votre demande de remise en main propre est acceptée.',

@@ -28,6 +28,7 @@ const REQUEST: PickupRequest = {
     stripeSessionId: null,
     usedAt: null,
     siteUrl: null,
+    authorNote: null,
 };
 
 const fetchMock = vi.fn();
@@ -92,7 +93,7 @@ describe('pickup-mailer', () => {
     });
 
     it('met en avant le message libre de l’auteur dans un encadré titré, échappé et avec ses retours à la ligne', async () => {
-        await sendPickupCodeToBuyer(REQUEST, 'https://x.fr', '  Samedi au club <b>\nà 15 h  ');
+        await sendPickupCodeToBuyer({ ...REQUEST, authorNote: '  Samedi au club <b>\nà 15 h  ' }, 'https://x.fr');
         const body = sentBody();
         expect(body.text).toContain(
             'acceptée.\n\n——— Un mot de l’auteur ———\nSamedi au club <b>\nà 15 h\n———\n\nVotre code',
@@ -103,7 +104,7 @@ describe('pickup-mailer', () => {
     });
 
     it('n’ajoute pas d’encadré sans message', async () => {
-        await sendPickupCodeToBuyer(REQUEST, 'https://x.fr', '   ');
+        await sendPickupCodeToBuyer({ ...REQUEST, authorNote: '   ' }, 'https://x.fr');
         expect(sentBody().html).not.toContain('Un mot de l’auteur');
     });
 

@@ -2,9 +2,9 @@
  * POST /api/admin/shop/pickup-requests/:id : décision sur une demande de remise en main propre.
  * Body JSON `{ action, note? }` :
  * - `approve` : tire un code (valable `PICKUP_CODE_VALIDITY_DAYS` jours) et l'envoie à l'acheteur, avec le message
- *   libre `note` de l'auteur s'il est fourni (`MAX_NOTE_LENGTH` caractères au plus) ;
+ *   libre `note` de l'auteur s'il est fourni (`MAX_NOTE_LENGTH` caractères au plus, gardé avec la demande) ;
  * - `reject` : refuse une demande en attente ; `revoke` : annule un code accepté et pas encore utilisé ;
- * - `resend` : renvoie le code d'une demande acceptée.
+ * - `resend` : renvoie le code d'une demande acceptée, avec le message gardé.
  *
  * Réponse : `{ request, emailSent }`. 409 si le statut de la demande ne permet pas l'action.
  *
@@ -54,7 +54,7 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
 
         let updated = current;
         if (action === 'approve') {
-            updated = (await approvePickupRequest(id, now)) ?? current;
+            updated = (await approvePickupRequest(id, now, undefined, note)) ?? current;
             if (updated === current) return jsonResponse({ error: 'Cette demande n’est plus en attente.' }, 409);
         } else if (action === 'reject' || action === 'revoke') {
             const expected = action === 'reject' ? 'pending' : 'approved';
@@ -69,7 +69,7 @@ export const POST: APIRoute = async ({ locals, params, request }) => {
         // POURQUOI l'URL publique par défaut : l'admin tourne sur la Preview de `dev`, mais un vrai acheteur doit
         // commander en production. Seule une demande faite sur un site de test (`siteUrl`) y renvoie.
         const siteUrl = updated.siteUrl ?? (import.meta.env.SITE || FALLBACK_SITE_URL);
-        const emailSent = updated.status === 'approved' ? await sendPickupCodeToBuyer(updated, siteUrl, note) : false;
+        const emailSent = updated.status === 'approved' ? await sendPickupCodeToBuyer(updated, siteUrl) : false;
         return jsonResponse({ request: updated, emailSent });
     } catch (error) {
         console.error('[admin] pickup-requests: décision impossible', error);
