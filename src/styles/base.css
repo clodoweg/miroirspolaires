@@ -135,6 +135,8 @@
    THEME VARIABLES - LIGHT (Default) & DARK
    ============================================ */
 :root {
+    /* POURQUOI : les contrôles natifs (liste d'un <select>, barres de défilement, calendriers) suivent color-scheme, pas nos variables. */
+    color-scheme: light;
     --color-mp-bg: #f8f9fa;
     --color-mp-bg-secondary: #ffffff;
     --color-mp-ui-black: #ffffff;
@@ -185,6 +187,7 @@
 }
 
 html.dark {
+    color-scheme: dark;
     --color-mp-bg: #141414;
     --color-mp-bg-secondary: #0a0a0a;
     --color-mp-ui-black: #050505;
