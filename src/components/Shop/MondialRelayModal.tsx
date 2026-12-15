@@ -57,6 +57,8 @@ function loadWidgetScripts(): Promise<void> {
 /** Demande la position au navigateur ; une demande en cours est partagée. Résout `true` si elle est obtenue. */
 function requestBrowserPosition(): Promise<boolean> {
     positionRequest ??= new Promise<boolean>((resolve) => {
+        // POURQUOI : `navigator.geolocation` manque hors HTTPS et dans certains environnements de test.
+        if (!navigator.geolocation) return resolve(false);
         navigator.geolocation.getCurrentPosition(
             () => resolve(true),
             () => resolve(false),
