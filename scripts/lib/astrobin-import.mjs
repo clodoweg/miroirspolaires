@@ -215,7 +215,8 @@ export function planAltYearMigration(previousRows, rows, altData) {
  * une photo retraitée ou réimportée garde la sienne.
  *
  * @param {Record<string, string>[]} rows - Lignes du CSV importé.
- * @param {Record<string, string>} firstImports - Contenu de `src/data/astro-first-imports.json`.
+ * @param {Record<string, string | null>} firstImports - Contenu de `src/data/astro-first-imports.json`
+ *   (`null` : photo publiée avant le lancement du site, à garder hors du tableau de bord).
  * @param {string} today - Date du jour (`AAAA-MM-JJ`).
  * @returns {Record<string, string>} Les dates à ajouter, par ID AstroBin.
  */

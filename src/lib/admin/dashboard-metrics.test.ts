@@ -302,7 +302,7 @@ describe('collectDashboardMetrics', () => {
     const base = {
         window: YEAR,
         astrophotosCsv: async () => CSV,
-        astroFirstImports: async () => JSON.stringify({ 1: '2026-02-01', 2: '2024-06-01' }),
+        astroFirstImports: async () => JSON.stringify({ 1: '2026-02-01', 2: '2024-06-01', 3: null }),
         posts: async () => [],
         voyages: async () => [],
         videos: async () => [],
@@ -319,9 +319,9 @@ describe('collectDashboardMetrics', () => {
         expect(metrics.newsletter).toBeNull();
         expect(metrics.system).toBeNull();
         expect(metrics.astro?.photos.value).toBe(2);
-        // POURQUOI : M1 (photo 3) n'a pas de date de premier import ; M42 et M31 sont datées par le fichier.
+        // POURQUOI : M1 (photo 3, `null`) a été publiée avant le site : ni comptée ni « sans date ».
         expect(metrics.publications?.totals.astrophotos).toEqual({ value: 1, previous: 0 });
-        expect(metrics.publications?.undated.astrophotos).toBe(1);
+        expect(metrics.publications?.undated.astrophotos).toBe(0);
         expect(metrics.astro?.completeness).toBeNull();
         expect(metrics.audience).toBeNull();
         expect(metrics.errors).toEqual({ audience: 'Umami répond 401 sur /stats' });
