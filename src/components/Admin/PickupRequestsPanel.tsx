@@ -364,7 +364,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         >
                             Accepter et envoyer le code
                         </AdminButton>
-                        <EffectHint effects={['Turso', 'e-mail à la personne', 'code valable 30 jours']} />
                     </div>
                     <div className="flex flex-col gap-2 border-t border-mp-border pt-4">
                         <AdminButton
