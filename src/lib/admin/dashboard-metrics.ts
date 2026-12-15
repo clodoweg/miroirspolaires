@@ -141,6 +141,8 @@ export interface DashboardMetricsSources {
         stock: () => Promise<StockSummary>;
     };
     astrophotosCsv: () => Promise<string | null>;
+    /** Contenu de `src/data/astro-first-imports.json` (date de premier import par ID AstroBin). */
+    astroFirstImports: () => Promise<string | null>;
     astroCompleteness?: () => Promise<AstroCompletenessFlags[]>;
     posts: () => Promise<PostLike[]>;
     voyages: () => Promise<PostLike[]>;
@@ -247,8 +249,7 @@ export function classifyFilter(filterName: string): { label: string; narrowband:
 interface AstroRow {
     /** Date d'acquisition (colonne `Uploaded`, malgré son nom). */
     uploaded: string;
-    /** Date de publication sur AstroBin (colonne `Published`), vide pour un CSV antérieur à cette colonne. */
-    published: string;
+    id: string;
     seconds: number;
     /** Secondes de pose par bande. */
     bands: Map<string, number>;
@@ -286,7 +287,7 @@ export function readAstroRows(csv: string): AstroRow[] {
             }
             return {
                 uploaded: String(row[column('Uploaded')] ?? '').trim(),
-                published: String(row[column('Published')] ?? '').trim(),
+                id: String(row[idIndex]).trim(),
                 seconds: Number(row[column('Integration (s)')]) || 0,
                 bands,
             };
@@ -352,9 +353,26 @@ export function summarizeCompleteness(
 }
 
 /**
+ * Lit `src/data/astro-first-imports.json` (date de premier import par ID AstroBin).
+ *
+ * POURQUOI vide plutôt qu'une erreur : un fichier illisible laisse les astrophotos « sans date » au lieu de
+ * masquer toute la carte Publications.
+ *
+ * @param text - Contenu du fichier, ou `null` s'il manque.
+ * @returns Les dates par ID, vide si le fichier manque ou est illisible.
+ */
+export function parseFirstImports(text: string | null): Record<string, string> {
+    try {
+        return text ? JSON.parse(text) : {};
+    } catch {
+        return {};
+    }
+}
+
+/**
  * Chiffres des publications (astrophotos, articles, voyages et vidéos) sur la période, chacune à la date de sa
- * première publication : `Published` d'AstroBin pour une astrophoto (le site les reprend d'AstroBin), `date` du
- * frontmatter pour les articles, voyages et vidéos.
+ * première publication sur le site : date de premier import pour une astrophoto (`astro-first-imports.json`,
+ * jamais réécrite par un import suivant), `date` du frontmatter pour les articles, voyages et vidéos.
  *
  * POURQUOI sans date de repli : la date d'acquisition d'une photo ou l'année du dossier d'un voyage (l'année du
  * voyage) placeraient la publication des années trop tôt ; un contenu sans date est seulement compté à part.
@@ -365,7 +383,8 @@ export function summarizeCompleteness(
  */
 export function computePublicationMetrics(
     content: {
-        astrophotos: readonly Pick<AstroRow, 'published'>[];
+        /** Date de premier import de chaque photo, vide si inconnue. */
+        astrophotos: readonly { published: string }[];
         posts: readonly PostLike[];
         voyages: readonly PostLike[];
         videos: readonly { date: string }[];
@@ -592,14 +611,23 @@ export async function collectDashboardMetrics(sources: DashboardMetricsSources):
             return computeAstroMetrics(csv ? readAstroRows(csv) : [], flags, window);
         }),
         settle('publications', async () => {
-            const [csv, posts, voyages, videos] = await Promise.all([
+            const [csv, firstImportsText, posts, voyages, videos] = await Promise.all([
                 readAstrophotosCsv(),
+                sources.astroFirstImports(),
                 sources.posts(),
                 sources.voyages(),
                 sources.videos(),
             ]);
+            const firstImports = parseFirstImports(firstImportsText);
             return computePublicationMetrics(
-                { astrophotos: csv ? readAstroRows(csv) : [], posts, voyages, videos },
+                {
+                    astrophotos: (csv ? readAstroRows(csv) : []).map((row) => ({
+                        published: firstImports[row.id] ?? '',
+                    })),
+                    posts,
+                    voyages,
+                    videos,
+                },
                 window,
             );
         }),

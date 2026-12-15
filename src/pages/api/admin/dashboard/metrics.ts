@@ -38,6 +38,7 @@ import { resolveShopDatabase } from '@/lib/shop/shop-database';
 export const prerender = false;
 
 const CSV_PATH = 'data/astrobin_clodoweg_gallery_python.csv';
+const FIRST_IMPORTS_PATH = 'src/data/astro-first-imports.json';
 const LIGHTHOUSE_PATH = 'src/data/lighthouse-results.json';
 
 interface MetadataDatabase {
@@ -84,6 +85,7 @@ export const GET: APIRoute = async ({ locals, cookies, url }) => {
               }
             : undefined,
         astrophotosCsv: () => reader.readText(CSV_PATH),
+        astroFirstImports: () => reader.readText(FIRST_IMPORTS_PATH),
         astroCompleteness: () => listRecentPhotos(Number.MAX_SAFE_INTEGER),
         posts: listPosts,
         voyages: listVoyages,

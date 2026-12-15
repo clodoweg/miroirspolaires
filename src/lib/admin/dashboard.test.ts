@@ -68,19 +68,20 @@ describe('summarizeShop', () => {
 });
 
 const CSV = [
-    'ID,Title,Uploaded,Type,Published',
-    'abc,Nébuleuse d’Orion,2018-02-01,neb,2026-10-01T20:00:00Z',
-    'def,Galaxie d’Andromède,2015-09-01,gal,2026-11-15T08:00:00Z',
-    ',Sans identifiant,2026-12-01,gal,2026-12-01',
-    'ghi,Sans date de publication,2026-12-10,gal,',
+    'ID,Title,Uploaded,Type',
+    'abc,Nébuleuse d’Orion,2018-02-01,neb',
+    'def,Galaxie d’Andromède,2015-09-01,gal',
+    ',Sans identifiant,2026-12-01,gal',
+    'ghi,Sans date de premier import,2026-12-10,gal',
 ].join('\n');
+const FIRST_IMPORTS = { abc: '2026-10-01', def: '2026-11-15' };
 
 describe('contenus', () => {
-    it('lit les astrophotos du CSV à leur date de publication, pas d’acquisition', () => {
-        const { count, recent } = readAstrophotoEntries(CSV);
+    it('lit les astrophotos du CSV à leur date de premier import, pas d’acquisition', () => {
+        const { count, recent } = readAstrophotoEntries(CSV, FIRST_IMPORTS);
         expect(count).toBe(3);
         expect(recent.map((entry) => entry.title)).toEqual(['Galaxie d’Andromède', 'Nébuleuse d’Orion']);
-        expect(recent[0]).toMatchObject({ href: '/admin/astrophotos', date: '2026-11-15T08:00:00Z' });
+        expect(recent[0]).toMatchObject({ href: '/admin/astrophotos', date: '2026-11-15' });
     });
 
     it('mêle les dernières publications, sans contenu non daté, et compte les brouillons', () => {
@@ -94,7 +95,7 @@ describe('contenus', () => {
                 { year: '2020', slug: 'senja', title: 'Senja', date: '2026-10-05' },
             ],
             [{ slug: 'vulcain', title: 'Vulcain', date: '2026-11-01' }],
-            readAstrophotoEntries(CSV),
+            readAstrophotoEntries(CSV, FIRST_IMPORTS),
         );
         expect(summary).toMatchObject({ blog: 2, voyages: 2, astrophotos: 3, videos: 1, drafts: 1 });
         expect(summary.recent.map((entry) => `${entry.kind}:${entry.title}`)).toEqual([
@@ -136,7 +137,10 @@ describe('summarizeLighthouse', () => {
 });
 
 describe('collectDashboard', () => {
-    const files: Record<string, string> = { 'data/astrobin_clodoweg_gallery_python.csv': CSV };
+    const files: Record<string, string> = {
+        'data/astrobin_clodoweg_gallery_python.csv': CSV,
+        'src/data/astro-first-imports.json': JSON.stringify(FIRST_IMPORTS),
+    };
     const base = {
         shopMode: 'test' as const,
         posts: async () => [],

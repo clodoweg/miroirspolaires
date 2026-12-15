@@ -12,6 +12,7 @@ import Papa from 'papaparse';
 import type { ShopOrder, StockSummary } from '@/lib/shop/inventory';
 import type { ShopMode } from '@/lib/shop/shop-mode';
 import type { PickupRequest } from '@/lib/shop/pickup-codes';
+import { parseFirstImports } from './dashboard-metrics';
 import { createUniqueHeaderTransform } from './shared';
 
 export interface ShopSnapshot {
@@ -31,7 +32,7 @@ export interface ShopSnapshot {
 export interface RecentContent {
     kind: 'blog' | 'voyage' | 'astrophoto' | 'video';
     title: string;
-    /** Date de première publication (ISO ou `AAAA-MM-JJ`) ; pour une astrophoto, sa publication sur AstroBin. */
+    /** Date de première publication sur le site (ISO ou `AAAA-MM-JJ`) ; pour une astrophoto, son premier import. */
     date: string;
     href: string;
 }
@@ -88,6 +89,7 @@ export interface DashboardSources {
 }
 
 const CSV_PATH = 'data/astrobin_clodoweg_gallery_python.csv';
+const FIRST_IMPORTS_PATH = 'src/data/astro-first-imports.json';
 const LIGHTHOUSE_PATH = 'src/data/lighthouse-results.json';
 const RECENT_LIMIT = 6;
 
@@ -126,13 +128,17 @@ export function summarizeShop(
 }
 
 /**
- * Lit les astrophotos du CSV : nombre et dernières publiées sur AstroBin (colonne `Published` ; `Uploaded` est la
- * date d'acquisition).
+ * Lit les astrophotos du CSV : nombre et dernières publiées sur le site, à leur date de premier import
+ * (`Uploaded` est la date d'acquisition).
  *
  * @param csv - Contenu du CSV AstroBin.
+ * @param firstImports - Date de premier import par ID AstroBin (`astro-first-imports.json`).
  * @returns Le nombre de photos et les plus récentes.
  */
-export function readAstrophotoEntries(csv: string): { count: number; recent: RecentContent[] } {
+export function readAstrophotoEntries(
+    csv: string,
+    firstImports: Record<string, string>,
+): { count: number; recent: RecentContent[] } {
     const parsed = Papa.parse<Record<string, string>>(csv, {
         header: true,
         skipEmptyLines: true,
@@ -143,7 +149,7 @@ export function readAstrophotoEntries(csv: string): { count: number; recent: Rec
         .map((row) => ({
             kind: 'astrophoto' as const,
             title: String(row.Title ?? row.ID).trim(),
-            date: String(row.Published ?? '').trim(),
+            date: firstImports[String(row.ID).trim()] ?? '',
             href: '/admin/astrophotos',
         }))
         .filter((entry) => entry.date)
@@ -253,7 +259,9 @@ export async function collectDashboard(sources: DashboardSources): Promise<Dashb
         sources.posts(),
         sources.voyages(),
         sources.videos(),
-        sources.readText(CSV_PATH).then((csv) => (csv ? readAstrophotoEntries(csv) : { count: 0, recent: [] })),
+        Promise.all([sources.readText(CSV_PATH), sources.readText(FIRST_IMPORTS_PATH)]).then(([csv, firstImports]) =>
+            csv ? readAstrophotoEntries(csv, parseFirstImports(firstImports)) : { count: 0, recent: [] },
+        ),
     ]).then(([posts, voyages, videos, astrophotos]) => summarizeContent(posts, voyages, videos, astrophotos));
     const lighthousePromise = sources.readText(LIGHTHOUSE_PATH).then(summarizeLighthouse);
 
