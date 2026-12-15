@@ -22,7 +22,7 @@ import {
     Truck,
 } from 'lucide-react';
 import { LOW_STOCK_THRESHOLD, SHOP_CONFIG, type BookAvailability, type ShippingCarrier } from '../../config/shop';
-import { MondialRelayModal, type RelayPoint } from './MondialRelayModal';
+import { MondialRelayModal, preloadRelayPicker, type RelayPoint } from './MondialRelayModal';
 import { PickupCodeSection } from './PickupCodeSection';
 import { RestockAlertForm } from './RestockAlertForm';
 
@@ -296,6 +296,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => setIsModalOpen(true)}
+                                                        onPointerEnter={preloadRelayPicker}
+                                                        onFocus={preloadRelayPicker}
+                                                        onTouchStart={preloadRelayPicker}
                                                         className="shrink-0 text-[11px] text-mp-accent hover:underline"
                                                     >
                                                         Modifier
@@ -305,6 +308,9 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({
                                                 <button
                                                     type="button"
                                                     onClick={() => setIsModalOpen(true)}
+                                                    onPointerEnter={preloadRelayPicker}
+                                                    onFocus={preloadRelayPicker}
+                                                    onTouchStart={preloadRelayPicker}
                                                     className="flex w-full items-center justify-center gap-2 rounded-lg border border-mp-accent/40 bg-mp-accent/20 px-4 py-2.5 text-xs font-semibold tracking-wider text-mp-accent uppercase shadow-xs transition-all hover:bg-mp-accent/30"
                                                 >
                                                     <MapPin className="h-4 w-4" />

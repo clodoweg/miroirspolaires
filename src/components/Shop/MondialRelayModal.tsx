@@ -22,6 +22,70 @@ export interface RelayPoint {
     country: string;
 }
 
+const JQUERY_URL = 'https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js';
+const WIDGET_URL =
+    'https://widget.mondialrelay.com/parcelshop-picker/jquery.plugin.mondialrelay.parcelshoppicker.min.js';
+
+// POURQUOI : promesses partagées au niveau du module, pour que le préchargement (survol du bouton) et
+// l'ouverture de la modale réutilisent le même chargement au lieu de recommencer.
+let widgetScriptsRequest: Promise<void> | null = null;
+let positionRequest: Promise<boolean> | null = null;
+
+function loadScript(src: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error(`Erreur de chargement ${src}`));
+        document.head.appendChild(script);
+    });
+}
+
+/** Charge jQuery puis le plugin Mondial Relay, une seule fois par page (nouvel essai après un échec). */
+function loadWidgetScripts(): Promise<void> {
+    widgetScriptsRequest ??= (async () => {
+        if (!(window as any).jQuery) await loadScript(JQUERY_URL);
+        if (!(window as any).$?.fn?.MR_ParcelShopPicker) await loadScript(WIDGET_URL);
+    })().catch((error: unknown) => {
+        widgetScriptsRequest = null;
+        throw error;
+    });
+    return widgetScriptsRequest;
+}
+
+/** Demande la position au navigateur ; une demande en cours est partagée. Résout `true` si elle est obtenue. */
+function requestBrowserPosition(): Promise<boolean> {
+    positionRequest ??= new Promise<boolean>((resolve) => {
+        // POURQUOI : `navigator.geolocation` manque hors HTTPS et dans certains environnements de test.
+        if (!navigator.geolocation) return resolve(false);
+        navigator.geolocation.getCurrentPosition(
+            () => resolve(true),
+            () => resolve(false),
+            { maximumAge: 120000, timeout: 10000 },
+        );
+    }).finally(() => {
+        positionRequest = null;
+    });
+    return positionRequest;
+}
+
+/**
+ * Prépare le choix du point relais avant le clic (survol, focus ou toucher du bouton) : charge le widget
+ * et, si le visiteur a déjà autorisé la géolocalisation, obtient sa position sans rien lui demander.
+ */
+export function preloadRelayPicker(): void {
+    loadWidgetScripts().catch(() => undefined);
+    // POURQUOI : seulement si l'autorisation est déjà accordée ; sinon la fenêtre du navigateur s'ouvrirait
+    // au simple survol du bouton.
+    navigator.permissions
+        ?.query({ name: 'geolocation' })
+        .then((status) => {
+            if (status.state === 'granted') void requestBrowserPosition();
+        })
+        .catch(() => undefined);
+}
+
 interface MondialRelayModalProps {
     isOpen: boolean;
     onClose: () => void;
@@ -70,13 +134,7 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
             positionRequestRef.current = null;
             return;
         }
-        positionRequestRef.current = new Promise((resolve) => {
-            navigator.geolocation.getCurrentPosition(
-                () => resolve(true),
-                () => resolve(false),
-                { maximumAge: 120000, timeout: 10000 },
-            );
-        });
+        positionRequestRef.current = requestBrowserPosition();
     }, [isOpen]);
 
     // Chargement asynchrone du widget officiel Mondial Relay
@@ -85,48 +143,18 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
 
         let isMounted = true;
 
-        const loadScripts = async () => {
-            try {
-                // Charger jQuery si absent
-                if (!(window as any).jQuery) {
-                    await new Promise<void>((resolve, reject) => {
-                        const jq = document.createElement('script');
-                        jq.src = 'https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js';
-                        jq.async = true;
-                        jq.onload = () => resolve();
-                        jq.onerror = () => reject(new Error('Erreur de chargement jQuery'));
-                        document.head.appendChild(jq);
-                    });
-                }
-
-                // Charger le plugin Mondial Relay ParcelShop Picker
-                if (!(window as any).$?.fn?.MR_ParcelShopPicker) {
-                    await new Promise<void>((resolve, reject) => {
-                        const mr = document.createElement('script');
-                        mr.src =
-                            'https://widget.mondialrelay.com/parcelshop-picker/jquery.plugin.mondialrelay.parcelshoppicker.min.js';
-                        mr.async = true;
-                        mr.onload = () => resolve();
-                        mr.onerror = () => reject(new Error('Erreur de chargement Mondial Relay Widget'));
-                        document.head.appendChild(mr);
-                    });
-                }
-
-                if (isMounted) {
-                    setIsWidgetLoaded(true);
-                }
-            } catch (err) {
-                if (isMounted) {
-                    console.warn(
-                        "Le widget officiel Mondial Relay n'a pas pu être chargé (bloqueur de pub ou réseau) :",
-                        err,
-                    );
-                    setLoadError(true);
-                }
-            }
-        };
-
-        loadScripts();
+        loadWidgetScripts()
+            .then(() => {
+                if (isMounted) setIsWidgetLoaded(true);
+            })
+            .catch((err: unknown) => {
+                if (!isMounted) return;
+                console.warn(
+                    "Le widget officiel Mondial Relay n'a pas pu être chargé (bloqueur de pub ou réseau) :",
+                    err,
+                );
+                setLoadError(true);
+            });
 
         return () => {
             isMounted = false;
