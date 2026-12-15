@@ -380,7 +380,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         <AdminButton disabled={busyId !== null} onClick={() => void runAction(request, 'resend')}>
                             Renvoyer le code
                         </AdminButton>
-                        <EffectHint effects={['e-mail à la personne']} />
                     </div>
                     <div className="flex flex-col gap-2 border-t border-mp-border pt-4">
                         <AdminButton
@@ -390,9 +389,6 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                         >
                             Révoquer le code…
                         </AdminButton>
-                        <EffectHint
-                            effects={['Turso', 'le code ne sert plus', 'un paiement déjà ouvert reste payable']}
-                        />
                     </div>
                 </div>
             );
