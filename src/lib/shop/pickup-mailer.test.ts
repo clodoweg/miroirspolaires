@@ -91,12 +91,20 @@ describe('pickup-mailer', () => {
         expect(body.text).toContain('28 décembre 2026');
     });
 
-    it('ajoute le message libre de l’auteur, échappé et avec ses retours à la ligne', async () => {
+    it('met en avant le message libre de l’auteur dans un encadré titré, échappé et avec ses retours à la ligne', async () => {
         await sendPickupCodeToBuyer(REQUEST, 'https://x.fr', '  Samedi au club <b>\nà 15 h  ');
         const body = sentBody();
-        expect(body.text).toContain('acceptée.\n\nSamedi au club <b>\nà 15 h\n\nVotre code');
-        expect(body.html).toContain('<p>Samedi au club &lt;b&gt;<br>à 15 h</p>');
+        expect(body.text).toContain(
+            'acceptée.\n\n——— Un mot de l’auteur ———\nSamedi au club <b>\nà 15 h\n———\n\nVotre code',
+        );
+        expect(body.html).toContain('Un mot de l’auteur</p>');
+        expect(body.html).toContain('">Samedi au club &lt;b&gt;<br>à 15 h</p>');
         expect(body.html).toContain('Répondez simplement à cet e-mail.');
+    });
+
+    it('n’ajoute pas d’encadré sans message', async () => {
+        await sendPickupCodeToBuyer(REQUEST, 'https://x.fr', '   ');
+        expect(sentBody().html).not.toContain('Un mot de l’auteur');
     });
 
     it('n’envoie rien pour une demande sans code', async () => {

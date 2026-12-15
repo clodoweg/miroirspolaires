@@ -119,12 +119,23 @@ export async function notifyAuthorOfPickupRequest(request: PickupRequest): Promi
     });
 }
 
+const AUTHOR_NOTE_TITLE = 'Un mot de l’auteur';
+
+// POURQUOI des styles inline : les clients de messagerie ignorent souvent les feuilles de style ; doré du site.
+function authorNoteBlock(note: string): string {
+    return `<div style="margin:1.5em 0;padding:12px 16px;border-left:4px solid #D4B483;background:#FAF6EE;border-radius:4px">
+<p style="margin:0 0 6px;font-size:0.8em;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#8A6D3B">${AUTHOR_NOTE_TITLE}</p>
+<p style="margin:0;font-style:italic">${escapeHtml(note).replace(/\r?\n/g, '<br>')}</p>
+</div>`;
+}
+
 /**
  * Envoie à l'acheteur le code qui ouvre la remise en main propre sur la page du livre (`BOOK_PAGE_PATH`).
  *
  * @param request - Demande acceptée (avec son code et sa date d'expiration).
  * @param siteUrl - URL de base du site public.
- * @param note - Message libre de l'auteur, placé tel quel après l'annonce de l'acceptation (facultatif).
+ * @param note - Message libre de l'auteur (facultatif), mis en avant après l'annonce de l'acceptation : encadré titré
+ *   « Un mot de l'auteur » en HTML, entre deux traits en texte brut.
  * @returns `true` si Resend a accepté l'e-mail.
  */
 export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: string, note?: string): Promise<boolean> {
@@ -138,7 +149,7 @@ export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: str
     const lines = [
         `Bonjour ${request.name},`,
         'Votre demande de remise en main propre est acceptée.',
-        ...(personalNote ? [personalNote] : []),
+        ...(personalNote ? [`——— ${AUTHOR_NOTE_TITLE} ———\n${personalNote}\n———`] : []),
         `Votre code : ${request.code}`,
         `Saisissez-le sur ${shopUrl} en choisissant « Remise en main propre ». Il sert à une seule commande et reste valable jusqu’au ${expiry}.`,
         'Nous conviendrons ensemble du lieu et de la date de la remise. Répondez simplement à cet e-mail.',
@@ -148,14 +159,15 @@ export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: str
         replyTo: notifyEmail,
         subject: 'Votre code de remise en main propre · Miroirs Polaires',
         text: lines.join('\n\n'),
-        html: paragraphs([
-            escapeHtml(lines[0]),
-            escapeHtml(lines[1]),
-            ...(personalNote ? [escapeHtml(personalNote).replace(/\r?\n/g, '<br>')] : []),
-            `Votre code : <strong style="font-size:1.25em;letter-spacing:0.1em">${escapeHtml(request.code)}</strong>`,
-            `Saisissez-le sur <a href="${escapeHtml(shopUrl)}">${escapeHtml(shopUrl)}</a> en choisissant « Remise en main propre ». Il sert à une seule commande et reste valable jusqu’au ${escapeHtml(expiry)}.`,
-            escapeHtml(lines[lines.length - 1]),
-        ]),
+        html: [
+            paragraphs([escapeHtml(lines[0]), escapeHtml(lines[1])]),
+            ...(personalNote ? [authorNoteBlock(personalNote)] : []),
+            paragraphs([
+                `Votre code : <strong style="font-size:1.25em;letter-spacing:0.1em">${escapeHtml(request.code)}</strong>`,
+                `Saisissez-le sur <a href="${escapeHtml(shopUrl)}">${escapeHtml(shopUrl)}</a> en choisissant « Remise en main propre ». Il sert à une seule commande et reste valable jusqu’au ${escapeHtml(expiry)}.`,
+                escapeHtml(lines[lines.length - 1]),
+            ]),
+        ].join('\n'),
     });
 }
 
