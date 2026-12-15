@@ -118,6 +118,7 @@ function mockFetch(responses: Record<string, { status: number; body: unknown }>)
 
 beforeEach(() => {
     window.history.replaceState(null, '', '/admin');
+    window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -169,15 +170,46 @@ describe('AdminDashboard', () => {
         expect(screen.getByRole('link', { name: /^Publications/ })).toHaveTextContent('6');
         expect(screen.queryByRole('link', { name: /Visiteurs/ })).not.toBeInTheDocument();
 
-        // POURQUOI : sur mobile, l'ordre d'affichage vient des classes `order-*` (les colonnes du bureau s'effacent).
+        // POURQUOI : sur mobile, l'ordre d'affichage vient de `--mobile-order` (les colonnes du bureau s'effacent).
         const displayOrder = (name: string | RegExp) =>
-            Number(/order-(\d)/.exec(screen.getByRole('region', { name }).parentElement?.className ?? '')?.[1] ?? NaN);
+            Number(screen.getByRole('region', { name }).parentElement?.style.getPropertyValue('--mobile-order'));
         expect(displayOrder(/^Boutique/)).toBe(1);
         expect(displayOrder('Astrophotos')).toBe(2);
         expect(displayOrder('À faire')).toBe(3);
 
         expect(screen.getByRole('region', { name: 'Système' })).toHaveTextContent('sauvegardes : panne');
         expect(screen.getByRole('region', { name: 'Audience' })).toHaveTextContent('UMAMI_API_KEY');
+    });
+
+    it('replie et déplace un bloc, et garde la disposition pour la visite suivante', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+        });
+        const { unmount } = render(<AdminDashboard />);
+        await screen.findByRole('region', { name: 'Astrophotos' });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Replier le bloc À faire' }));
+        expect(screen.queryByText('2 articles sans description')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Déplier le bloc À faire' })).toHaveAttribute(
+            'aria-expanded',
+            'false',
+        );
+
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Déplacer le bloc Boutique' }), { key: 'ArrowRight' });
+        expect(screen.getByRole('status')).toHaveTextContent('Boutique : colonne 2, position 1');
+        expect(screen.getByRole('button', { name: 'Disposition d’origine' })).toBeInTheDocument();
+
+        unmount();
+        render(<AdminDashboard />);
+        const shop = await screen.findByRole('region', { name: /^Boutique/ });
+        const astro = screen.getByRole('region', { name: 'Astrophotos' });
+        expect(shop.parentElement?.parentElement).toBe(astro.parentElement?.parentElement);
+        expect(screen.getByRole('button', { name: 'Déplier le bloc À faire' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Disposition d’origine' }));
+        expect(screen.getByRole('button', { name: 'Replier le bloc À faire' })).toBeInTheDocument();
+        expect(window.localStorage.getItem('admin-dashboard-layout')).toBeNull();
     });
 
     it('change de période, relit les séries et garde le choix dans l’URL', async () => {

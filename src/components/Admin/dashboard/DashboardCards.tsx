@@ -38,6 +38,7 @@ import {
     type DashboardDomain,
 } from './chart-format';
 import { ProgressList, RankingBars, ScoreRing, Sparkline, TimeBarChart } from './charts';
+import { useDashboardBlock } from './DashboardBlock';
 
 export const formatHours = (value: number) => `${formatDecimal(value, value >= 100 ? 0 : 1)} h`;
 export const formatPercent = (value: number) => `${formatDecimal(value * 100, 0)} %`;
@@ -134,6 +135,7 @@ export function DomainCard({
     children?: ReactNode;
     className?: string;
 }) {
+    const block = useDashboardBlock();
     return (
         <section
             aria-labelledby={titleId}
@@ -148,7 +150,7 @@ export function DomainCard({
                     {title}
                     {badge}
                 </h2>
-                {(href || externalLink) && (
+                {(href || externalLink || block) && (
                     <div className="flex items-center gap-4">
                         {externalLink && (
                             <a
@@ -167,10 +169,11 @@ export function DomainCard({
                                 {hrefLabel}
                             </a>
                         )}
+                        {block?.controls}
                     </div>
                 )}
             </div>
-            {error ? (
+            {block?.collapsed ? null : error ? (
                 <Callout tone="danger" title="Source illisible">
                     <span className="font-mono text-xs break-all">{error}</span>
                 </Callout>
