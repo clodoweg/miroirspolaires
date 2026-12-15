@@ -61,8 +61,8 @@ export interface PublicationMetrics {
     totals: Record<PublicationKind, PeriodTotal>;
     series: Record<PublicationKind, SeriesPoint[]>;
     drafts: number;
-    /** Contenus publiés sans date de première publication : absents du graphique. */
-    undated: { astrophotos: number; voyages: number };
+    /** Astrophotos publiées sans date de premier import : absentes du graphique. */
+    undatedAstrophotos: number;
 }
 
 export type NewsletterMetrics =
@@ -376,7 +376,8 @@ export function parseFirstImports(text: string | null): Record<string, string | 
  * jamais réécrite par un import suivant), `date` du frontmatter pour les articles, voyages et vidéos.
  *
  * POURQUOI sans date de repli : la date d'acquisition d'une photo ou l'année du dossier d'un voyage (l'année du
- * voyage) placeraient la publication des années trop tôt ; un contenu sans date est seulement compté à part.
+ * voyage) placeraient la publication des années trop tôt. Un voyage sans `date` a été publié avant le lancement
+ * du site (l'admin date chaque nouveau voyage à sa création) : Julien ne le veut pas sur le graphique.
  *
  * @param content - Contenus de chaque type.
  * @param window - Période.
@@ -407,10 +408,7 @@ export function computePublicationMetrics(
         totals: byKind((kind) => sumPeriod(entries[kind], window)),
         series: byKind((kind) => buildSeries(entries[kind], window)),
         drafts: [...content.posts, ...content.voyages].filter((entry) => entry.draft).length,
-        undated: {
-            astrophotos: content.astrophotos.filter((row) => !row.published).length,
-            voyages: content.voyages.filter((entry) => published(entry) && !entry.date).length,
-        },
+        undatedAstrophotos: content.astrophotos.filter((row) => !row.published).length,
     };
 }
 

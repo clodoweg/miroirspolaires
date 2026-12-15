@@ -197,7 +197,7 @@ describe('PublicationsCard', () => {
                 videos: series([0, 0, 1]),
             },
             drafts: 2,
-            undated: { astrophotos: 0, voyages: 21 },
+            undatedAstrophotos: 2,
         };
         render(
             <PublicationsCard
@@ -215,7 +215,7 @@ describe('PublicationsCard', () => {
                 .map((cell) => cell.textContent),
         ).toEqual(['Période', 'Astrophotos', 'Articles', 'Voyages', 'Vidéos']);
         expect(within(card).getByText('112 contenus sur le site · 2 brouillons')).toBeInTheDocument();
-        expect(within(card).getByText(/21 voyages \(champ « date » vide\)/)).toBeInTheDocument();
+        expect(within(card).getByText(/2 astrophotos sans date de premier import/)).toBeInTheDocument();
         expect(within(card).getByRole('link', { name: 'Islande' })).toHaveAttribute(
             'href',
             '/admin/voyages?slug=islande',

@@ -32,7 +32,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
     let result;
     try {
-        result = await writeVoyage(body.year, body.slug, body.frontmatter, body.body, { isNew: true });
+        // POURQUOI : la date d'un voyage est celle de son ajout au site (tableau de bord, flux RSS).
+        const frontmatter = {
+            ...body.frontmatter,
+            date: body.frontmatter.date || new Date().toISOString().slice(0, 10),
+        };
+        result = await writeVoyage(body.year, body.slug, frontmatter, body.body, { isNew: true });
     } catch (error) {
         return toWriteErrorResponse(error);
     }

@@ -182,7 +182,7 @@ describe('computePublicationMetrics', () => {
             videos: { value: 1, previous: 0 },
         });
         expect(metrics.drafts).toBe(1);
-        expect(metrics.undated).toEqual({ astrophotos: 1, voyages: 1 });
+        expect(metrics.undatedAstrophotos).toBe(1);
     });
 
     it('laisse hors du graphique les contenus sans date, même dans « Tout »', () => {
@@ -321,7 +321,7 @@ describe('collectDashboardMetrics', () => {
         expect(metrics.astro?.photos.value).toBe(2);
         // POURQUOI : M1 (photo 3, `null`) a été publiée avant le site : ni comptée ni « sans date ».
         expect(metrics.publications?.totals.astrophotos).toEqual({ value: 1, previous: 0 });
-        expect(metrics.publications?.undated.astrophotos).toBe(0);
+        expect(metrics.publications?.undatedAstrophotos).toBe(0);
         expect(metrics.astro?.completeness).toBeNull();
         expect(metrics.audience).toBeNull();
         expect(metrics.errors).toEqual({ audience: 'Umami répond 401 sur /stats' });
