@@ -32,10 +32,10 @@ function list(query = '', shopMode?: string) {
     return { locals: GRANTED, cookies: cookieJar(shopMode), url } as unknown as Parameters<typeof GET>[0];
 }
 
-function post(action: unknown, id = ID, locals: App.Locals = GRANTED) {
+function post(action: unknown, id = ID, locals: App.Locals = GRANTED, note?: unknown) {
     const request = new Request(`http://localhost/api/admin/shop/pickup-requests/${id}`, {
         method: 'POST',
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, note }),
     });
     return POST({ request, params: { id }, locals } as unknown as Parameters<typeof POST>[0]);
 }
@@ -91,7 +91,16 @@ describe('API admin des remises en main propre', () => {
         const response = await post('approve');
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ request: APPROVED, emailSent: true });
-        expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.stringMatching(/^https:\/\//));
+        expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.stringMatching(/^https:\/\//), '');
+    });
+
+    it('transmet le message libre de l’auteur à l’e-mail, et refuse un message trop long', async () => {
+        store.getPickupRequest.mockResolvedValue(PENDING);
+        store.approvePickupRequest.mockResolvedValue(APPROVED);
+        await post('approve', ID, GRANTED, 'Rendez-vous samedi au club.');
+        expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.any(String), 'Rendez-vous samedi au club.');
+        expect((await post('approve', ID, GRANTED, 'x'.repeat(2001))).status).toBe(400);
+        expect((await post('approve', ID, GRANTED, 42)).status).toBe(400);
     });
 
     it('renvoie vers le site de test d’où vient la demande', async () => {
@@ -99,7 +108,7 @@ describe('API admin des remises en main propre', () => {
         store.getPickupRequest.mockResolvedValue(PENDING);
         store.approvePickupRequest.mockResolvedValue(fromPreview);
         await post('approve');
-        expect(sendCode).toHaveBeenCalledWith(fromPreview, 'https://dev-preview.vercel.app');
+        expect(sendCode).toHaveBeenCalledWith(fromPreview, 'https://dev-preview.vercel.app', '');
     });
 
     it('répond 409 si la demande n’est plus en attente', async () => {
