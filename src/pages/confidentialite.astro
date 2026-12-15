@@ -113,7 +113,10 @@ const pageSeo = getPageSeo("/confidentialite");
                         sur la page de <strong>Stripe</strong> : le site n'a jamais accès aux numéros de carte. Le choix
                         du point relais charge le widget de <strong>Mondial Relay</strong>, qui utilise des
                         bibliothèques servies par Google (ajax.googleapis.com) et unpkg, et une carte{" "}
-                        <strong>OpenStreetMap</strong>.
+                        <strong>OpenStreetMap</strong>. Pour proposer d'office des points relais proches, la recherche
+                        part du code postal approximatif que Vercel déduit de votre adresse IP, qui n'est pas enregistré
+                        ; votre position précise n'est demandée à votre navigateur que si vous cliquez sur le bouton de
+                        géolocalisation du widget.
                     </p>
                     <h2 id="retractation">Demandes de rétractation</h2>
                     <p>

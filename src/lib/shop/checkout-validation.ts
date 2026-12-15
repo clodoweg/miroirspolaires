@@ -156,3 +156,17 @@ export function validateWithdrawalInput(raw: unknown, now: Date = new Date()): V
     if (reason === null) return null;
     return { name, email, orderDate, reason };
 }
+
+/**
+ * Code postal approximatif du visiteur, déduit de son adresse IP par Vercel, pour centrer d'office
+ * le choix du point relais sans demander l'autorisation de géolocalisation du navigateur.
+ *
+ * @param headers En-têtes de la requête (Vercel ajoute `x-vercel-ip-country` et `x-vercel-ip-postal-code`).
+ * @returns Un code postal français à 5 chiffres, ou `null` hors de France, en local ou si l'en-tête manque.
+ */
+export function getVisitorPostCode(headers: Headers): string | null {
+    // POURQUOI : le widget cherche en France (`Country: 'FR'`) ; un code étranger ne donnerait aucun résultat.
+    if (headers.get('x-vercel-ip-country') !== 'FR') return null;
+    const postCode = headers.get('x-vercel-ip-postal-code')?.trim() ?? '';
+    return /^\d{5}$/.test(postCode) ? postCode : null;
+}
