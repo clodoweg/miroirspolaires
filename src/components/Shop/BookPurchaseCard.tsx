@@ -381,6 +381,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     hidden={isClosed}
                     type="button"
                     onClick={handleCheckout}
+                    data-umami-event="achat-livre"
                     disabled={isLoading || isClosed}
                     className="btn-primary relative flex w-full gap-3 py-4 active:scale-[0.99]"
                 >

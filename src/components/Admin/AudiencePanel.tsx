@@ -40,9 +40,22 @@ const GROUPS: { id: AudienceBreakdownGroup; title: string; empty?: string }[] = 
     {
         id: 'evenements',
         title: 'Événements',
-        empty: 'Aucun événement : le site n’en envoie pas encore (attribut data-umami-event).',
+        empty: 'Aucun clic suivi sur la période.',
     },
 ];
+
+// POURQUOI : classes écrites en entier pour que Tailwind les génère ; au-delà de 4, la grille passe à la ligne.
+const GRID_COLUMNS = ['', '', 'sm:grid-cols-2', 'sm:grid-cols-2 xl:grid-cols-3', 'sm:grid-cols-2 xl:grid-cols-4'];
+
+/**
+ * Répartitions à afficher dans une carte : on retire les vides (une erreur reste visible).
+ * Si tout est vide, la carte disparaît, sauf si son groupe a un message à montrer.
+ */
+export function visibleBreakdowns(breakdowns: AudienceBreakdown[], hasEmptyMessage: boolean): AudienceBreakdown[] {
+    const withData = breakdowns.filter((breakdown) => breakdown.items.length > 0 || breakdown.error);
+    if (withData.length > 0) return withData;
+    return hasEmptyMessage ? breakdowns.slice(0, 1) : [];
+}
 
 type Load = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; value: AudienceReport };
 
@@ -329,7 +342,10 @@ export default function AudiencePanel() {
                     </DomainCard>
 
                     {GROUPS.map((group) => {
-                        const breakdowns = report.breakdowns.filter((breakdown) => breakdown.group === group.id);
+                        const breakdowns = visibleBreakdowns(
+                            report.breakdowns.filter((breakdown) => breakdown.group === group.id),
+                            Boolean(group.empty),
+                        );
                         if (breakdowns.length === 0) return null;
                         return (
                             <DomainCard
@@ -338,9 +354,7 @@ export default function AudiencePanel() {
                                 title={group.title}
                                 titleId={`audience-${group.id}`}
                             >
-                                <div
-                                    className={`grid gap-6 ${breakdowns.length > 1 ? 'sm:grid-cols-2 xl:grid-cols-4' : ''}`}
-                                >
+                                <div className={`grid gap-6 ${GRID_COLUMNS[Math.min(breakdowns.length, 4)]}`}>
                                     {breakdowns.map((breakdown) => (
                                         <Breakdown
                                             key={breakdown.type}

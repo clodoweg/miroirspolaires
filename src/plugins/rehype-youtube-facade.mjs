@@ -57,6 +57,7 @@ export function createYoutubeFacadeNode(videoId, title) {
                             type: 'button',
                             className: classList(YOUTUBE_FACADE_CLASSES.play),
                             ariaLabel: buildYoutubePlayLabel(title),
+                            dataUmamiEvent: 'lecture-video',
                         },
                         children: [
                             {

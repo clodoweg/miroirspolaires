@@ -92,7 +92,12 @@ export const RestockAlertForm: React.FC<RestockAlertFormProps> = ({ variant = 'r
                 />
             </div>
             {error && <p className="text-xs text-rose-600 dark:text-rose-300">{error}</p>}
-            <button type="submit" disabled={status === 'sending'} className="btn-primary flex w-full py-4">
+            <button
+                type="submit"
+                disabled={status === 'sending'}
+                className="btn-primary flex w-full py-4"
+                data-umami-event="alerte-retour-stock"
+            >
                 {status === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
                 {texts.button}
             </button>
