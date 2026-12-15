@@ -89,14 +89,19 @@ function readPeriodFromUrl(): DashboardPeriod {
     return parseDashboardPeriod(new URLSearchParams(window.location.search).get('periode'));
 }
 
-function sumSeries(first: SeriesPoint[], second: SeriesPoint[]): SeriesPoint[] {
-    return first.map((point, index) => ({ key: point.key, value: point.value + (second[index]?.value ?? 0) }));
+function sumSeries(all: SeriesPoint[][]): SeriesPoint[] {
+    return all[0].map((point, index) => ({
+        key: point.key,
+        value: all.reduce((sum, series) => sum + (series[index]?.value ?? 0), 0),
+    }));
 }
 
-function sumTotals(first: PeriodTotal, second: PeriodTotal): PeriodTotal {
+function sumTotals(all: PeriodTotal[]): PeriodTotal {
     return {
-        value: first.value + second.value,
-        previous: first.previous === null || second.previous === null ? null : first.previous + second.previous,
+        value: all.reduce((sum, total) => sum + total.value, 0),
+        previous: all.some((total) => total.previous === null)
+            ? null
+            : all.reduce((sum, total) => sum + (total.previous ?? 0), 0),
     };
 }
 
@@ -308,11 +313,11 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                         {publications && (
                             <KpiTile
                                 label="Publications"
-                                value={formatInteger(publications.blog.value + publications.voyages.value)}
-                                total={sumTotals(publications.blog, publications.voyages)}
+                                value={formatInteger(sumTotals(Object.values(publications.totals)).value)}
+                                total={sumTotals(Object.values(publications.totals))}
                                 unit={unit}
                                 domain="blog"
-                                series={sumSeries(publications.blogSeries, publications.voyagesSeries)}
+                                series={sumSeries(Object.values(publications.series))}
                                 href="#carte-publications"
                             />
                         )}

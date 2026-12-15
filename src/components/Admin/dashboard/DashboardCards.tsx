@@ -13,6 +13,7 @@ import type {
     AstroMetrics,
     LighthouseDetail,
     NewsletterMetrics,
+    PublicationKind,
     PublicationMetrics,
     QualityMetrics,
     ShopMetrics,
@@ -680,14 +681,28 @@ const KIND_LABELS: Record<RecentContent['kind'], string> = {
     blog: 'Article',
     voyage: 'Voyage',
     astrophoto: 'Astrophoto',
+    video: 'Vidéo',
 };
 const KIND_DOMAINS: Record<RecentContent['kind'], DashboardDomain> = {
     blog: 'blog',
     voyage: 'voyages',
     astrophoto: 'astro',
+    // POURQUOI la teinte de l'audience : les vidéos n'ont pas de carte, et le rose est la seule teinte de domaine
+    // bien distincte de celles des astrophotos, articles et voyages qu'elles côtoient ici.
+    video: 'audience',
 };
+const PUBLICATION_SERIES: Record<PublicationKind, { label: string; domain: DashboardDomain }> = {
+    astrophotos: { label: 'Astrophotos', domain: 'astro' },
+    blog: { label: 'Articles', domain: 'blog' },
+    voyages: { label: 'Voyages', domain: 'voyages' },
+    videos: { label: 'Vidéos', domain: KIND_DOMAINS.video },
+};
+const PUBLICATION_KINDS = Object.keys(PUBLICATION_SERIES) as PublicationKind[];
 
-/** Carte Publications : articles et voyages dans le temps, totaux du site et dernières publications. */
+/**
+ * Carte Publications : astrophotos, articles, voyages et vidéos sur un même graphique, à la date de leur première
+ * publication, totaux du site et dernières publications.
+ */
 export function PublicationsCard({
     metrics,
     unit,
@@ -698,7 +713,7 @@ export function PublicationsCard({
     metrics: PublicationMetrics | null;
     unit: PeriodUnit;
     error?: string;
-    totals: { blog: number; voyages: number; astrophotos: number; drafts: number } | null;
+    totals: { blog: number; voyages: number; astrophotos: number; videos: number; drafts: number } | null;
     recent: RecentContent[];
 }) {
     return (
@@ -713,37 +728,43 @@ export function PublicationsCard({
             {metrics ? (
                 <>
                     <FigureRow>
-                        <Figure
-                            label="Articles publiés"
-                            value={formatInteger(metrics.blog.value)}
-                            total={metrics.blog}
-                            unit={unit}
-                        />
-                        <Figure
-                            label="Voyages publiés"
-                            value={formatInteger(metrics.voyages.value)}
-                            total={metrics.voyages}
-                            unit={unit}
-                        />
-                        <Figure label="Brouillons" value={formatInteger(metrics.drafts)} unit={unit} />
-                        <Figure
-                            label="Sur le site"
-                            value={totals ? formatInteger(totals.blog + totals.voyages + totals.astrophotos) : '…'}
-                            unit={unit}
-                        />
+                        {PUBLICATION_KINDS.map((kind) => (
+                            <Figure
+                                key={kind}
+                                label={PUBLICATION_SERIES[kind].label}
+                                value={formatInteger(metrics.totals[kind].value)}
+                                total={metrics.totals[kind]}
+                                unit={unit}
+                            />
+                        ))}
                     </FigureRow>
                     <TimeBarChart
-                        title="Articles et voyages publiés"
+                        title="Publications sur le site"
                         unit={unit}
-                        series={[
-                            { id: 'blog', label: 'Articles', domain: 'blog', points: metrics.blogSeries },
-                            { id: 'voyages', label: 'Voyages', domain: 'voyages', points: metrics.voyagesSeries },
-                        ]}
+                        series={PUBLICATION_KINDS.map((kind) => ({
+                            id: kind,
+                            ...PUBLICATION_SERIES[kind],
+                            points: metrics.series[kind],
+                        }))}
                     />
-                    {unit !== 'year' && metrics.undatedVoyages > 0 && (
+                    <p className="text-xs text-mp-text-muted">
+                        {totals
+                            ? `${formatInteger(totals.blog + totals.voyages + totals.astrophotos + totals.videos)} contenus sur le site`
+                            : 'Contenus sur le site : …'}
+                        {metrics.drafts > 0 && ` · ${pluralize(metrics.drafts, 'brouillon')}`}
+                    </p>
+                    {(metrics.undated.astrophotos > 0 || metrics.undated.voyages > 0) && (
                         <p className="text-xs text-mp-text-muted">
-                            {pluralize(metrics.undatedVoyages, 'voyage')} sans date de publication : visibles dans «
-                            Tout ».
+                            Sans date de publication, donc absents du graphique :{' '}
+                            {[
+                                metrics.undated.astrophotos > 0 &&
+                                    `${pluralize(metrics.undated.astrophotos, 'astrophoto')} (relance l’import AstroBin)`,
+                                metrics.undated.voyages > 0 &&
+                                    `${pluralize(metrics.undated.voyages, 'voyage')} (champ « date » vide)`,
+                            ]
+                                .filter(Boolean)
+                                .join(', ')}
+                            .
                         </p>
                     )}
                     {recent.length > 0 && (

@@ -161,26 +161,36 @@ describe('astrophotos', () => {
 });
 
 describe('computePublicationMetrics', () => {
-    const posts = [
-        { year: '2026', date: '2026-04-01' },
-        { year: '2026', date: '2026-05-01', draft: true },
-        { year: '2025', date: '2025-09-01' },
-        { year: '2026' },
-    ];
-    const voyages = [{ year: '2026', date: '2026-08-15' }, { year: '2019' }];
+    const content = {
+        astrophotos: [{ published: '2026-06-02T21:00:00Z' }, { published: '2025-03-01' }, { published: '' }],
+        posts: [
+            { year: '2026', date: '2026-04-01' },
+            { year: '2026', date: '2026-05-01', draft: true },
+            { year: '2025', date: '2025-09-01' },
+            { year: '2026' },
+        ],
+        voyages: [{ year: '2026', date: '2026-08-15' }, { year: '2019' }],
+        videos: [{ date: '2026-02-10' }, { date: '2023-04-13' }],
+    };
 
-    it('compte les publiés de la période, sans les voyages non datés', () => {
-        const metrics = computePublicationMetrics(posts, voyages, YEAR);
-        expect(metrics.blog).toEqual({ value: 1, previous: 1 });
-        expect(metrics.voyages).toEqual({ value: 1, previous: 0 });
+    it('compte chaque type à sa date de publication sur la période', () => {
+        const metrics = computePublicationMetrics(content, YEAR);
+        expect(metrics.totals).toEqual({
+            astrophotos: { value: 1, previous: 1 },
+            blog: { value: 1, previous: 1 },
+            voyages: { value: 1, previous: 0 },
+            videos: { value: 1, previous: 0 },
+        });
         expect(metrics.drafts).toBe(1);
-        expect(metrics.undatedVoyages).toBe(1);
+        expect(metrics.undated).toEqual({ astrophotos: 1, voyages: 1 });
     });
 
-    it('place les voyages non datés sur l’année de leur dossier pour « Tout »', () => {
-        const metrics = computePublicationMetrics(posts, voyages, ALL);
-        expect(metrics.voyages.value).toBe(2);
-        expect(metrics.voyagesSeries[0]).toEqual({ key: '2019', value: 1 });
+    it('laisse hors du graphique les contenus sans date, même dans « Tout »', () => {
+        const metrics = computePublicationMetrics(content, ALL);
+        expect(metrics.totals.voyages.value).toBe(1);
+        expect(metrics.totals.astrophotos.value).toBe(2);
+        expect(metrics.series.voyages.find((point) => point.key === '2019')).toBeUndefined();
+        expect(metrics.series.videos.find((point) => point.key === '2023')).toEqual({ key: '2023', value: 1 });
     });
 });
 
@@ -294,6 +304,7 @@ describe('collectDashboardMetrics', () => {
         astrophotosCsv: async () => CSV,
         posts: async () => [],
         voyages: async () => [],
+        videos: async () => [],
         lighthouseReport: async () => null,
     };
 
