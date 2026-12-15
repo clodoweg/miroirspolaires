@@ -47,6 +47,8 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
     const [manualZip, setManualZip] = useState('');
     const [manualCity, setManualCity] = useState('');
     const widgetContainerRef = useRef<HTMLDivElement>(null);
+    // Position du navigateur accordée (true) ou non (false), demandée dès l'ouverture de la modale.
+    const positionRequestRef = useRef<Promise<boolean> | null>(null);
 
     // Empêcher le défilement de l'arrière-plan lorsque la modale est ouverte
     useEffect(() => {
@@ -58,6 +60,23 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         return () => {
             document.body.style.overflow = '';
         };
+    }, [isOpen]);
+
+    // POURQUOI : la position (fenêtre d'autorisation, puis plusieurs secondes de localisation) est demandée
+    // dès l'ouverture, en même temps que le widget se charge et fait sa première recherche, et pas après.
+    // Le widget la relit ensuite du cache du navigateur (`maximumAge`).
+    useEffect(() => {
+        if (!isOpen || currentRelay || !('geolocation' in navigator)) {
+            positionRequestRef.current = null;
+            return;
+        }
+        positionRequestRef.current = new Promise((resolve) => {
+            navigator.geolocation.getCurrentPosition(
+                () => resolve(true),
+                () => resolve(false),
+                { maximumAge: 120000, timeout: 10000 },
+            );
+        });
     }, [isOpen]);
 
     // Chargement asynchrone du widget officiel Mondial Relay
@@ -124,27 +143,22 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         const container = $(widgetContainerRef.current);
 
         // POURQUOI : le code postal de l'IP ne situe que le fournisseur d'accès (souvent Paris). Une fois la
-        // première recherche (par ce code postal) terminée, on demande la position au navigateur, puis on lance
-        // la recherche « autour de moi » du widget (bouton `.MRW-BtGeoGo`, par latitude et longitude). Pas quand
-        // un point relais est déjà choisi : la carte repart de lui.
+        // première recherche (par ce code postal) terminée et la position obtenue, on lance la recherche
+        // « autour de moi » du widget (bouton `.MRW-BtGeoGo`, par latitude et longitude). Pas quand un point
+        // relais est déjà choisi : la carte repart de lui.
         let geolocationStep: 'initial-search' | 'locating' | 'done' = currentRelay ? 'done' : 'initial-search';
         let isActive = true;
 
         const geolocateAfterInitialSearch = () => {
             if (geolocationStep !== 'initial-search') return;
             geolocationStep = 'done';
-            if (!('geolocation' in navigator)) return;
-            // POURQUOI : position demandée ici d'abord. Le widget affiche une alerte native si elle est refusée ;
-            // il n'est sollicité qu'une fois la position accordée (il la relit alors du cache, `maximumAge`).
-            navigator.geolocation.getCurrentPosition(
-                () => {
-                    if (!isActive) return;
-                    geolocationStep = 'locating';
-                    container.find('.MRW-BtGeoGo').trigger('click');
-                },
-                () => undefined,
-                { maximumAge: 120000, timeout: 10000 },
-            );
+            // POURQUOI : le widget n'est sollicité qu'une fois la position accordée, car il affiche une alerte
+            // native en cas de refus ; et après la première recherche, pour que les deux ne se croisent pas.
+            void positionRequestRef.current?.then((isGranted) => {
+                if (!isGranted || !isActive) return;
+                geolocationStep = 'locating';
+                container.find('.MRW-BtGeoGo').trigger('click');
+            });
         };
 
         try {
