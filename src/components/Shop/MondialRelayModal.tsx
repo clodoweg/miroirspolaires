@@ -123,6 +123,30 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
 
         const container = $(widgetContainerRef.current);
 
+        // POURQUOI : le code postal de l'IP ne situe que le fournisseur d'accès (souvent Paris). Une fois la
+        // première recherche (par ce code postal) terminée, on demande la position au navigateur, puis on lance
+        // la recherche « autour de moi » du widget (bouton `.MRW-BtGeoGo`, par latitude et longitude). Pas quand
+        // un point relais est déjà choisi : la carte repart de lui.
+        let geolocationStep: 'initial-search' | 'locating' | 'done' = currentRelay ? 'done' : 'initial-search';
+        let isActive = true;
+
+        const geolocateAfterInitialSearch = () => {
+            if (geolocationStep !== 'initial-search') return;
+            geolocationStep = 'done';
+            if (!('geolocation' in navigator)) return;
+            // POURQUOI : position demandée ici d'abord. Le widget affiche une alerte native si elle est refusée ;
+            // il n'est sollicité qu'une fois la position accordée (il la relit alors du cache, `maximumAge`).
+            navigator.geolocation.getCurrentPosition(
+                () => {
+                    if (!isActive) return;
+                    geolocationStep = 'locating';
+                    container.find('.MRW-BtGeoGo').trigger('click');
+                },
+                () => undefined,
+                { maximumAge: 120000, timeout: 10000 },
+            );
+        };
+
         try {
             container.MR_ParcelShopPicker({
                 Target: '#Zone_Widget',
@@ -140,6 +164,21 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 // de 390 px ; en mode responsive il remplit son conteneur, donc toute la fenêtre.
                 Responsive: true,
                 DisplayMapInfo: true,
+                OnNoResultReturned: geolocateAfterInitialSearch,
+                OnSearchSuccess: (data: { PRList?: { CP: string; Ville: string }[] }) => {
+                    if (geolocationStep === 'locating') {
+                        geolocationStep = 'done';
+                        // POURQUOI : la recherche par position laisse la ville vide et l'ancien code postal ; on
+                        // y met ceux du point relais le plus proche, pour que le visiteur voie où il cherche.
+                        const nearest = data.PRList?.[0];
+                        if (nearest) {
+                            container.find('input.Arg2').val(nearest.CP);
+                            container.find('input.iArg0').val(nearest.Ville);
+                        }
+                        return;
+                    }
+                    geolocateAfterInitialSearch();
+                },
                 OnParcelShopSelected: (data: any) => {
                     const selected: RelayPoint = {
                         id: data.ID || data.Num,
@@ -156,21 +195,10 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         } catch (e) {
             console.error('Erreur initialisation widget Mondial Relay :', e);
             setLoadError(true);
-            return;
         }
-
-        // POURQUOI : le code postal de l'IP ne situe que le fournisseur d'accès (souvent Paris). On déclenche
-        // le bouton « autour de moi » du widget (`.MRW-BtGeoGo`, recherche par latitude et longitude) dès qu'il
-        // existe : le navigateur demande la position, et en cas de refus la recherche par code postal reste.
-        // Pas quand un point relais est déjà choisi : la carte repart de lui.
-        if (currentRelay) return;
-        let attemptsLeft = 50;
-        const geolocateTimer = window.setInterval(() => {
-            const geolocateButton = widgetContainerRef.current?.querySelector<HTMLElement>('.MRW-BtGeoGo');
-            if (geolocateButton) geolocateButton.click();
-            if (geolocateButton || --attemptsLeft <= 0) window.clearInterval(geolocateTimer);
-        }, 200);
-        return () => window.clearInterval(geolocateTimer);
+        return () => {
+            isActive = false;
+        };
     }, [isWidgetLoaded, isOpen, brandId]);
 
     if (!isOpen) return null;
