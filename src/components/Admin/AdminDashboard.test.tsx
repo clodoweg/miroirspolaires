@@ -212,6 +212,38 @@ describe('AdminDashboard', () => {
         expect(window.localStorage.getItem('admin-dashboard-layout')).toBeNull();
     });
 
+    it('reprend la disposition enregistrée dans Turso et y envoie chaque changement', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+            '/api/admin/dashboard/layout': {
+                status: 200,
+                body: { layout: { columns: [['astro'], ['shop']], collapsed: ['todo'] } },
+            },
+        });
+        render(<AdminDashboard />);
+        expect(await screen.findByRole('button', { name: 'Déplier le bloc À faire' })).toBeInTheDocument();
+        expect(JSON.parse(window.localStorage.getItem('admin-dashboard-layout') ?? '{}').collapsed).toEqual(['todo']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Déplier le bloc À faire' }));
+        await vi.waitFor(() =>
+            expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+                '/api/admin/dashboard/layout',
+                expect.objectContaining({ method: 'PUT', body: expect.stringContaining('"collapsed":[]') }),
+            ),
+        );
+    });
+
+    it('signale une disposition que le serveur ne peut pas garder', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+            '/api/admin/dashboard/layout': { status: 503, body: { error: 'Base Turso non configurée' } },
+        });
+        render(<AdminDashboard />);
+        expect(await screen.findByText(/Disposition non synchronisée : Base Turso non configurée/)).toBeInTheDocument();
+    });
+
     it('change de période, relit les séries et garde le choix dans l’URL', async () => {
         mockFetch({
             '/api/admin/dashboard': { status: 200, body: dashboard },
