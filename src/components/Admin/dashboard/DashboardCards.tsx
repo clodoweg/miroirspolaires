@@ -758,7 +758,7 @@ export function PublicationsCard({
                             Sans date de publication, donc absents du graphique :{' '}
                             {[
                                 metrics.undated.astrophotos > 0 &&
-                                    `${pluralize(metrics.undated.astrophotos, 'astrophoto')} (relance l’import AstroBin)`,
+                                    `${pluralize(metrics.undated.astrophotos, 'astrophoto')} (date de premier import inconnue)`,
                                 metrics.undated.voyages > 0 &&
                                     `${pluralize(metrics.undated.voyages, 'voyage')} (champ « date » vide)`,
                             ]

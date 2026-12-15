@@ -207,3 +207,23 @@ export function planAltYearMigration(previousRows, rows, altData) {
     }
     return renames;
 }
+
+/**
+ * Dates de premier import des photos du CSV qui n'en ont pas encore.
+ *
+ * POURQUOI jamais de réécriture : la date d'une photo est celle de sa première publication sur le site ;
+ * une photo retraitée ou réimportée garde la sienne.
+ *
+ * @param {Record<string, string>[]} rows - Lignes du CSV importé.
+ * @param {Record<string, string>} firstImports - Contenu de `src/data/astro-first-imports.json`.
+ * @param {string} today - Date du jour (`AAAA-MM-JJ`).
+ * @returns {Record<string, string>} Les dates à ajouter, par ID AstroBin.
+ */
+export function planFirstImports(rows, firstImports, today) {
+    const additions = {};
+    for (const row of rows) {
+        const id = String(row.ID ?? '').trim();
+        if (id && !(id in firstImports)) additions[id] = today;
+    }
+    return additions;
+}
