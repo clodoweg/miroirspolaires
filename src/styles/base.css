@@ -270,6 +270,12 @@ html.dark {
         touch-action: manipulation;
     }
 
+    /* POURQUOI : sous Windows, la liste ouverte d'un <select> peint le fond (translucide, ex. bg-mp-surface)
+       sur du blanc et garde le texte clair du thème sombre : les options doivent porter un fond opaque. */
+    option {
+        @apply bg-mp-bg-secondary text-mp-text-primary;
+    }
+
     /* === Typography === */
     h1,
     h2,
