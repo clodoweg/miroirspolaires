@@ -44,6 +44,8 @@ export interface PickupRequest {
      * `null` pour une demande du site public : le code renvoie alors vers la production.
      */
     siteUrl: string | null;
+    /** Message libre de l'auteur joint à l'e-mail du code (`null` sans message). */
+    authorNote: string | null;
 }
 
 export interface NewPickupRequest {
@@ -123,14 +125,17 @@ async function ensureTable(database: PickupDatabase): Promise<void> {
             stripe_session_id TEXT,
             used_at TEXT,
             mode TEXT NOT NULL DEFAULT 'live',
-            site_url TEXT
+            site_url TEXT,
+            author_note TEXT
         )`,
     );
     await addModeColumn(database);
-    // POURQUOI : la colonne `site_url` est arrivée après la création de la table en production.
-    const columns = await database.execute(`PRAGMA table_info(${TABLE})`);
-    if (!Array.from(columns.rows).some((column) => column.name === 'site_url')) {
-        await database.execute(`ALTER TABLE ${TABLE} ADD COLUMN site_url TEXT`);
+    // POURQUOI : les colonnes `site_url` et `author_note` sont arrivées après la création de la table en production.
+    const columns = Array.from((await database.execute(`PRAGMA table_info(${TABLE})`)).rows);
+    for (const name of ['site_url', 'author_note']) {
+        if (!columns.some((column) => column.name === name)) {
+            await database.execute(`ALTER TABLE ${TABLE} ADD COLUMN ${name} TEXT`);
+        }
     }
     await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_email_created ON ${TABLE} (email, created_at)`);
     await database.execute(`CREATE INDEX IF NOT EXISTS ${TABLE}_client_created ON ${TABLE} (client_hash, created_at)`);
@@ -179,6 +184,7 @@ function rowToRequest(row: Record<string, unknown>): PickupRequest {
         stripeSessionId: toNullableString(row.stripe_session_id),
         usedAt: toNullableString(row.used_at),
         siteUrl: toNullableString(row.site_url),
+        authorNote: toNullableString(row.author_note),
     };
 }
 
@@ -288,6 +294,7 @@ export async function createPickupRequest(
         stripeSessionId: null,
         usedAt: null,
         siteUrl,
+        authorNote: null,
     };
 }
 
@@ -333,12 +340,14 @@ export async function getPickupRequest(id: string, database?: PickupDatabase): P
  * @param id - Identifiant de la demande.
  * @param now - Instant de la décision.
  * @param database - Base (par défaut, Turso).
+ * @param authorNote - Message libre de l'auteur pour l'e-mail du code, gardé pour la fiche de la demande.
  * @returns La demande acceptée, ou `null` si elle n'existe pas ou n'est plus en attente.
  */
 export async function approvePickupRequest(
     id: string,
     now: Date,
     database?: PickupDatabase,
+    authorNote = '',
 ): Promise<PickupRequest | null> {
     const target = await requireDatabase(database);
     const expiresAt = new Date(now.getTime() + PICKUP_CODE_VALIDITY_DAYS * 86_400_000).toISOString();
@@ -346,9 +355,9 @@ export async function approvePickupRequest(
     for (let attempt = 0; attempt < 5; attempt++) {
         try {
             const result = await target.execute({
-                sql: `UPDATE ${TABLE} SET status = 'approved', code = ?, decided_at = ?, expires_at = ?
+                sql: `UPDATE ${TABLE} SET status = 'approved', code = ?, decided_at = ?, expires_at = ?, author_note = ?
                       WHERE id = ? AND status = 'pending'`,
-                args: [generatePickupCode(), now.toISOString(), expiresAt, id],
+                args: [generatePickupCode(), now.toISOString(), expiresAt, authorNote.trim() || null, id],
             });
             if (result.rowsAffected === 0) return null;
             return getPickupRequest(id, target);

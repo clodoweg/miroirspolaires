@@ -91,14 +91,20 @@ describe('API admin des remises en main propre', () => {
         const response = await post('approve');
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ request: APPROVED, emailSent: true });
-        expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.stringMatching(/^https:\/\//), '');
+        expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.stringMatching(/^https:\/\//));
+        expect(store.approvePickupRequest).toHaveBeenCalledWith(ID, expect.any(Date), undefined, '');
     });
 
-    it('transmet le message libre de l’auteur à l’e-mail, et refuse un message trop long', async () => {
+    it('enregistre le message libre de l’auteur avec la demande, et refuse un message trop long', async () => {
         store.getPickupRequest.mockResolvedValue(PENDING);
         store.approvePickupRequest.mockResolvedValue(APPROVED);
         await post('approve', ID, GRANTED, 'Rendez-vous samedi au club.');
-        expect(sendCode).toHaveBeenCalledWith(APPROVED, expect.any(String), 'Rendez-vous samedi au club.');
+        expect(store.approvePickupRequest).toHaveBeenCalledWith(
+            ID,
+            expect.any(Date),
+            undefined,
+            'Rendez-vous samedi au club.',
+        );
         expect((await post('approve', ID, GRANTED, 'x'.repeat(2001))).status).toBe(400);
         expect((await post('approve', ID, GRANTED, 42)).status).toBe(400);
     });
@@ -108,7 +114,7 @@ describe('API admin des remises en main propre', () => {
         store.getPickupRequest.mockResolvedValue(PENDING);
         store.approvePickupRequest.mockResolvedValue(fromPreview);
         await post('approve');
-        expect(sendCode).toHaveBeenCalledWith(fromPreview, 'https://dev-preview.vercel.app', '');
+        expect(sendCode).toHaveBeenCalledWith(fromPreview, 'https://dev-preview.vercel.app');
     });
 
     it('répond 409 si la demande n’est plus en attente', async () => {

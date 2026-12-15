@@ -311,6 +311,12 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                                 <dd className="whitespace-pre-line">{selected.message}</dd>
                             </>
                         )}
+                        {selected.authorNote && (
+                            <>
+                                <dt className="text-mp-text-muted">Ton message</dt>
+                                <dd className="whitespace-pre-line">{selected.authorNote}</dd>
+                            </>
+                        )}
                         {selected.code && (
                             <>
                                 <dt className="text-mp-text-muted">Code</dt>
