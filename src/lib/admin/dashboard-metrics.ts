@@ -353,7 +353,8 @@ export function summarizeCompleteness(
 }
 
 /**
- * Lit `src/data/astro-first-imports.json` (date de premier import par ID AstroBin).
+ * Lit `src/data/astro-first-imports.json` : date de premier import par ID AstroBin, `null` pour une photo
+ * publiée avant le lancement du site, que Julien veut hors de la carte Publications.
  *
  * POURQUOI vide plutôt qu'une erreur : un fichier illisible laisse les astrophotos « sans date » au lieu de
  * masquer toute la carte Publications.
@@ -361,7 +362,7 @@ export function summarizeCompleteness(
  * @param text - Contenu du fichier, ou `null` s'il manque.
  * @returns Les dates par ID, vide si le fichier manque ou est illisible.
  */
-export function parseFirstImports(text: string | null): Record<string, string> {
+export function parseFirstImports(text: string | null): Record<string, string | null> {
     try {
         return text ? JSON.parse(text) : {};
     } catch {
@@ -621,9 +622,9 @@ export async function collectDashboardMetrics(sources: DashboardMetricsSources):
             const firstImports = parseFirstImports(firstImportsText);
             return computePublicationMetrics(
                 {
-                    astrophotos: (csv ? readAstroRows(csv) : []).map((row) => ({
-                        published: firstImports[row.id] ?? '',
-                    })),
+                    astrophotos: (csv ? readAstroRows(csv) : [])
+                        .filter((row) => firstImports[row.id] !== null)
+                        .map((row) => ({ published: firstImports[row.id] ?? '' })),
                     posts,
                     voyages,
                     videos,

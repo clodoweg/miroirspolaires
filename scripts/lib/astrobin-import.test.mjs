@@ -163,5 +163,6 @@ describe('planFirstImports', () => {
     it('date du jour les seules nouvelles photos, sans toucher aux dates connues', () => {
         const rows = [{ ID: '1' }, { ID: '2' }, { ID: '' }];
         expect(planFirstImports(rows, { 1: '2025-12-11' }, '2026-12-15')).toEqual({ 2: '2026-12-15' });
+        expect(planFirstImports(rows, { 1: null, 2: null }, '2026-12-15')).toEqual({});
     });
 });

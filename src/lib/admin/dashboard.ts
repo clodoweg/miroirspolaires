@@ -137,7 +137,7 @@ export function summarizeShop(
  */
 export function readAstrophotoEntries(
     csv: string,
-    firstImports: Record<string, string>,
+    firstImports: Record<string, string | null>,
 ): { count: number; recent: RecentContent[] } {
     const parsed = Papa.parse<Record<string, string>>(csv, {
         header: true,
