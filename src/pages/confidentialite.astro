@@ -114,9 +114,10 @@ const pageSeo = getPageSeo("/confidentialite");
                         du point relais charge le widget de <strong>Mondial Relay</strong>, qui utilise des
                         bibliothèques servies par Google (ajax.googleapis.com) et unpkg, et une carte{" "}
                         <strong>OpenStreetMap</strong>. Pour proposer d'office des points relais proches, la recherche
-                        part du code postal approximatif que Vercel déduit de votre adresse IP, qui n'est pas enregistré
-                        ; votre position précise n'est demandée à votre navigateur que si vous cliquez sur le bouton de
-                        géolocalisation du widget.
+                        part du code postal approximatif que Vercel déduit de votre adresse IP, qui n'est pas
+                        enregistré. Le widget demande ensuite votre position à votre navigateur : si vous l'acceptez,
+                        elle est transmise à Mondial Relay pour chercher les points relais les plus proches ; si vous la
+                        refusez, la recherche reste sur ce code postal.
                     </p>
                     <h2 id="retractation">Demandes de rétractation</h2>
                     <p>

@@ -129,9 +129,6 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 Brand: brandId,
                 Country: 'FR',
                 PostCode: currentRelay?.zipCode ?? defaultPostCode ?? '75001',
-                // POURQUOI : ajoute au widget un bouton « autour de moi » ; la position précise du navigateur
-                // n'est demandée qu'au clic, la recherche d'ouverture se contente du code postal ci-dessus.
-                EnableGeolocalisatedSearch: 'true',
                 ColLivMod: '24R',
                 NbResults: '7',
                 // POURQUOI : pas de carte Leaflet sur téléphone. Sur Safari iOS, le widget restait bloqué
@@ -159,7 +156,21 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
         } catch (e) {
             console.error('Erreur initialisation widget Mondial Relay :', e);
             setLoadError(true);
+            return;
         }
+
+        // POURQUOI : le code postal de l'IP ne situe que le fournisseur d'accès (souvent Paris). On déclenche
+        // le bouton « autour de moi » du widget (`.MRW-BtGeoGo`, recherche par latitude et longitude) dès qu'il
+        // existe : le navigateur demande la position, et en cas de refus la recherche par code postal reste.
+        // Pas quand un point relais est déjà choisi : la carte repart de lui.
+        if (currentRelay) return;
+        let attemptsLeft = 50;
+        const geolocateTimer = window.setInterval(() => {
+            const geolocateButton = widgetContainerRef.current?.querySelector<HTMLElement>('.MRW-BtGeoGo');
+            if (geolocateButton) geolocateButton.click();
+            if (geolocateButton || --attemptsLeft <= 0) window.clearInterval(geolocateTimer);
+        }, 200);
+        return () => window.clearInterval(geolocateTimer);
     }, [isWidgetLoaded, isOpen, brandId]);
 
     if (!isOpen) return null;
