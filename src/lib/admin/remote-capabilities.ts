@@ -48,6 +48,8 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'GET', pattern: /^\/api\/admin\/todo\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/dashboard\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/dashboard\/metrics\/?$/ },
+    { method: 'GET', pattern: /^\/api\/admin\/dashboard\/layout\/?$/ },
+    { method: 'PUT', pattern: /^\/api\/admin\/dashboard\/layout\/?$/ },
     // POURQUOI ouvert à distance : lecture seule d'Umami (GET avec la clé côté serveur), rien sur le disque.
     { method: 'GET', pattern: /^\/api\/admin\/audience\/?$/ },
     // POURQUOI : vidéos lues et écrites par `videos-files.ts` (lecteur et écrivain de contenu, vignette par commit).

@@ -4,7 +4,7 @@
  * Responsabilité : une rangée de chiffres qui appellent une action (commandes, remises, alertes, à faire), puis le
  * sélecteur de période, les chiffres clés et les cartes à graphiques (par défaut Boutique et Astrophotos d'abord, puis
  * À faire, Système, Audience, Qualité, Publications et Lettre ; chaque carte se déplace et se replie, disposition
- * gardée dans le navigateur par `dashboard-layout.ts`). Trois lectures indépendantes, chacune affichée dès qu'elle
+ * rangée dans Turso par `useDashboardLayout`). Trois lectures indépendantes, chacune affichée dès qu'elle
  * arrive : `/api/admin/dashboard` (rapide, tuiles d'action et dernières publications), `/api/admin/todo` (audit SEO,
  * plus lent) et `/api/admin/dashboard/metrics?periode=` (séries de la période, Umami compris).
  */
@@ -24,12 +24,9 @@ import {
     isDefaultDashboardLayout,
     mobileDashboardOrder,
     moveDashboardCard,
-    readDashboardLayout,
     stepDashboardCard,
     toggleDashboardCard,
-    writeDashboardLayout,
     type DashboardCardId,
-    type DashboardLayout,
 } from '@/lib/admin/dashboard-layout';
 import { formatEuros, formatInteger, pluralize } from '@/lib/admin/formats';
 import PageHeader from './PageHeader';
@@ -42,6 +39,7 @@ import StatTile from './ui/StatTile';
 import StatusBadge from './ui/StatusBadge';
 import { describeComparison } from './dashboard/chart-format';
 import DashboardBlock, { type BlockDirection } from './dashboard/DashboardBlock';
+import { useDashboardLayout } from './dashboard/useDashboardLayout';
 import {
     AstroCard,
     AudienceCard,
@@ -152,7 +150,7 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
     // POURQUOI : les âges (sauvegarde, rapport Lighthouse) se calculent par rapport à l'ouverture de la page, pas à
     // chaque rendu.
     const [openedAt] = useState(() => Date.now());
-    const [layout, setLayout] = useState<DashboardLayout>(() => readDashboardLayout());
+    const { layout, updateLayout, syncError } = useDashboardLayout();
     const [draggedId, setDraggedId] = useState<DashboardCardId | null>(null);
     const [dropTarget, setDropTarget] = useState<{ column: 0 | 1; beforeId: DashboardCardId | null } | null>(null);
     const [announcement, setAnnouncement] = useState('');
@@ -220,11 +218,6 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
         ),
     };
     const mobileOrder = mobileDashboardOrder(layout);
-
-    const updateLayout = (next: DashboardLayout) => {
-        setLayout(next);
-        writeDashboardLayout(next);
-    };
 
     const stepCard = (id: DashboardCardId, direction: BlockDirection) => {
         const next = stepDashboardCard(layout, id, direction);
@@ -362,6 +355,9 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                               ? 'Depuis le début, par année'
                               : `Évolution ${describeComparison(unit)}`}
                     </span>
+                    {syncError && (
+                        <span className="text-xs text-mp-text-muted">Disposition non synchronisée : {syncError}</span>
+                    )}
                     {!isDefaultDashboardLayout(layout) && (
                         <button
                             type="button"
