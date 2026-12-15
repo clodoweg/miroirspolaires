@@ -346,7 +346,7 @@ export function ShopCard({ metrics, unit, error }: { metrics: ShopMetrics | null
     );
 }
 
-/** Carte Astrophotos : photos et heures dans le temps, objets, bandes, matériel, lieux et complétude. */
+/** Carte Astrophotos : photos et heures dans le temps, part de bande étroite et complétude. */
 export function AstroCard({
     metrics,
     unit,
@@ -419,19 +419,6 @@ export function AstroCard({
                             series={[{ id: 'hours', label: 'Heures', domain: 'astro', points: metrics.hoursSeries }]}
                         />
                     )}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <RankingBars title="Types d’objets" items={metrics.byType} domain="astro" />
-                        <RankingBars
-                            title="Heures par filtre"
-                            items={metrics.byBand}
-                            domain="astro"
-                            format={formatHours}
-                        />
-                        <RankingBars title="Instruments" items={metrics.telescopes} domain="astro" />
-                        <RankingBars title="Caméras" items={metrics.cameras} domain="astro" />
-                        <RankingBars title="Lieux" items={metrics.locations} domain="astro" />
-                        <RankingBars title="Constellations" items={metrics.constellations} domain="astro" />
-                    </div>
                     {metrics.completeness ? (
                         <ProgressList title="Complétude du catalogue" items={metrics.completeness} domain="astro" />
                     ) : (

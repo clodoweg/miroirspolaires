@@ -42,13 +42,7 @@ const astro: AstroMetrics = {
     hours: { value: 62.5, previous: 40 },
     photosSeries: series([4, 5, 5]),
     hoursSeries: series([20, 20, 22.5]),
-    byType: [{ label: 'Nébuleuse', value: 8 }],
-    byBand: [{ label: 'Hα', value: 30 }],
     narrowbandShare: 0.6,
-    telescopes: [{ label: 'Lunette 80 mm', value: 10 }],
-    cameras: [{ label: 'Caméra mono', value: 10 }],
-    locations: [],
-    constellations: [{ label: 'Cygne', value: 3 }],
     completeness: [
         { id: 'alt', label: 'Texte alternatif', done: 70, total: 80 },
         { id: 'seo', label: 'Description SEO', done: 80, total: 80 },
@@ -88,12 +82,11 @@ describe('ShopCard', () => {
 });
 
 describe('AstroCard', () => {
-    it('affiche heures, classements et complétude', () => {
+    it('affiche heures et complétude, sans les classements retirés', () => {
         render(<AstroCard metrics={astro} unit="month" />);
         const card = screen.getByRole('region', { name: 'Astrophotos' });
         expect(within(card).getByText('62,5 h')).toBeInTheDocument();
-        expect(within(card).getByText('Nébuleuse')).toBeInTheDocument();
-        expect(within(card).getByText('Lunette 80 mm')).toBeInTheDocument();
+        expect(within(card).queryByText('Types d’objets')).not.toBeInTheDocument();
         expect(within(card).getByText('70 / 80')).toBeInTheDocument();
         expect(within(card).getByText(/✓\s*80 \/ 80/)).toBeInTheDocument();
 
