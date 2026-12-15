@@ -753,18 +753,10 @@ export function PublicationsCard({
                             : 'Contenus sur le site : …'}
                         {metrics.drafts > 0 && ` · ${pluralize(metrics.drafts, 'brouillon')}`}
                     </p>
-                    {(metrics.undated.astrophotos > 0 || metrics.undated.voyages > 0) && (
+                    {metrics.undatedAstrophotos > 0 && (
                         <p className="text-xs text-mp-text-muted">
-                            Sans date de publication, donc absents du graphique :{' '}
-                            {[
-                                metrics.undated.astrophotos > 0 &&
-                                    `${pluralize(metrics.undated.astrophotos, 'astrophoto')} (date de premier import inconnue)`,
-                                metrics.undated.voyages > 0 &&
-                                    `${pluralize(metrics.undated.voyages, 'voyage')} (champ « date » vide)`,
-                            ]
-                                .filter(Boolean)
-                                .join(', ')}
-                            .
+                            {pluralize(metrics.undatedAstrophotos, 'astrophoto')} sans date de premier import : hors du
+                            graphique.
                         </p>
                     )}
                     {recent.length > 0 && (

@@ -81,7 +81,7 @@ const metrics: DashboardMetrics = {
             videos: series([0, 0, 0]),
         },
         drafts: 1,
-        undated: { astrophotos: 0, voyages: 0 },
+        undatedAstrophotos: 0,
     },
     newsletter: { configured: false, missingVariables: ['RESEND_API_KEY'] },
     quality: { lighthouse: null, history: [] },
