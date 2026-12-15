@@ -46,15 +46,8 @@ export interface AstroMetrics {
     hours: PeriodTotal;
     photosSeries: SeriesPoint[];
     hoursSeries: SeriesPoint[];
-    byType: RankingItem[];
-    /** Heures par bande (Hα, OIII, SII, L, R, V, B…). */
-    byBand: RankingItem[];
     /** Part des heures en bande étroite (0 à 1), `null` sans heure renseignée. */
     narrowbandShare: number | null;
-    telescopes: RankingItem[];
-    cameras: RankingItem[];
-    locations: RankingItem[];
-    constellations: RankingItem[];
     /** Complétude de tout le catalogue (pas seulement de la période), `null` si l'inventaire est illisible. */
     completeness: { id: AstroCheckId; label: string; done: number; total: number }[] | null;
 }
@@ -249,12 +242,7 @@ export function classifyFilter(filterName: string): { label: string; narrowband:
 
 interface AstroRow {
     uploaded: string;
-    type: string;
-    constellation: string;
     seconds: number;
-    telescopes: string[];
-    cameras: string[];
-    locations: string[];
     /** Secondes de pose par bande. */
     bands: Map<string, number>;
 }
@@ -263,7 +251,7 @@ interface AstroRow {
  * Lit les lignes utiles du CSV AstroBin.
  *
  * POURQUOI sans en-têtes nommés : le CSV répète `Telescopes`, `Cameras` et `Mounts` (un jeu par instrument) ;
- * on lit toutes les colonnes de même nom.
+ * les en-têtes nommés en écraseraient une partie, on lit donc les colonnes par position.
  *
  * @param csv - Contenu du CSV.
  * @returns Une entrée par photo.
@@ -271,8 +259,6 @@ interface AstroRow {
 export function readAstroRows(csv: string): AstroRow[] {
     const parsed = Papa.parse<string[]>(csv, { header: false, skipEmptyLines: true });
     const [header = [], ...rows] = parsed.data;
-    const indexesOf = (name: string) =>
-        header.reduce<number[]>((indexes, column, index) => (column === name ? [...indexes, index] : indexes), []);
     const column = (name: string) => header.indexOf(name);
     const idIndex = column('ID');
     const filters = header
@@ -283,9 +269,6 @@ export function readAstroRows(csv: string): AstroRow[] {
             durationIndex: index,
             countIndex: header.indexOf(name.replace(/Duration$/, 'Number')),
         }));
-    const unique = (row: string[], indexes: number[]) => [
-        ...new Set(indexes.map((index) => String(row[index] ?? '').trim()).filter(Boolean)),
-    ];
     return rows
         .filter((row) => String(row[idIndex] ?? '').trim())
         .map((row) => {
@@ -296,15 +279,7 @@ export function readAstroRows(csv: string): AstroRow[] {
             }
             return {
                 uploaded: String(row[column('Uploaded')] ?? '').trim(),
-                type: String(row[column('Type')] ?? '').trim(),
-                constellation: String(row[column('Constellation')] ?? '').trim(),
                 seconds: Number(row[column('Integration (s)')]) || 0,
-                telescopes: unique(row, indexesOf('Telescopes')),
-                cameras: unique(row, indexesOf('Cameras')),
-                locations: String(row[column('Locations')] ?? '')
-                    .split(/[;,]/)
-                    .map((value) => value.trim())
-                    .filter(Boolean),
                 bands,
             };
         });
@@ -326,22 +301,10 @@ export function computeAstroMetrics(
     const photoEntries = rows.map((row) => ({ date: row.uploaded, value: 1 }));
     const hourEntries = rows.map((row) => ({ date: row.uploaded, value: row.seconds / 3600 }));
     const inPeriod = rows.filter((row) => isWithin(row.uploaded, window.start, window.end));
-    const byType = new Map<string, number>();
-    const byBand = new Map<string, number>();
-    const telescopes = new Map<string, number>();
-    const cameras = new Map<string, number>();
-    const locations = new Map<string, number>();
-    const constellations = new Map<string, number>();
     let narrowbandSeconds = 0;
     let bandSeconds = 0;
     for (const row of inPeriod) {
-        increment(byType, row.type || 'Non renseigné');
-        if (row.constellation) increment(constellations, row.constellation);
-        row.telescopes.forEach((name) => increment(telescopes, name));
-        row.cameras.forEach((name) => increment(cameras, name));
-        row.locations.forEach((name) => increment(locations, name));
         for (const [band, seconds] of row.bands) {
-            increment(byBand, band, seconds / 3600);
             bandSeconds += seconds;
             if (FILTER_BANDS.some((entry) => entry.label === band && entry.narrowband)) narrowbandSeconds += seconds;
         }
@@ -356,13 +319,7 @@ export function computeAstroMetrics(
         hours: roundTotal(sumPeriod(hourEntries, window)),
         photosSeries: buildSeries(photoEntries, window),
         hoursSeries: buildSeries(hourEntries, window).map((point) => ({ ...point, value: round(point.value) })),
-        byType: rank(byType),
-        byBand: rank(byBand).map((item) => ({ ...item, value: round(item.value) })),
         narrowbandShare: bandSeconds > 0 ? narrowbandSeconds / bandSeconds : null,
-        telescopes: rank(telescopes),
-        cameras: rank(cameras),
-        locations: rank(locations),
-        constellations: rank(constellations, 10),
         completeness: flags ? summarizeCompleteness(flags) : null,
     };
 }

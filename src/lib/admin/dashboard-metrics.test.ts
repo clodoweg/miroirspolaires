@@ -114,8 +114,6 @@ describe('astrophotos', () => {
     it('lit les colonnes répétées et ignore les lignes sans identifiant', () => {
         const rows = readAstroRows(CSV);
         expect(rows).toHaveLength(3);
-        expect(rows[1].telescopes).toEqual(['Lunette A', 'Télescope B']);
-        expect(rows[1].locations).toEqual(['Observatoire Nord', 'Site Sud']);
         expect(rows[0].bands.get('Hα')).toBe(3600);
     });
 
@@ -123,20 +121,7 @@ describe('astrophotos', () => {
         const metrics = computeAstroMetrics(readAstroRows(CSV), null, YEAR);
         expect(metrics.photos).toEqual({ value: 2, previous: 0 });
         expect(metrics.hours).toEqual({ value: 5, previous: 0 });
-        expect(metrics.byType).toEqual([
-            { label: 'Galaxie', value: 1 },
-            { label: 'Nébuleuse', value: 1 },
-        ]);
-        expect(metrics.byBand).toEqual([
-            { label: 'Hα', value: 1 },
-            { label: 'Rouge', value: 1 },
-        ]);
         expect(metrics.narrowbandShare).toBe(0.5);
-        expect(metrics.telescopes[0]).toEqual({ label: 'Lunette A', value: 2 });
-        expect(metrics.locations).toEqual([
-            { label: 'Observatoire Nord', value: 2 },
-            { label: 'Site Sud', value: 1 },
-        ]);
         expect(metrics.completeness).toBeNull();
     });
 
