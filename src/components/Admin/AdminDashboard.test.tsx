@@ -19,6 +19,7 @@ const dashboard = {
         blog: 12,
         voyages: 5,
         astrophotos: 80,
+        videos: 15,
         drafts: 1,
         recent: [{ kind: 'blog', title: 'Une nuit', date: '2026-11-20', href: '/admin/blog?year=2026&slug=nuit' }],
     },
@@ -73,12 +74,20 @@ const metrics: DashboardMetrics = {
         completeness: [{ id: 'alt', label: 'Texte alternatif', done: 70, total: 80 }],
     },
     publications: {
-        blog: { value: 3, previous: 2 },
-        voyages: { value: 1, previous: 1 },
-        blogSeries: series([1, 1, 1]),
-        voyagesSeries: series([0, 1, 0]),
+        totals: {
+            astrophotos: { value: 2, previous: 1 },
+            blog: { value: 3, previous: 2 },
+            voyages: { value: 1, previous: 1 },
+            videos: { value: 0, previous: 1 },
+        },
+        series: {
+            astrophotos: series([1, 0, 1]),
+            blog: series([1, 1, 1]),
+            voyages: series([0, 1, 0]),
+            videos: series([0, 0, 0]),
+        },
         drafts: 1,
-        undatedVoyages: 0,
+        undated: { astrophotos: 0, voyages: 0 },
     },
     newsletter: { configured: false, missingVariables: ['RESEND_API_KEY'] },
     quality: { lighthouse: null, history: [] },
@@ -163,7 +172,7 @@ describe('AdminDashboard', () => {
         expect(revenue).toHaveTextContent(/450,00/);
         expect(revenue).toHaveTextContent('+50 %');
         expect(screen.getByRole('link', { name: /Heures d’intégration/ })).toHaveTextContent('62,5 h');
-        expect(screen.getByRole('link', { name: /^Publications/ })).toHaveTextContent('4');
+        expect(screen.getByRole('link', { name: /^Publications/ })).toHaveTextContent('6');
         expect(screen.queryByRole('link', { name: /Visiteurs/ })).not.toBeInTheDocument();
 
         // POURQUOI : sur mobile, l'ordre d'affichage vient des classes `order-*` (les colonnes du bureau s'effacent).

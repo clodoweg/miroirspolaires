@@ -59,14 +59,17 @@ export interface AstroMetrics {
     completeness: { id: AstroCheckId; label: string; done: number; total: number }[] | null;
 }
 
+/** Types de contenus de la carte Publications, dans l'ordre du graphique. */
+export const PUBLICATION_KINDS = ['astrophotos', 'blog', 'voyages', 'videos'] as const;
+export type PublicationKind = (typeof PUBLICATION_KINDS)[number];
+
 export interface PublicationMetrics {
-    blog: PeriodTotal;
-    voyages: PeriodTotal;
-    blogSeries: SeriesPoint[];
-    voyagesSeries: SeriesPoint[];
+    /** Contenus publiés sur la période, par type, à la date de leur première publication. */
+    totals: Record<PublicationKind, PeriodTotal>;
+    series: Record<PublicationKind, SeriesPoint[]>;
     drafts: number;
-    /** Voyages sans date de publication, comptés seulement dans « Tout » (par leur année de dossier). */
-    undatedVoyages: number;
+    /** Contenus publiés sans date de première publication : absents du graphique. */
+    undated: { astrophotos: number; voyages: number };
 }
 
 export type NewsletterMetrics =
@@ -148,6 +151,7 @@ export interface DashboardMetricsSources {
     astroCompleteness?: () => Promise<AstroCompletenessFlags[]>;
     posts: () => Promise<PostLike[]>;
     voyages: () => Promise<PostLike[]>;
+    videos: () => Promise<{ date: string }[]>;
     newsletter?: () => Promise<NewsletterMetrics>;
     lighthouseReport: () => Promise<string | null>;
     qualityHistory?: () => Promise<QualityHistoryEntry[]>;
@@ -248,7 +252,10 @@ export function classifyFilter(filterName: string): { label: string; narrowband:
 }
 
 interface AstroRow {
+    /** Date d'acquisition (colonne `Uploaded`, malgré son nom). */
     uploaded: string;
+    /** Date de publication sur AstroBin (colonne `Published`), vide pour un CSV antérieur à cette colonne. */
+    published: string;
     type: string;
     constellation: string;
     seconds: number;
@@ -296,6 +303,7 @@ export function readAstroRows(csv: string): AstroRow[] {
             }
             return {
                 uploaded: String(row[column('Uploaded')] ?? '').trim(),
+                published: String(row[column('Published')] ?? '').trim(),
                 type: String(row[column('Type')] ?? '').trim(),
                 constellation: String(row[column('Constellation')] ?? '').trim(),
                 seconds: Number(row[column('Integration (s)')]) || 0,
@@ -311,7 +319,7 @@ export function readAstroRows(csv: string): AstroRow[] {
 }
 
 /**
- * Chiffres des astrophotos sur la période (date d'envoi sur AstroBin).
+ * Chiffres des astrophotos sur la période (date d'acquisition, colonne `Uploaded`).
  *
  * @param rows - Lignes du CSV (`readAstroRows`).
  * @param flags - Complétude de chaque photo, ou `null` si l'inventaire est illisible.
@@ -387,40 +395,45 @@ export function summarizeCompleteness(
 }
 
 /**
- * Chiffres des publications (articles et voyages publiés) sur la période.
+ * Chiffres des publications (astrophotos, articles, voyages et vidéos) sur la période, chacune à la date de sa
+ * première publication : `Published` d'AstroBin pour une astrophoto (le site les reprend d'AstroBin), `date` du
+ * frontmatter pour les articles, voyages et vidéos.
  *
- * @param posts - Articles du blog.
- * @param voyages - Récits de voyage.
+ * POURQUOI sans date de repli : la date d'acquisition d'une photo ou l'année du dossier d'un voyage (l'année du
+ * voyage) placeraient la publication des années trop tôt ; un contenu sans date est seulement compté à part.
+ *
+ * @param content - Contenus de chaque type.
  * @param window - Période.
  * @returns La carte Publications.
  */
 export function computePublicationMetrics(
-    posts: readonly PostLike[],
-    voyages: readonly PostLike[],
+    content: {
+        astrophotos: readonly Pick<AstroRow, 'published'>[];
+        posts: readonly PostLike[];
+        voyages: readonly PostLike[];
+        videos: readonly { date: string }[];
+    },
     window: PeriodWindow,
 ): PublicationMetrics {
+    const toEntries = (dates: (string | undefined)[]) =>
+        dates.filter((date): date is string => Boolean(date)).map((date) => ({ date, value: 1 }));
     const published = (entry: PostLike) => !entry.draft;
-    const blogEntries = posts
-        .filter(published)
-        .flatMap((entry) => (entry.date ? [{ date: entry.date, value: 1 }] : []));
-    // POURQUOI : un voyage sans date n'a que l'année de son dossier ; le placer au 1er janvier fausserait les vues
-    // par jour et par mois, on ne le compte donc que dans « Tout » (par année).
-    const voyageEntries = voyages
-        .filter(published)
-        .flatMap((entry) =>
-            entry.date
-                ? [{ date: entry.date, value: 1 }]
-                : window.unit === 'year'
-                  ? [{ date: `${entry.year}-01-01`, value: 1 }]
-                  : [],
-        );
+    const entries: Record<PublicationKind, { date: string; value: number }[]> = {
+        astrophotos: toEntries(content.astrophotos.map((row) => row.published)),
+        blog: toEntries(content.posts.filter(published).map((entry) => entry.date)),
+        voyages: toEntries(content.voyages.filter(published).map((entry) => entry.date)),
+        videos: toEntries(content.videos.map((entry) => entry.date)),
+    };
+    const byKind = <T>(compute: (kind: PublicationKind) => T) =>
+        Object.fromEntries(PUBLICATION_KINDS.map((kind) => [kind, compute(kind)])) as Record<PublicationKind, T>;
     return {
-        blog: sumPeriod(blogEntries, window),
-        voyages: sumPeriod(voyageEntries, window),
-        blogSeries: buildSeries(blogEntries, window),
-        voyagesSeries: buildSeries(voyageEntries, window),
-        drafts: [...posts, ...voyages].filter((entry) => entry.draft).length,
-        undatedVoyages: voyages.filter((entry) => published(entry) && !entry.date).length,
+        totals: byKind((kind) => sumPeriod(entries[kind], window)),
+        series: byKind((kind) => buildSeries(entries[kind], window)),
+        drafts: [...content.posts, ...content.voyages].filter((entry) => entry.draft).length,
+        undated: {
+            astrophotos: content.astrophotos.filter((row) => !row.published).length,
+            voyages: content.voyages.filter((entry) => published(entry) && !entry.date).length,
+        },
     };
 }
 
@@ -601,6 +614,9 @@ export async function collectDashboardMetrics(sources: DashboardMetricsSources):
         }
     };
     const shopSource = sources.shop;
+    // POURQUOI une seule lecture : les cartes Astrophotos et Publications lisent le même CSV.
+    let astrophotosCsv: Promise<string | null> | undefined;
+    const readAstrophotosCsv = () => (astrophotosCsv ??= sources.astrophotosCsv());
     const [shop, astro, publications, newsletter, quality, system, audience] = await Promise.all([
         settle(
             'shop',
@@ -612,15 +628,23 @@ export async function collectDashboardMetrics(sources: DashboardMetricsSources):
         ),
         settle('astro', async () => {
             const [csv, flags] = await Promise.all([
-                sources.astrophotosCsv(),
+                readAstrophotosCsv(),
                 // POURQUOI : sans inventaire des fichiers (R2 injoignable), le reste de la carte s'affiche quand même.
                 sources.astroCompleteness ? sources.astroCompleteness().catch(() => null) : Promise.resolve(null),
             ]);
             return computeAstroMetrics(csv ? readAstroRows(csv) : [], flags, window);
         }),
         settle('publications', async () => {
-            const [posts, voyages] = await Promise.all([sources.posts(), sources.voyages()]);
-            return computePublicationMetrics(posts, voyages, window);
+            const [csv, posts, voyages, videos] = await Promise.all([
+                readAstrophotosCsv(),
+                sources.posts(),
+                sources.voyages(),
+                sources.videos(),
+            ]);
+            return computePublicationMetrics(
+                { astrophotos: csv ? readAstroRows(csv) : [], posts, voyages, videos },
+                window,
+            );
         }),
         settle('newsletter', sources.newsletter),
         settle('quality', async () => {

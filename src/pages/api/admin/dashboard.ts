@@ -8,6 +8,7 @@
 import type { APIRoute } from 'astro';
 import { collectDashboard } from '@/lib/admin/dashboard';
 import { listPosts } from '@/lib/admin/blog-files';
+import { listVideos } from '@/lib/admin/videos-files';
 import { listVoyages } from '@/lib/admin/voyages-files';
 import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
 import { readAdminShopMode } from '@/lib/admin/shop-mode-preference';
@@ -38,6 +39,7 @@ export const GET: APIRoute = async ({ locals, cookies }) => {
             : undefined,
         posts: listPosts,
         voyages: listVoyages,
+        videos: () => listVideos(reader),
         readText: (relativePath) => reader.readText(relativePath),
     });
     return jsonResponse(snapshot, 200, { 'Cache-Control': 'no-store' });

@@ -68,39 +68,45 @@ describe('summarizeShop', () => {
 });
 
 const CSV = [
-    'ID,Title,Uploaded,Type',
-    'abc,Nébuleuse d’Orion,2026-10-01,neb',
-    'def,Galaxie d’Andromède,2026-11-15,gal',
-    ',Sans identifiant,2026-12-01,gal',
-    'ghi,Sans date,,gal',
+    'ID,Title,Uploaded,Type,Published',
+    'abc,Nébuleuse d’Orion,2018-02-01,neb,2026-10-01T20:00:00Z',
+    'def,Galaxie d’Andromède,2015-09-01,gal,2026-11-15T08:00:00Z',
+    ',Sans identifiant,2026-12-01,gal,2026-12-01',
+    'ghi,Sans date de publication,2026-12-10,gal,',
 ].join('\n');
 
 describe('contenus', () => {
-    it('lit les astrophotos du CSV', () => {
+    it('lit les astrophotos du CSV à leur date de publication, pas d’acquisition', () => {
         const { count, recent } = readAstrophotoEntries(CSV);
         expect(count).toBe(3);
         expect(recent.map((entry) => entry.title)).toEqual(['Galaxie d’Andromède', 'Nébuleuse d’Orion']);
-        expect(recent[0].href).toBe('/admin/astrophotos');
+        expect(recent[0]).toMatchObject({ href: '/admin/astrophotos', date: '2026-11-15T08:00:00Z' });
     });
 
-    it('mêle les dernières publications et compte les brouillons', () => {
+    it('mêle les dernières publications, sans contenu non daté, et compte les brouillons', () => {
         const summary = summarizeContent(
             [
                 { year: '2026', slug: 'nuit', title: 'Une nuit', date: '2026-11-20' },
                 { year: '2026', slug: 'brouillon', title: 'Brouillon', date: '2026-12-01', draft: true },
             ],
-            [{ year: '2025', slug: 'nord', title: 'Le nord' }],
+            [
+                { year: '2025', slug: 'nord', title: 'Le nord' },
+                { year: '2020', slug: 'senja', title: 'Senja', date: '2026-10-05' },
+            ],
+            [{ slug: 'vulcain', title: 'Vulcain', date: '2026-11-01' }],
             readAstrophotoEntries(CSV),
         );
-        expect(summary).toMatchObject({ blog: 2, voyages: 1, astrophotos: 3, drafts: 1 });
+        expect(summary).toMatchObject({ blog: 2, voyages: 2, astrophotos: 3, videos: 1, drafts: 1 });
         expect(summary.recent.map((entry) => `${entry.kind}:${entry.title}`)).toEqual([
             'blog:Une nuit',
             'astrophoto:Galaxie d’Andromède',
+            'video:Vulcain',
+            'voyage:Senja',
             'astrophoto:Nébuleuse d’Orion',
-            'voyage:Le nord',
         ]);
         expect(summary.recent[0].href).toBe('/admin/blog?year=2026&slug=nuit');
-        expect(summary.recent[3].href).toBe('/admin/voyages?year=2025&slug=nord');
+        expect(summary.recent[2].href).toBe('/admin/videos');
+        expect(summary.recent[3].href).toBe('/admin/voyages?year=2020&slug=senja');
     });
 });
 
@@ -135,6 +141,7 @@ describe('collectDashboard', () => {
         shopMode: 'test' as const,
         posts: async () => [],
         voyages: async () => [],
+        videos: async () => [],
         readText: async (path: string) => files[path] ?? null,
         now: NOW,
     };

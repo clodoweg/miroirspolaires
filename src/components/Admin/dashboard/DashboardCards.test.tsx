@@ -189,30 +189,40 @@ describe('QualityCard', () => {
 });
 
 describe('PublicationsCard', () => {
-    it('empile articles et voyages avec une légende et liste les dernières publications', () => {
+    it('empile les quatre types avec une légende et liste les dernières publications', () => {
         const metrics: PublicationMetrics = {
-            blog: { value: 3, previous: 2 },
-            voyages: { value: 1, previous: 1 },
-            blogSeries: series([1, 1, 1]),
-            voyagesSeries: series([0, 1, 0]),
+            totals: {
+                astrophotos: { value: 2, previous: 0 },
+                blog: { value: 3, previous: 2 },
+                voyages: { value: 1, previous: 1 },
+                videos: { value: 1, previous: 0 },
+            },
+            series: {
+                astrophotos: series([1, 0, 1]),
+                blog: series([1, 1, 1]),
+                voyages: series([0, 1, 0]),
+                videos: series([0, 0, 1]),
+            },
             drafts: 2,
-            undatedVoyages: 0,
+            undated: { astrophotos: 0, voyages: 21 },
         };
         render(
             <PublicationsCard
                 metrics={metrics}
                 unit="month"
-                totals={{ blog: 12, voyages: 5, astrophotos: 80, drafts: 2 }}
+                totals={{ blog: 12, voyages: 5, astrophotos: 80, videos: 15, drafts: 2 }}
                 recent={[{ kind: 'voyage', title: 'Islande', date: '2026-11-20', href: '/admin/voyages?slug=islande' }]}
             />,
         );
         const card = screen.getByRole('region', { name: 'Publications' });
-        const table = within(card).getByRole('table', { name: 'Articles et voyages publiés' });
+        const table = within(card).getByRole('table', { name: 'Publications sur le site' });
         expect(
             within(table)
                 .getAllByRole('columnheader')
                 .map((cell) => cell.textContent),
-        ).toEqual(['Période', 'Articles', 'Voyages']);
+        ).toEqual(['Période', 'Astrophotos', 'Articles', 'Voyages', 'Vidéos']);
+        expect(within(card).getByText('112 contenus sur le site · 2 brouillons')).toBeInTheDocument();
+        expect(within(card).getByText(/21 voyages \(champ « date » vide\)/)).toBeInTheDocument();
         expect(within(card).getByRole('link', { name: 'Islande' })).toHaveAttribute(
             'href',
             '/admin/voyages?slug=islande',
