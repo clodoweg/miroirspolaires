@@ -124,18 +124,21 @@ export async function notifyAuthorOfPickupRequest(request: PickupRequest): Promi
  *
  * @param request - Demande acceptée (avec son code et sa date d'expiration).
  * @param siteUrl - URL de base du site public.
+ * @param note - Message libre de l'auteur, placé tel quel après l'annonce de l'acceptation (facultatif).
  * @returns `true` si Resend a accepté l'e-mail.
  */
-export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: string): Promise<boolean> {
+export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: string, note?: string): Promise<boolean> {
     if (!request.code || !request.expiresAt) return false;
     const shopUrl = `${siteUrl.replace(/\/+$/, '')}${BOOK_PAGE_PATH}`;
     const expiry = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(
         new Date(request.expiresAt),
     );
     const notifyEmail = readEnv('SHOP_NOTIFY_EMAIL');
+    const personalNote = note?.trim() ?? '';
     const lines = [
         `Bonjour ${request.name},`,
         'Votre demande de remise en main propre est acceptée.',
+        ...(personalNote ? [personalNote] : []),
         `Votre code : ${request.code}`,
         `Saisissez-le sur ${shopUrl} en choisissant « Remise en main propre ». Il sert à une seule commande et reste valable jusqu’au ${expiry}.`,
         'Nous conviendrons ensemble du lieu et de la date de la remise. Répondez simplement à cet e-mail.',
@@ -148,9 +151,10 @@ export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: str
         html: paragraphs([
             escapeHtml(lines[0]),
             escapeHtml(lines[1]),
+            ...(personalNote ? [escapeHtml(personalNote).replace(/\r?\n/g, '<br>')] : []),
             `Votre code : <strong style="font-size:1.25em;letter-spacing:0.1em">${escapeHtml(request.code)}</strong>`,
             `Saisissez-le sur <a href="${escapeHtml(shopUrl)}">${escapeHtml(shopUrl)}</a> en choisissant « Remise en main propre ». Il sert à une seule commande et reste valable jusqu’au ${escapeHtml(expiry)}.`,
-            escapeHtml(lines[4]),
+            escapeHtml(lines[lines.length - 1]),
         ]),
     });
 }
