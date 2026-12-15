@@ -27,6 +27,8 @@ interface MondialRelayModalProps {
     onClose: () => void;
     onSelectRelay: (relay: RelayPoint) => void;
     currentRelay?: RelayPoint | null;
+    /** Code postal déduit de l'IP du visiteur ; Paris (75001) à défaut. */
+    defaultPostCode?: string | null;
     brandId?: string;
 }
 
@@ -35,9 +37,9 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
     onClose,
     onSelectRelay,
     currentRelay,
+    defaultPostCode,
     brandId = 'BDTEST13',
 }) => {
-    const [postalCode] = useState('');
     const [isWidgetLoaded, setIsWidgetLoaded] = useState(false);
     const [loadError, setLoadError] = useState(false);
     const [manualName, setManualName] = useState('');
@@ -126,7 +128,10 @@ export const MondialRelayModal: React.FC<MondialRelayModalProps> = ({
                 Target: '#Zone_Widget',
                 Brand: brandId,
                 Country: 'FR',
-                PostCode: postalCode || (currentRelay?.zipCode ?? '75001'),
+                PostCode: currentRelay?.zipCode ?? defaultPostCode ?? '75001',
+                // POURQUOI : ajoute au widget un bouton « autour de moi » ; la position précise du navigateur
+                // n'est demandée qu'au clic, la recherche d'ouverture se contente du code postal ci-dessus.
+                EnableGeolocalisatedSearch: 'true',
                 ColLivMod: '24R',
                 NbResults: '7',
                 // POURQUOI : pas de carte Leaflet sur téléphone. Sur Safari iOS, le widget restait bloqué

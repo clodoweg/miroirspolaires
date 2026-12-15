@@ -30,11 +30,17 @@ interface BookPurchaseCardProps {
     brandId?: string;
     /** Stock et précommande ; `null` si Turso n'a pas répondu (le serveur tranchera au paiement). */
     availability?: BookAvailability | null;
+    /** Code postal déduit de l'IP du visiteur, pour centrer d'office le choix du point relais. */
+    defaultPostCode?: string | null;
 }
 
 const MAX_QUANTITY = 10;
 
-export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'BDTEST13', availability = null }) => {
+export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({
+    brandId = 'BDTEST13',
+    availability = null,
+    defaultPostCode = null,
+}) => {
     const activeCarriers = SHOP_CONFIG.shippingCarriers.filter((c) => c.enabled);
     const [selectedCarrierId, setSelectedCarrierId] = useState<string>(activeCarriers[0]?.id ?? 'mondial_relay');
     const [quantity, setQuantity] = useState<number>(1);
@@ -423,6 +429,7 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({ brandId = 'B
                     setErrorMessage(null);
                 }}
                 currentRelay={selectedRelay}
+                defaultPostCode={defaultPostCode}
                 brandId={brandId}
             />
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validatePickupRequestInput, validateWithdrawalInput } from './checkout-validation';
+import { getVisitorPostCode, validatePickupRequestInput, validateWithdrawalInput } from './checkout-validation';
 
 const VALID = { name: 'Camille', email: 'Camille@Example.org', message: 'Possible à Lyon ?' };
 
@@ -70,5 +70,24 @@ describe('validateWithdrawalInput', () => {
     it('refuse un motif trop long plutôt que de le couper', () => {
         expect(validateWithdrawalInput({ ...WITHDRAWAL, reason: 'x'.repeat(1001) }, NOW)).toBeNull();
         expect(validateWithdrawalInput({ ...WITHDRAWAL, reason: 'x'.repeat(1000) }, NOW)?.reason).toHaveLength(1000);
+    });
+});
+
+describe('getVisitorPostCode', () => {
+    const headersOf = (country: string | null, postCode: string | null) => {
+        const headers = new Headers();
+        if (country) headers.set('x-vercel-ip-country', country);
+        if (postCode) headers.set('x-vercel-ip-postal-code', postCode);
+        return headers;
+    };
+
+    it('renvoie le code postal français déduit de l’IP', () => {
+        expect(getVisitorPostCode(headersOf('FR', '69003'))).toBe('69003');
+    });
+
+    it('ignore un visiteur hors de France, un code invalide ou un en-tête absent', () => {
+        expect(getVisitorPostCode(headersOf('BE', '1000'))).toBeNull();
+        expect(getVisitorPostCode(headersOf('FR', '75<x>'))).toBeNull();
+        expect(getVisitorPostCode(headersOf(null, null))).toBeNull();
     });
 });
