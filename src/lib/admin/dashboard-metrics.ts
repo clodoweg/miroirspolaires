@@ -46,27 +46,23 @@ export interface AstroMetrics {
     hours: PeriodTotal;
     photosSeries: SeriesPoint[];
     hoursSeries: SeriesPoint[];
-    byType: RankingItem[];
-    /** Heures par bande (Hα, OIII, SII, L, R, V, B…). */
-    byBand: RankingItem[];
     /** Part des heures en bande étroite (0 à 1), `null` sans heure renseignée. */
     narrowbandShare: number | null;
-    telescopes: RankingItem[];
-    cameras: RankingItem[];
-    locations: RankingItem[];
-    constellations: RankingItem[];
     /** Complétude de tout le catalogue (pas seulement de la période), `null` si l'inventaire est illisible. */
     completeness: { id: AstroCheckId; label: string; done: number; total: number }[] | null;
 }
 
+/** Types de contenus de la carte Publications, dans l'ordre du graphique. */
+export const PUBLICATION_KINDS = ['astrophotos', 'blog', 'voyages', 'videos'] as const;
+export type PublicationKind = (typeof PUBLICATION_KINDS)[number];
+
 export interface PublicationMetrics {
-    blog: PeriodTotal;
-    voyages: PeriodTotal;
-    blogSeries: SeriesPoint[];
-    voyagesSeries: SeriesPoint[];
+    /** Contenus publiés sur la période, par type, à la date de leur première publication. */
+    totals: Record<PublicationKind, PeriodTotal>;
+    series: Record<PublicationKind, SeriesPoint[]>;
     drafts: number;
-    /** Voyages sans date de publication, comptés seulement dans « Tout » (par leur année de dossier). */
-    undatedVoyages: number;
+    /** Astrophotos publiées sans date de premier import : absentes du graphique. */
+    undatedAstrophotos: number;
 }
 
 export type NewsletterMetrics =
@@ -145,9 +141,12 @@ export interface DashboardMetricsSources {
         stock: () => Promise<StockSummary>;
     };
     astrophotosCsv: () => Promise<string | null>;
+    /** Contenu de `src/data/astro-first-imports.json` (date de premier import par ID AstroBin). */
+    astroFirstImports: () => Promise<string | null>;
     astroCompleteness?: () => Promise<AstroCompletenessFlags[]>;
     posts: () => Promise<PostLike[]>;
     voyages: () => Promise<PostLike[]>;
+    videos: () => Promise<{ date: string }[]>;
     newsletter?: () => Promise<NewsletterMetrics>;
     lighthouseReport: () => Promise<string | null>;
     qualityHistory?: () => Promise<QualityHistoryEntry[]>;
@@ -248,13 +247,10 @@ export function classifyFilter(filterName: string): { label: string; narrowband:
 }
 
 interface AstroRow {
+    /** Date d'acquisition (colonne `Uploaded`, malgré son nom). */
     uploaded: string;
-    type: string;
-    constellation: string;
+    id: string;
     seconds: number;
-    telescopes: string[];
-    cameras: string[];
-    locations: string[];
     /** Secondes de pose par bande. */
     bands: Map<string, number>;
 }
@@ -263,7 +259,7 @@ interface AstroRow {
  * Lit les lignes utiles du CSV AstroBin.
  *
  * POURQUOI sans en-têtes nommés : le CSV répète `Telescopes`, `Cameras` et `Mounts` (un jeu par instrument) ;
- * on lit toutes les colonnes de même nom.
+ * les en-têtes nommés en écraseraient une partie, on lit donc les colonnes par position.
  *
  * @param csv - Contenu du CSV.
  * @returns Une entrée par photo.
@@ -271,8 +267,6 @@ interface AstroRow {
 export function readAstroRows(csv: string): AstroRow[] {
     const parsed = Papa.parse<string[]>(csv, { header: false, skipEmptyLines: true });
     const [header = [], ...rows] = parsed.data;
-    const indexesOf = (name: string) =>
-        header.reduce<number[]>((indexes, column, index) => (column === name ? [...indexes, index] : indexes), []);
     const column = (name: string) => header.indexOf(name);
     const idIndex = column('ID');
     const filters = header
@@ -283,9 +277,6 @@ export function readAstroRows(csv: string): AstroRow[] {
             durationIndex: index,
             countIndex: header.indexOf(name.replace(/Duration$/, 'Number')),
         }));
-    const unique = (row: string[], indexes: number[]) => [
-        ...new Set(indexes.map((index) => String(row[index] ?? '').trim()).filter(Boolean)),
-    ];
     return rows
         .filter((row) => String(row[idIndex] ?? '').trim())
         .map((row) => {
@@ -296,22 +287,15 @@ export function readAstroRows(csv: string): AstroRow[] {
             }
             return {
                 uploaded: String(row[column('Uploaded')] ?? '').trim(),
-                type: String(row[column('Type')] ?? '').trim(),
-                constellation: String(row[column('Constellation')] ?? '').trim(),
+                id: String(row[idIndex]).trim(),
                 seconds: Number(row[column('Integration (s)')]) || 0,
-                telescopes: unique(row, indexesOf('Telescopes')),
-                cameras: unique(row, indexesOf('Cameras')),
-                locations: String(row[column('Locations')] ?? '')
-                    .split(/[;,]/)
-                    .map((value) => value.trim())
-                    .filter(Boolean),
                 bands,
             };
         });
 }
 
 /**
- * Chiffres des astrophotos sur la période (date d'envoi sur AstroBin).
+ * Chiffres des astrophotos sur la période (date d'acquisition, colonne `Uploaded`).
  *
  * @param rows - Lignes du CSV (`readAstroRows`).
  * @param flags - Complétude de chaque photo, ou `null` si l'inventaire est illisible.
@@ -326,22 +310,10 @@ export function computeAstroMetrics(
     const photoEntries = rows.map((row) => ({ date: row.uploaded, value: 1 }));
     const hourEntries = rows.map((row) => ({ date: row.uploaded, value: row.seconds / 3600 }));
     const inPeriod = rows.filter((row) => isWithin(row.uploaded, window.start, window.end));
-    const byType = new Map<string, number>();
-    const byBand = new Map<string, number>();
-    const telescopes = new Map<string, number>();
-    const cameras = new Map<string, number>();
-    const locations = new Map<string, number>();
-    const constellations = new Map<string, number>();
     let narrowbandSeconds = 0;
     let bandSeconds = 0;
     for (const row of inPeriod) {
-        increment(byType, row.type || 'Non renseigné');
-        if (row.constellation) increment(constellations, row.constellation);
-        row.telescopes.forEach((name) => increment(telescopes, name));
-        row.cameras.forEach((name) => increment(cameras, name));
-        row.locations.forEach((name) => increment(locations, name));
         for (const [band, seconds] of row.bands) {
-            increment(byBand, band, seconds / 3600);
             bandSeconds += seconds;
             if (FILTER_BANDS.some((entry) => entry.label === band && entry.narrowband)) narrowbandSeconds += seconds;
         }
@@ -356,13 +328,7 @@ export function computeAstroMetrics(
         hours: roundTotal(sumPeriod(hourEntries, window)),
         photosSeries: buildSeries(photoEntries, window),
         hoursSeries: buildSeries(hourEntries, window).map((point) => ({ ...point, value: round(point.value) })),
-        byType: rank(byType),
-        byBand: rank(byBand).map((item) => ({ ...item, value: round(item.value) })),
         narrowbandShare: bandSeconds > 0 ? narrowbandSeconds / bandSeconds : null,
-        telescopes: rank(telescopes),
-        cameras: rank(cameras),
-        locations: rank(locations),
-        constellations: rank(constellations, 10),
         completeness: flags ? summarizeCompleteness(flags) : null,
     };
 }
@@ -387,40 +353,62 @@ export function summarizeCompleteness(
 }
 
 /**
- * Chiffres des publications (articles et voyages publiés) sur la période.
+ * Lit `src/data/astro-first-imports.json` : date de premier import par ID AstroBin, `null` pour une photo
+ * publiée avant le lancement du site, que Julien veut hors de la carte Publications.
  *
- * @param posts - Articles du blog.
- * @param voyages - Récits de voyage.
+ * POURQUOI vide plutôt qu'une erreur : un fichier illisible laisse les astrophotos « sans date » au lieu de
+ * masquer toute la carte Publications.
+ *
+ * @param text - Contenu du fichier, ou `null` s'il manque.
+ * @returns Les dates par ID, vide si le fichier manque ou est illisible.
+ */
+export function parseFirstImports(text: string | null): Record<string, string | null> {
+    try {
+        return text ? JSON.parse(text) : {};
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * Chiffres des publications (astrophotos, articles, voyages et vidéos) sur la période, chacune à la date de sa
+ * première publication sur le site : date de premier import pour une astrophoto (`astro-first-imports.json`,
+ * jamais réécrite par un import suivant), `date` du frontmatter pour les articles, voyages et vidéos.
+ *
+ * POURQUOI sans date de repli : la date d'acquisition d'une photo ou l'année du dossier d'un voyage (l'année du
+ * voyage) placeraient la publication des années trop tôt. Un voyage sans `date` a été publié avant le lancement
+ * du site (l'admin date chaque nouveau voyage à sa création) : Julien ne le veut pas sur le graphique.
+ *
+ * @param content - Contenus de chaque type.
  * @param window - Période.
  * @returns La carte Publications.
  */
 export function computePublicationMetrics(
-    posts: readonly PostLike[],
-    voyages: readonly PostLike[],
+    content: {
+        /** Date de premier import de chaque photo, vide si inconnue. */
+        astrophotos: readonly { published: string }[];
+        posts: readonly PostLike[];
+        voyages: readonly PostLike[];
+        videos: readonly { date: string }[];
+    },
     window: PeriodWindow,
 ): PublicationMetrics {
+    const toEntries = (dates: (string | undefined)[]) =>
+        dates.filter((date): date is string => Boolean(date)).map((date) => ({ date, value: 1 }));
     const published = (entry: PostLike) => !entry.draft;
-    const blogEntries = posts
-        .filter(published)
-        .flatMap((entry) => (entry.date ? [{ date: entry.date, value: 1 }] : []));
-    // POURQUOI : un voyage sans date n'a que l'année de son dossier ; le placer au 1er janvier fausserait les vues
-    // par jour et par mois, on ne le compte donc que dans « Tout » (par année).
-    const voyageEntries = voyages
-        .filter(published)
-        .flatMap((entry) =>
-            entry.date
-                ? [{ date: entry.date, value: 1 }]
-                : window.unit === 'year'
-                  ? [{ date: `${entry.year}-01-01`, value: 1 }]
-                  : [],
-        );
+    const entries: Record<PublicationKind, { date: string; value: number }[]> = {
+        astrophotos: toEntries(content.astrophotos.map((row) => row.published)),
+        blog: toEntries(content.posts.filter(published).map((entry) => entry.date)),
+        voyages: toEntries(content.voyages.filter(published).map((entry) => entry.date)),
+        videos: toEntries(content.videos.map((entry) => entry.date)),
+    };
+    const byKind = <T>(compute: (kind: PublicationKind) => T) =>
+        Object.fromEntries(PUBLICATION_KINDS.map((kind) => [kind, compute(kind)])) as Record<PublicationKind, T>;
     return {
-        blog: sumPeriod(blogEntries, window),
-        voyages: sumPeriod(voyageEntries, window),
-        blogSeries: buildSeries(blogEntries, window),
-        voyagesSeries: buildSeries(voyageEntries, window),
-        drafts: [...posts, ...voyages].filter((entry) => entry.draft).length,
-        undatedVoyages: voyages.filter((entry) => published(entry) && !entry.date).length,
+        totals: byKind((kind) => sumPeriod(entries[kind], window)),
+        series: byKind((kind) => buildSeries(entries[kind], window)),
+        drafts: [...content.posts, ...content.voyages].filter((entry) => entry.draft).length,
+        undatedAstrophotos: content.astrophotos.filter((row) => !row.published).length,
     };
 }
 
@@ -601,6 +589,9 @@ export async function collectDashboardMetrics(sources: DashboardMetricsSources):
         }
     };
     const shopSource = sources.shop;
+    // POURQUOI une seule lecture : les cartes Astrophotos et Publications lisent le même CSV.
+    let astrophotosCsv: Promise<string | null> | undefined;
+    const readAstrophotosCsv = () => (astrophotosCsv ??= sources.astrophotosCsv());
     const [shop, astro, publications, newsletter, quality, system, audience] = await Promise.all([
         settle(
             'shop',
@@ -612,15 +603,32 @@ export async function collectDashboardMetrics(sources: DashboardMetricsSources):
         ),
         settle('astro', async () => {
             const [csv, flags] = await Promise.all([
-                sources.astrophotosCsv(),
+                readAstrophotosCsv(),
                 // POURQUOI : sans inventaire des fichiers (R2 injoignable), le reste de la carte s'affiche quand même.
                 sources.astroCompleteness ? sources.astroCompleteness().catch(() => null) : Promise.resolve(null),
             ]);
             return computeAstroMetrics(csv ? readAstroRows(csv) : [], flags, window);
         }),
         settle('publications', async () => {
-            const [posts, voyages] = await Promise.all([sources.posts(), sources.voyages()]);
-            return computePublicationMetrics(posts, voyages, window);
+            const [csv, firstImportsText, posts, voyages, videos] = await Promise.all([
+                readAstrophotosCsv(),
+                sources.astroFirstImports(),
+                sources.posts(),
+                sources.voyages(),
+                sources.videos(),
+            ]);
+            const firstImports = parseFirstImports(firstImportsText);
+            return computePublicationMetrics(
+                {
+                    astrophotos: (csv ? readAstroRows(csv) : [])
+                        .filter((row) => firstImports[row.id] !== null)
+                        .map((row) => ({ published: firstImports[row.id] ?? '' })),
+                    posts,
+                    voyages,
+                    videos,
+                },
+                window,
+            );
         }),
         settle('newsletter', sources.newsletter),
         settle('quality', async () => {

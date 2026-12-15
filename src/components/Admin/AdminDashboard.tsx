@@ -2,12 +2,13 @@
  * Tableau de bord de l'admin, identique en local et à distance.
  *
  * Responsabilité : une rangée de chiffres qui appellent une action (commandes, remises, alertes, à faire), puis le
- * sélecteur de période, les chiffres clés et les cartes à graphiques (Boutique et Astrophotos d'abord, puis À faire,
- * Système, Audience, Qualité, Publications et Lettre). Trois lectures indépendantes, chacune affichée dès qu'elle
+ * sélecteur de période, les chiffres clés et les cartes à graphiques (par défaut Boutique et Astrophotos d'abord, puis
+ * À faire, Système, Audience, Qualité, Publications et Lettre ; chaque carte se déplace et se replie, disposition
+ * rangée dans Turso par `useDashboardLayout`). Trois lectures indépendantes, chacune affichée dès qu'elle
  * arrive : `/api/admin/dashboard` (rapide, tuiles d'action et dernières publications), `/api/admin/todo` (audit SEO,
  * plus lent) et `/api/admin/dashboard/metrics?periode=` (séries de la période, Umami compris).
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type DragEvent, type ReactNode } from 'react';
 import type { AdminTodo, AdminTodoReport } from '@/lib/admin/admin-todo';
 import type { DashboardSnapshot } from '@/lib/admin/dashboard';
 import type { DashboardMetrics, DashboardSection } from '@/lib/admin/dashboard-metrics';
@@ -18,6 +19,15 @@ import {
     type PeriodTotal,
     type SeriesPoint,
 } from '@/lib/admin/dashboard-period';
+import {
+    DEFAULT_DASHBOARD_LAYOUT,
+    isDefaultDashboardLayout,
+    mobileDashboardOrder,
+    moveDashboardCard,
+    stepDashboardCard,
+    toggleDashboardCard,
+    type DashboardCardId,
+} from '@/lib/admin/dashboard-layout';
 import { formatEuros, formatInteger, pluralize } from '@/lib/admin/formats';
 import PageHeader from './PageHeader';
 import { useAutoRefresh } from './useAutoRefresh';
@@ -28,6 +38,8 @@ import FilterBar from './ui/FilterBar';
 import StatTile from './ui/StatTile';
 import StatusBadge from './ui/StatusBadge';
 import { describeComparison } from './dashboard/chart-format';
+import DashboardBlock, { type BlockDirection } from './dashboard/DashboardBlock';
+import { useDashboardLayout } from './dashboard/useDashboardLayout';
 import {
     AstroCard,
     AudienceCard,
@@ -89,18 +101,38 @@ function readPeriodFromUrl(): DashboardPeriod {
     return parseDashboardPeriod(new URLSearchParams(window.location.search).get('periode'));
 }
 
-function sumSeries(first: SeriesPoint[], second: SeriesPoint[]): SeriesPoint[] {
-    return first.map((point, index) => ({ key: point.key, value: point.value + (second[index]?.value ?? 0) }));
+function sumSeries(all: SeriesPoint[][]): SeriesPoint[] {
+    return all[0].map((point, index) => ({
+        key: point.key,
+        value: all.reduce((sum, series) => sum + (series[index]?.value ?? 0), 0),
+    }));
 }
 
-function sumTotals(first: PeriodTotal, second: PeriodTotal): PeriodTotal {
+function sumTotals(all: PeriodTotal[]): PeriodTotal {
     return {
-        value: first.value + second.value,
-        previous: first.previous === null || second.previous === null ? null : first.previous + second.previous,
+        value: all.reduce((sum, total) => sum + total.value, 0),
+        previous: all.some((total) => total.previous === null)
+            ? null
+            : all.reduce((sum, total) => sum + (total.previous ?? 0), 0),
     };
 }
 
 const placeholder = <span className="text-mp-text-muted">…</span>;
+
+const CARD_LABELS: Record<DashboardCardId, string> = {
+    shop: 'Boutique',
+    astro: 'Astrophotos',
+    todo: 'À faire',
+    system: 'Système',
+    audience: 'Audience',
+    quality: 'Qualité',
+    publications: 'Publications',
+    newsletter: 'Lettre d’information',
+};
+
+function DropIndicator() {
+    return <div aria-hidden="true" className="hidden h-1 rounded-full bg-mp-accent-strong lg:-my-2.5 lg:block" />;
+}
 
 /**
  * Page d'accueil de l'admin.
@@ -118,6 +150,10 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
     // POURQUOI : les âges (sauvegarde, rapport Lighthouse) se calculent par rapport à l'ouverture de la page, pas à
     // chaque rendu.
     const [openedAt] = useState(() => Date.now());
+    const { layout, updateLayout, syncError } = useDashboardLayout();
+    const [draggedId, setDraggedId] = useState<DashboardCardId | null>(null);
+    const [dropTarget, setDropTarget] = useState<{ column: 0 | 1; beforeId: DashboardCardId | null } | null>(null);
+    const [announcement, setAnnouncement] = useState('');
     const snapshot = dashboard.kind === 'ready' ? dashboard.value : null;
     const shop = snapshot?.shop ?? null;
     const report = todo.kind === 'ready' ? todo.value : null;
@@ -143,6 +179,85 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
     const audience = metrics?.audience?.configured ? metrics.audience : null;
     const newsletter = metrics?.newsletter?.configured ? metrics.newsletter : null;
     const publications = metrics?.publications ?? null;
+
+    const cards: Record<DashboardCardId, ReactNode> = {
+        shop: showsCard('shop') && <ShopCard metrics={metrics?.shop ?? null} unit={unit} error={errorOf('shop')} />,
+        astro: showsCard('astro') && (
+            <AstroCard metrics={metrics?.astro ?? null} unit={unit} error={errorOf('astro')} />
+        ),
+        todo: (
+            <Card title="À faire" titleId="a-faire">
+                <TodoList state={todo} />
+            </Card>
+        ),
+        system: showsCard('system') && (
+            <SystemCard metrics={metrics?.system ?? null} error={errorOf('system')} now={openedAt} />
+        ),
+        audience: showsCard('audience') && (
+            <AudienceCard metrics={metrics?.audience ?? null} unit={unit} error={errorOf('audience')} />
+        ),
+        quality: showsCard('quality') && (
+            <QualityCard
+                metrics={metrics?.quality ?? null}
+                seoScore={report?.seoScore ?? null}
+                error={errorOf('quality')}
+                now={openedAt}
+            />
+        ),
+        publications: showsCard('publications') && (
+            <PublicationsCard
+                metrics={publications}
+                unit={unit}
+                error={errorOf('publications')}
+                totals={snapshot?.content ?? null}
+                recent={snapshot?.content?.recent ?? []}
+            />
+        ),
+        newsletter: showsCard('newsletter') && (
+            <NewsletterCard metrics={metrics?.newsletter ?? null} unit={unit} error={errorOf('newsletter')} />
+        ),
+    };
+    const mobileOrder = mobileDashboardOrder(layout);
+
+    const stepCard = (id: DashboardCardId, direction: BlockDirection) => {
+        const next = stepDashboardCard(layout, id, direction);
+        if (next === layout) return;
+        updateLayout(next);
+        const column = next.columns[0].includes(id) ? 0 : 1;
+        setAnnouncement(`${CARD_LABELS[id]} : colonne ${column + 1}, position ${next.columns[column].indexOf(id) + 1}`);
+        // POURQUOI : passer d'une colonne à l'autre remonte le bloc, la poignée perdrait le focus.
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-card-handle="${id}"]`)?.focus());
+    };
+
+    const dragOverColumn = (event: DragEvent<HTMLDivElement>, column: 0 | 1) => {
+        if (!draggedId) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        // POURQUOI : le point de dépôt est le premier bloc dont le milieu est sous le pointeur, l'indicateur
+        // s'insère juste avant lui (ou en fin de colonne).
+        const blocks = [...event.currentTarget.querySelectorAll<HTMLElement>(':scope > [data-card-id]')];
+        const before = blocks.find((block) => {
+            if (block.dataset.cardId === draggedId) return false;
+            const box = block.getBoundingClientRect();
+            return event.clientY < box.top + box.height / 2;
+        });
+        const beforeId = (before?.dataset.cardId as DashboardCardId | undefined) ?? null;
+        if (dropTarget?.column !== column || dropTarget.beforeId !== beforeId) setDropTarget({ column, beforeId });
+    };
+
+    const dropOnColumn = (event: DragEvent<HTMLDivElement>, column: 0 | 1) => {
+        if (!draggedId || !dropTarget) return;
+        event.preventDefault();
+        const remaining = layout.columns[column].filter((id) => id !== draggedId);
+        const index = dropTarget.beforeId === null ? remaining.length : remaining.indexOf(dropTarget.beforeId);
+        updateLayout(moveDashboardCard(layout, draggedId, column, index));
+        endDrag();
+    };
+
+    const endDrag = () => {
+        setDraggedId(null);
+        setDropTarget(null);
+    };
 
     return (
         <div className="flex flex-col gap-6">
@@ -240,6 +355,18 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                               ? 'Depuis le début, par année'
                               : `Évolution ${describeComparison(unit)}`}
                     </span>
+                    {syncError && (
+                        <span className="text-xs text-mp-text-muted">Disposition non synchronisée : {syncError}</span>
+                    )}
+                    {!isDefaultDashboardLayout(layout) && (
+                        <button
+                            type="button"
+                            onClick={() => updateLayout(DEFAULT_DASHBOARD_LAYOUT)}
+                            className={adminButtonClasses('ghost')}
+                        >
+                            Disposition d’origine
+                        </button>
+                    )}
                 </FilterBar>
 
                 {metricsLoad.kind === 'error' && (
@@ -308,11 +435,11 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                         {publications && (
                             <KpiTile
                                 label="Publications"
-                                value={formatInteger(publications.blog.value + publications.voyages.value)}
-                                total={sumTotals(publications.blog, publications.voyages)}
+                                value={formatInteger(sumTotals(Object.values(publications.totals)).value)}
+                                total={sumTotals(Object.values(publications.totals))}
                                 unit={unit}
                                 domain="blog"
-                                series={sumSeries(publications.blogSeries, publications.voyagesSeries)}
+                                series={sumSeries(Object.values(publications.series))}
                                 href="#carte-publications"
                             />
                         )}
@@ -320,78 +447,47 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                 )}
 
                 {/* POURQUOI deux colonnes indépendantes : la carte Astrophotos, longue, laissait un grand vide sous
-                    la Boutique dans une grille. Sur mobile, les colonnes s'effacent (`contents`) et `order` rétablit
-                    l'ordre de lecture : Boutique, Astrophotos, À faire, Système, Audience, Qualité, Publications,
-                    Lettre. */}
+                    la Boutique dans une grille. Sur mobile, les colonnes s'effacent (`contents`) et l'ordre de
+                    chaque bloc (`mobileDashboardOrder`) entrelace les deux colonnes, rang par rang. */}
                 <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
-                    <div className="contents lg:flex lg:flex-col lg:gap-4">
-                        {showsCard('shop') && (
-                            <div className="order-1 lg:order-none">
-                                <ShopCard metrics={metrics?.shop ?? null} unit={unit} error={errorOf('shop')} />
-                            </div>
-                        )}
-                        <div className="order-3 lg:order-none">
-                            <Card title="À faire" titleId="a-faire">
-                                <TodoList state={todo} />
-                            </Card>
+                    {layout.columns.map((ids, columnIndex) => (
+                        <div
+                            key={columnIndex}
+                            onDragOver={(event) => dragOverColumn(event, columnIndex as 0 | 1)}
+                            onDrop={(event) => dropOnColumn(event, columnIndex as 0 | 1)}
+                            className="contents lg:flex lg:min-h-24 lg:flex-col lg:gap-4"
+                        >
+                            {ids.map((id) => {
+                                const card = cards[id];
+                                if (!card) return null;
+                                return (
+                                    <Fragment key={id}>
+                                        {dropTarget?.column === columnIndex && dropTarget.beforeId === id && (
+                                            <DropIndicator />
+                                        )}
+                                        <DashboardBlock
+                                            id={id}
+                                            label={CARD_LABELS[id]}
+                                            collapsed={layout.collapsed.includes(id)}
+                                            dragging={draggedId === id}
+                                            mobileOrder={mobileOrder[id]}
+                                            onToggle={() => updateLayout(toggleDashboardCard(layout, id))}
+                                            onStep={(direction) => stepCard(id, direction)}
+                                            onDragStart={() => setDraggedId(id)}
+                                            onDragEnd={endDrag}
+                                        >
+                                            {card}
+                                        </DashboardBlock>
+                                    </Fragment>
+                                );
+                            })}
+                            {dropTarget?.column === columnIndex && dropTarget.beforeId === null && <DropIndicator />}
                         </div>
-                        {showsCard('audience') && (
-                            <div className="order-5 lg:order-none">
-                                <AudienceCard
-                                    metrics={metrics?.audience ?? null}
-                                    unit={unit}
-                                    error={errorOf('audience')}
-                                />
-                            </div>
-                        )}
-                        {showsCard('publications') && (
-                            <div className="order-7 lg:order-none">
-                                <PublicationsCard
-                                    metrics={publications}
-                                    unit={unit}
-                                    error={errorOf('publications')}
-                                    totals={snapshot?.content ?? null}
-                                    recent={snapshot?.content?.recent ?? []}
-                                />
-                            </div>
-                        )}
-                    </div>
-                    <div className="contents lg:flex lg:flex-col lg:gap-4">
-                        {showsCard('astro') && (
-                            <div className="order-2 lg:order-none">
-                                <AstroCard metrics={metrics?.astro ?? null} unit={unit} error={errorOf('astro')} />
-                            </div>
-                        )}
-                        {showsCard('system') && (
-                            <div className="order-4 lg:order-none">
-                                <SystemCard
-                                    metrics={metrics?.system ?? null}
-                                    error={errorOf('system')}
-                                    now={openedAt}
-                                />
-                            </div>
-                        )}
-                        {showsCard('quality') && (
-                            <div className="order-6 lg:order-none">
-                                <QualityCard
-                                    metrics={metrics?.quality ?? null}
-                                    seoScore={report?.seoScore ?? null}
-                                    error={errorOf('quality')}
-                                    now={openedAt}
-                                />
-                            </div>
-                        )}
-                        {showsCard('newsletter') && (
-                            <div className="order-8 lg:order-none">
-                                <NewsletterCard
-                                    metrics={metrics?.newsletter ?? null}
-                                    unit={unit}
-                                    error={errorOf('newsletter')}
-                                />
-                            </div>
-                        )}
-                    </div>
+                    ))}
                 </div>
+                <p role="status" className="sr-only">
+                    {announcement}
+                </p>
             </section>
         </div>
     );

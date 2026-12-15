@@ -54,7 +54,7 @@ Une teinte fixe par domaine, sur la pastille du titre des cartes, les tuiles de 
 | `bg-mp-domain-newsletter` | `#F47230` | `#E76624` | Lettre d'information |
 | `bg-mp-domain-voyages` | `#00B894` | `#00A888` | Voyages |
 | `bg-mp-domain-astro` | `#F2A600` | `#D28E05` | Astrophotos |
-| `bg-mp-domain-audience` | `#EE7FAC` | `#E24D8B` | Audience (Umami) |
+| `bg-mp-domain-audience` | `#EE7FAC` | `#E24D8B` | Audience (Umami), vidéos de la carte Publications |
 | `bg-mp-domain-blog` | `#6A4CE2` | `#9887EF` | Articles, Publications |
 
 Le Système n'a pas de teinte (`bg-mp-text-muted`) : ses chiffres sont des états.

@@ -20,6 +20,7 @@ vi.mock('lucide-react', () => ({
     Activity: () => <div data-testid="activity-icon" />,
     X: () => <div data-testid="x-icon" />,
     ChevronDown: () => <div data-testid="chevron-down-icon" />,
+    GripVertical: () => <div data-testid="grip-vertical-icon" />,
     Filter: () => <div data-testid="filter-icon" />,
     Calendar: () => <div data-testid="calendar-icon" />,
     Tag: () => <div data-testid="tag-icon" />,

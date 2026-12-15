@@ -13,6 +13,7 @@ import type {
     AstroMetrics,
     LighthouseDetail,
     NewsletterMetrics,
+    PublicationKind,
     PublicationMetrics,
     QualityMetrics,
     ShopMetrics,
@@ -37,6 +38,7 @@ import {
     type DashboardDomain,
 } from './chart-format';
 import { ProgressList, RankingBars, ScoreRing, Sparkline, TimeBarChart } from './charts';
+import { useDashboardBlock } from './DashboardBlock';
 
 export const formatHours = (value: number) => `${formatDecimal(value, value >= 100 ? 0 : 1)} h`;
 export const formatPercent = (value: number) => `${formatDecimal(value * 100, 0)} %`;
@@ -133,6 +135,7 @@ export function DomainCard({
     children?: ReactNode;
     className?: string;
 }) {
+    const block = useDashboardBlock();
     return (
         <section
             aria-labelledby={titleId}
@@ -147,7 +150,7 @@ export function DomainCard({
                     {title}
                     {badge}
                 </h2>
-                {(href || externalLink) && (
+                {(href || externalLink || block) && (
                     <div className="flex items-center gap-4">
                         {externalLink && (
                             <a
@@ -166,10 +169,11 @@ export function DomainCard({
                                 {hrefLabel}
                             </a>
                         )}
+                        {block?.controls}
                     </div>
                 )}
             </div>
-            {error ? (
+            {block?.collapsed ? null : error ? (
                 <Callout tone="danger" title="Source illisible">
                     <span className="font-mono text-xs break-all">{error}</span>
                 </Callout>
@@ -345,7 +349,7 @@ export function ShopCard({ metrics, unit, error }: { metrics: ShopMetrics | null
     );
 }
 
-/** Carte Astrophotos : photos et heures dans le temps, objets, bandes, matériel, lieux et complétude. */
+/** Carte Astrophotos : photos et heures dans le temps, part de bande étroite et complétude. */
 export function AstroCard({
     metrics,
     unit,
@@ -418,19 +422,6 @@ export function AstroCard({
                             series={[{ id: 'hours', label: 'Heures', domain: 'astro', points: metrics.hoursSeries }]}
                         />
                     )}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <RankingBars title="Types d’objets" items={metrics.byType} domain="astro" />
-                        <RankingBars
-                            title="Heures par filtre"
-                            items={metrics.byBand}
-                            domain="astro"
-                            format={formatHours}
-                        />
-                        <RankingBars title="Instruments" items={metrics.telescopes} domain="astro" />
-                        <RankingBars title="Caméras" items={metrics.cameras} domain="astro" />
-                        <RankingBars title="Lieux" items={metrics.locations} domain="astro" />
-                        <RankingBars title="Constellations" items={metrics.constellations} domain="astro" />
-                    </div>
                     {metrics.completeness ? (
                         <ProgressList title="Complétude du catalogue" items={metrics.completeness} domain="astro" />
                     ) : (
@@ -693,14 +684,28 @@ const KIND_LABELS: Record<RecentContent['kind'], string> = {
     blog: 'Article',
     voyage: 'Voyage',
     astrophoto: 'Astrophoto',
+    video: 'Vidéo',
 };
 const KIND_DOMAINS: Record<RecentContent['kind'], DashboardDomain> = {
     blog: 'blog',
     voyage: 'voyages',
     astrophoto: 'astro',
+    // POURQUOI la teinte de l'audience : les vidéos n'ont pas de carte, et le rose est la seule teinte de domaine
+    // bien distincte de celles des astrophotos, articles et voyages qu'elles côtoient ici.
+    video: 'audience',
 };
+const PUBLICATION_SERIES: Record<PublicationKind, { label: string; domain: DashboardDomain }> = {
+    astrophotos: { label: 'Astrophotos', domain: 'astro' },
+    blog: { label: 'Articles', domain: 'blog' },
+    voyages: { label: 'Voyages', domain: 'voyages' },
+    videos: { label: 'Vidéos', domain: KIND_DOMAINS.video },
+};
+const PUBLICATION_KINDS = Object.keys(PUBLICATION_SERIES) as PublicationKind[];
 
-/** Carte Publications : articles et voyages dans le temps, totaux du site et dernières publications. */
+/**
+ * Carte Publications : astrophotos, articles, voyages et vidéos sur un même graphique, à la date de leur première
+ * publication, totaux du site et dernières publications.
+ */
 export function PublicationsCard({
     metrics,
     unit,
@@ -711,7 +716,7 @@ export function PublicationsCard({
     metrics: PublicationMetrics | null;
     unit: PeriodUnit;
     error?: string;
-    totals: { blog: number; voyages: number; astrophotos: number; drafts: number } | null;
+    totals: { blog: number; voyages: number; astrophotos: number; videos: number; drafts: number } | null;
     recent: RecentContent[];
 }) {
     return (
@@ -726,37 +731,35 @@ export function PublicationsCard({
             {metrics ? (
                 <>
                     <FigureRow>
-                        <Figure
-                            label="Articles publiés"
-                            value={formatInteger(metrics.blog.value)}
-                            total={metrics.blog}
-                            unit={unit}
-                        />
-                        <Figure
-                            label="Voyages publiés"
-                            value={formatInteger(metrics.voyages.value)}
-                            total={metrics.voyages}
-                            unit={unit}
-                        />
-                        <Figure label="Brouillons" value={formatInteger(metrics.drafts)} unit={unit} />
-                        <Figure
-                            label="Sur le site"
-                            value={totals ? formatInteger(totals.blog + totals.voyages + totals.astrophotos) : '…'}
-                            unit={unit}
-                        />
+                        {PUBLICATION_KINDS.map((kind) => (
+                            <Figure
+                                key={kind}
+                                label={PUBLICATION_SERIES[kind].label}
+                                value={formatInteger(metrics.totals[kind].value)}
+                                total={metrics.totals[kind]}
+                                unit={unit}
+                            />
+                        ))}
                     </FigureRow>
                     <TimeBarChart
-                        title="Articles et voyages publiés"
+                        title="Publications sur le site"
                         unit={unit}
-                        series={[
-                            { id: 'blog', label: 'Articles', domain: 'blog', points: metrics.blogSeries },
-                            { id: 'voyages', label: 'Voyages', domain: 'voyages', points: metrics.voyagesSeries },
-                        ]}
+                        series={PUBLICATION_KINDS.map((kind) => ({
+                            id: kind,
+                            ...PUBLICATION_SERIES[kind],
+                            points: metrics.series[kind],
+                        }))}
                     />
-                    {unit !== 'year' && metrics.undatedVoyages > 0 && (
+                    <p className="text-xs text-mp-text-muted">
+                        {totals
+                            ? `${formatInteger(totals.blog + totals.voyages + totals.astrophotos + totals.videos)} contenus sur le site`
+                            : 'Contenus sur le site : …'}
+                        {metrics.drafts > 0 && ` · ${pluralize(metrics.drafts, 'brouillon')}`}
+                    </p>
+                    {metrics.undatedAstrophotos > 0 && (
                         <p className="text-xs text-mp-text-muted">
-                            {pluralize(metrics.undatedVoyages, 'voyage')} sans date de publication : visibles dans «
-                            Tout ».
+                            {pluralize(metrics.undatedAstrophotos, 'astrophoto')} sans date de premier import : hors du
+                            graphique.
                         </p>
                     )}
                     {recent.length > 0 && (

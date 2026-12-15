@@ -27,6 +27,7 @@ import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
 import { readAdminShopMode } from '@/lib/admin/shop-mode-preference';
 import { getContentReader } from '@/lib/admin/stores/content-reader';
 import { fetchAudienceMetrics, resolveUmamiConfig } from '@/lib/admin/umami-client';
+import { listVideos } from '@/lib/admin/videos-files';
 import { listVoyages } from '@/lib/admin/voyages-files';
 import { getNewsletterConfig } from '@/lib/newsletter/config';
 import { listSegmentContacts } from '@/lib/newsletter/resend-client';
@@ -37,6 +38,7 @@ import { resolveShopDatabase } from '@/lib/shop/shop-database';
 export const prerender = false;
 
 const CSV_PATH = 'data/astrobin_clodoweg_gallery_python.csv';
+const FIRST_IMPORTS_PATH = 'src/data/astro-first-imports.json';
 const LIGHTHOUSE_PATH = 'src/data/lighthouse-results.json';
 
 interface MetadataDatabase {
@@ -83,9 +85,11 @@ export const GET: APIRoute = async ({ locals, cookies, url }) => {
               }
             : undefined,
         astrophotosCsv: () => reader.readText(CSV_PATH),
+        astroFirstImports: () => reader.readText(FIRST_IMPORTS_PATH),
         astroCompleteness: () => listRecentPhotos(Number.MAX_SAFE_INTEGER),
         posts: listPosts,
         voyages: listVoyages,
+        videos: () => listVideos(reader),
         newsletter: async () => {
             if (!newsletterConfig.apiKey || !newsletterConfig.segmentId) {
                 return {

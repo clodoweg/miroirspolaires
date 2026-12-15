@@ -1,9 +1,11 @@
 /**
  * Carte de l'admin : titre, lien ou action à droite, contenu.
  *
- * Responsabilité : le cadre commun des blocs du tableau de bord et des pages (bordure, fond, en-tête).
+ * Responsabilité : le cadre commun des blocs du tableau de bord et des pages (bordure, fond, en-tête). Sur le tableau
+ * de bord, ajoute la poignée et le bouton replier du bloc qui l'entoure (`DashboardBlock`).
  */
 import type { ReactNode } from 'react';
+import { useDashboardBlock } from '../dashboard/DashboardBlock';
 
 interface Props {
     title: ReactNode;
@@ -23,6 +25,7 @@ interface Props {
  * @returns La section.
  */
 export default function Card({ title, titleId, action, children, className = '' }: Props) {
+    const block = useDashboardBlock();
     return (
         <section
             aria-labelledby={titleId}
@@ -32,9 +35,16 @@ export default function Card({ title, titleId, action, children, className = '' 
                 <h2 id={titleId} className="font-sans text-base font-semibold text-mp-text-heading">
                     {title}
                 </h2>
-                {action}
+                {block ? (
+                    <div className="flex items-center gap-4">
+                        {action}
+                        {block.controls}
+                    </div>
+                ) : (
+                    action
+                )}
             </div>
-            {children}
+            {!block?.collapsed && children}
         </section>
     );
 }

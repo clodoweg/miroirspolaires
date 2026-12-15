@@ -12,6 +12,7 @@ import Papa from 'papaparse';
 import type { ShopOrder, StockSummary } from '@/lib/shop/inventory';
 import type { ShopMode } from '@/lib/shop/shop-mode';
 import type { PickupRequest } from '@/lib/shop/pickup-codes';
+import { parseFirstImports } from './dashboard-metrics';
 import { createUniqueHeaderTransform } from './shared';
 
 export interface ShopSnapshot {
@@ -29,9 +30,9 @@ export interface ShopSnapshot {
 }
 
 export interface RecentContent {
-    kind: 'blog' | 'voyage' | 'astrophoto';
+    kind: 'blog' | 'voyage' | 'astrophoto' | 'video';
     title: string;
-    /** Date de publication ou d'envoi sur AstroBin (ISO ou `AAAA-MM-JJ`). */
+    /** Date de première publication sur le site (ISO ou `AAAA-MM-JJ`) ; pour une astrophoto, son premier import. */
     date: string;
     href: string;
 }
@@ -40,6 +41,7 @@ export interface ContentSnapshot {
     blog: number;
     voyages: number;
     astrophotos: number;
+    videos: number;
     drafts: number;
     recent: RecentContent[];
 }
@@ -81,11 +83,13 @@ export interface DashboardSources {
     };
     posts: () => Promise<PostLike[]>;
     voyages: () => Promise<PostLike[]>;
+    videos: () => Promise<{ slug: string; title: string; date: string }[]>;
     readText: (relativePath: string) => Promise<string | null>;
     now?: Date;
 }
 
 const CSV_PATH = 'data/astrobin_clodoweg_gallery_python.csv';
+const FIRST_IMPORTS_PATH = 'src/data/astro-first-imports.json';
 const LIGHTHOUSE_PATH = 'src/data/lighthouse-results.json';
 const RECENT_LIMIT = 6;
 
@@ -124,12 +128,17 @@ export function summarizeShop(
 }
 
 /**
- * Lit les astrophotos du CSV : nombre et dernières envoyées.
+ * Lit les astrophotos du CSV : nombre et dernières publiées sur le site, à leur date de premier import
+ * (`Uploaded` est la date d'acquisition).
  *
  * @param csv - Contenu du CSV AstroBin.
+ * @param firstImports - Date de premier import par ID AstroBin (`astro-first-imports.json`).
  * @returns Le nombre de photos et les plus récentes.
  */
-export function readAstrophotoEntries(csv: string): { count: number; recent: RecentContent[] } {
+export function readAstrophotoEntries(
+    csv: string,
+    firstImports: Record<string, string | null>,
+): { count: number; recent: RecentContent[] } {
     const parsed = Papa.parse<Record<string, string>>(csv, {
         header: true,
         skipEmptyLines: true,
@@ -140,7 +149,7 @@ export function readAstrophotoEntries(csv: string): { count: number; recent: Rec
         .map((row) => ({
             kind: 'astrophoto' as const,
             title: String(row.Title ?? row.ID).trim(),
-            date: String(row.Uploaded ?? '').trim(),
+            date: firstImports[String(row.ID).trim()] ?? '',
             href: '/admin/astrophotos',
         }))
         .filter((entry) => entry.date)
@@ -154,33 +163,43 @@ export function readAstrophotoEntries(csv: string): { count: number; recent: Rec
  *
  * @param posts - Articles du blog.
  * @param voyages - Récits de voyage.
+ * @param videos - Vidéos.
  * @param astrophotos - Astrophotos lues dans le CSV.
  * @returns Les chiffres de la carte Publications.
  */
 export function summarizeContent(
     posts: readonly PostLike[],
     voyages: readonly PostLike[],
+    videos: readonly { slug: string; title: string; date: string }[],
     astrophotos: { count: number; recent: RecentContent[] },
 ): ContentSnapshot {
     const toRecent = (kind: 'blog' | 'voyage', base: string) => (entry: PostLike) => ({
         kind,
         title: entry.title,
-        // POURQUOI l'année du dossier à défaut : les voyages n'ont pas de date de publication.
-        date: entry.date || `${entry.year}-01-01`,
+        date: entry.date ?? '',
         href: `${base}?year=${encodeURIComponent(entry.year)}&slug=${encodeURIComponent(entry.slug)}`,
     });
     const published = (entry: PostLike) => !entry.draft;
     const recent = [
         ...posts.filter(published).map(toRecent('blog', '/admin/blog')),
         ...voyages.filter(published).map(toRecent('voyage', '/admin/voyages')),
+        ...videos.map((video) => ({
+            kind: 'video' as const,
+            title: video.title,
+            date: video.date,
+            href: '/admin/videos',
+        })),
         ...astrophotos.recent,
     ]
+        // POURQUOI sans date de repli : l'année du dossier d'un voyage est celle du voyage, pas de sa publication.
+        .filter((entry) => entry.date)
         .sort((left, right) => right.date.localeCompare(left.date))
         .slice(0, RECENT_LIMIT);
     return {
         blog: posts.length,
         voyages: voyages.length,
         astrophotos: astrophotos.count,
+        videos: videos.length,
         drafts: posts.filter((entry) => entry.draft).length + voyages.filter((entry) => entry.draft).length,
         recent,
     };
@@ -239,8 +258,11 @@ export async function collectDashboard(sources: DashboardSources): Promise<Dashb
     const contentPromise = Promise.all([
         sources.posts(),
         sources.voyages(),
-        sources.readText(CSV_PATH).then((csv) => (csv ? readAstrophotoEntries(csv) : { count: 0, recent: [] })),
-    ]).then(([posts, voyages, astrophotos]) => summarizeContent(posts, voyages, astrophotos));
+        sources.videos(),
+        Promise.all([sources.readText(CSV_PATH), sources.readText(FIRST_IMPORTS_PATH)]).then(([csv, firstImports]) =>
+            csv ? readAstrophotoEntries(csv, parseFirstImports(firstImports)) : { count: 0, recent: [] },
+        ),
+    ]).then(([posts, voyages, videos, astrophotos]) => summarizeContent(posts, voyages, videos, astrophotos));
     const lighthousePromise = sources.readText(LIGHTHOUSE_PATH).then(summarizeLighthouse);
 
     const [shop, content, lighthouse] = await Promise.allSettled([shopPromise, contentPromise, lighthousePromise]);

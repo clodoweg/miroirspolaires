@@ -9,6 +9,7 @@ import {
     needsCopy,
     planAltYearMigration,
     planAstrobinImport,
+    planFirstImports,
 } from './astrobin-import.mjs';
 
 let root;
@@ -155,5 +156,13 @@ describe('planAltYearMigration', () => {
         expect(planAltYearMigration(previousRows, [{ ID: '10', Uploaded: '2026-01-05' }], altData)).toEqual([]);
         expect(planAltYearMigration(previousRows, [{ ID: '12', Uploaded: '2026-01-05' }], altData)).toEqual([]);
         expect(planAltYearMigration(previousRows, [{ ID: '10', Uploaded: '' }], altData)).toEqual([]);
+    });
+});
+
+describe('planFirstImports', () => {
+    it('date du jour les seules nouvelles photos, sans toucher aux dates connues', () => {
+        const rows = [{ ID: '1' }, { ID: '2' }, { ID: '' }];
+        expect(planFirstImports(rows, { 1: '2025-12-11' }, '2026-12-15')).toEqual({ 2: '2026-12-15' });
+        expect(planFirstImports(rows, { 1: null, 2: null }, '2026-12-15')).toEqual({});
     });
 });

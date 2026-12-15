@@ -7,7 +7,8 @@
  *  2. Déplacer les fichiers dont l'année a changé dans le CSV (migrate-asset-years.mjs).
  *  3. Importer les raws, annotations et skyplots absents ou modifiés, pour l'année du CSV seulement.
  *  4. Générer les miniatures manquantes (generate-mini.mjs).
- *  5. Alts manquants, construits depuis le CSV (scripts/lib/alt-coverage.mjs), puis fiches techniques et
+ *  5. Alts manquants, construits depuis le CSV (scripts/lib/alt-coverage.mjs), date de premier import des
+ *     nouvelles photos (src/data/astro-first-imports.json, jamais réécrite), puis fiches techniques et
  *     descriptions Wikipedia manquantes (scripts/seo/).
  *  6. Envoyer sur R2 ce qui est absent ou modifié sous astrophotographies/ (--changed, jamais de suppression).
  *  7. Recalculer src/data/image-dimensions.json (compute-image-dimensions.mjs --only=astro).
@@ -84,6 +85,7 @@ import {
     findIncompletePhotosWith,
     needsCopy,
     planAltYearMigration,
+    planFirstImports,
     planAstrobinImport,
 } from '../lib/astrobin-import.mjs';
 import { importAnnotationReportFile } from '../lib/annotation-runs.mjs';
@@ -121,6 +123,7 @@ const FILES_TO_COMMIT = [
     'src/data/astro_details.json',
     'src/data/image-dimensions.json',
     'src/data/web-images.json',
+    'src/data/astro-first-imports.json',
 ];
 
 /** Étapes après l'import. `dryRunArgs` absent : le script n'a pas de simulation, l'étape est sautée. */
@@ -237,6 +240,22 @@ function importImages(dryRun) {
         if (!dryRun) copyPreservingTime(source, target);
     }
     console.log(`${copies.length} fichier(s) à importer, ${ignoredCount} écarté(s) (ancienne année ou hors CSV).`);
+}
+
+/**
+ * Note la date de premier import des nouvelles photos du CSV dans `astro-first-imports.json` (date de
+ * publication sur le site pour le tableau de bord de l'admin), sans jamais en changer une.
+ *
+ * @param {boolean} dryRun - N'écrit rien.
+ * @returns {void}
+ */
+function recordFirstImports(dryRun) {
+    const filePath = path.join(PROJECT_ROOT, 'src/data/astro-first-imports.json');
+    const firstImports = fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : {};
+    const additions = planFirstImports(readCsvRows(), firstImports, new Date().toISOString().slice(0, 10));
+    console.log(`${Object.keys(additions).length} nouvelle(s) photo(s) datée(s).`);
+    if (dryRun || Object.keys(additions).length === 0) return;
+    fs.writeFileSync(filePath, `${JSON.stringify({ ...firstImports, ...additions }, null, 2)}\n`);
 }
 
 /**
@@ -439,6 +458,7 @@ async function runCiPipeline({ forceMedia = false, refreshIds = [], astrobinAnno
 
     console.log('\n=== Textes alternatifs (depuis le CSV) ===');
     fillAstroAlts(false);
+    recordFirstImports(false);
 
     const failures = await runSteps(CI_SCRIPT_STEPS, false);
     exitIfStopped();
@@ -602,6 +622,7 @@ async function main() {
     if (!isStopRequested()) {
         console.log('\n=== Textes alternatifs (depuis le CSV) ===');
         fillAstroAlts(dryRun);
+        recordFirstImports(dryRun);
     }
 
     failures.push(...(await runSteps(SCRIPT_STEPS, dryRun)));

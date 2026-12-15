@@ -55,7 +55,13 @@ describe('POST /api/admin/voyages', () => {
     it('crée le voyage s’il n’existe pas', async () => {
         const response = await post({ year: '2025', slug: 'troms', frontmatter: FRONTMATTER, body: 'Récit' });
         expect(await response.json()).toEqual({ ok: true, year: '2025', slug: 'troms', revision: 'r1' });
-        expect(files.writeVoyage).toHaveBeenCalledWith('2025', 'troms', FRONTMATTER, 'Récit', { isNew: true });
+        expect(files.writeVoyage).toHaveBeenCalledWith(
+            '2025',
+            'troms',
+            { ...FRONTMATTER, date: new Date().toISOString().slice(0, 10) },
+            'Récit',
+            { isNew: true },
+        );
         expect(files.readText).toHaveBeenCalledWith('src/content/voyages/2025/troms.md');
     });
 

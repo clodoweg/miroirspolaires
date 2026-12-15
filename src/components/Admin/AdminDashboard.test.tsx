@@ -19,6 +19,7 @@ const dashboard = {
         blog: 12,
         voyages: 5,
         astrophotos: 80,
+        videos: 15,
         drafts: 1,
         recent: [{ kind: 'blog', title: 'Une nuit', date: '2026-11-20', href: '/admin/blog?year=2026&slug=nuit' }],
     },
@@ -63,22 +64,24 @@ const metrics: DashboardMetrics = {
         hours: { value: 62.5, previous: 40 },
         photosSeries: series([4, 5, 5]),
         hoursSeries: series([20, 20, 22.5]),
-        byType: [{ label: 'Nébuleuse', value: 8 }],
-        byBand: [{ label: 'Hα', value: 30 }],
         narrowbandShare: 0.6,
-        telescopes: [{ label: 'Lunette 80 mm', value: 10 }],
-        cameras: [{ label: 'Caméra mono', value: 10 }],
-        locations: [{ label: 'Jardin', value: 10 }],
-        constellations: [{ label: 'Cygne', value: 3 }],
         completeness: [{ id: 'alt', label: 'Texte alternatif', done: 70, total: 80 }],
     },
     publications: {
-        blog: { value: 3, previous: 2 },
-        voyages: { value: 1, previous: 1 },
-        blogSeries: series([1, 1, 1]),
-        voyagesSeries: series([0, 1, 0]),
+        totals: {
+            astrophotos: { value: 2, previous: 1 },
+            blog: { value: 3, previous: 2 },
+            voyages: { value: 1, previous: 1 },
+            videos: { value: 0, previous: 1 },
+        },
+        series: {
+            astrophotos: series([1, 0, 1]),
+            blog: series([1, 1, 1]),
+            voyages: series([0, 1, 0]),
+            videos: series([0, 0, 0]),
+        },
         drafts: 1,
-        undatedVoyages: 0,
+        undatedAstrophotos: 0,
     },
     newsletter: { configured: false, missingVariables: ['RESEND_API_KEY'] },
     quality: { lighthouse: null, history: [] },
@@ -115,6 +118,7 @@ function mockFetch(responses: Record<string, { status: number; body: unknown }>)
 
 beforeEach(() => {
     window.history.replaceState(null, '', '/admin');
+    window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -163,18 +167,81 @@ describe('AdminDashboard', () => {
         expect(revenue).toHaveTextContent(/450,00/);
         expect(revenue).toHaveTextContent('+50 %');
         expect(screen.getByRole('link', { name: /Heures d’intégration/ })).toHaveTextContent('62,5 h');
-        expect(screen.getByRole('link', { name: /^Publications/ })).toHaveTextContent('4');
+        expect(screen.getByRole('link', { name: /^Publications/ })).toHaveTextContent('6');
         expect(screen.queryByRole('link', { name: /Visiteurs/ })).not.toBeInTheDocument();
 
-        // POURQUOI : sur mobile, l'ordre d'affichage vient des classes `order-*` (les colonnes du bureau s'effacent).
+        // POURQUOI : sur mobile, l'ordre d'affichage vient de `--mobile-order` (les colonnes du bureau s'effacent).
         const displayOrder = (name: string | RegExp) =>
-            Number(/order-(\d)/.exec(screen.getByRole('region', { name }).parentElement?.className ?? '')?.[1] ?? NaN);
+            Number(screen.getByRole('region', { name }).parentElement?.style.getPropertyValue('--mobile-order'));
         expect(displayOrder(/^Boutique/)).toBe(1);
         expect(displayOrder('Astrophotos')).toBe(2);
         expect(displayOrder('À faire')).toBe(3);
 
         expect(screen.getByRole('region', { name: 'Système' })).toHaveTextContent('sauvegardes : panne');
         expect(screen.getByRole('region', { name: 'Audience' })).toHaveTextContent('UMAMI_API_KEY');
+    });
+
+    it('replie et déplace un bloc, et garde la disposition pour la visite suivante', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+        });
+        const { unmount } = render(<AdminDashboard />);
+        await screen.findByRole('region', { name: 'Astrophotos' });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Replier le bloc À faire' }));
+        expect(screen.queryByText('2 articles sans description')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Déplier le bloc À faire' })).toHaveAttribute(
+            'aria-expanded',
+            'false',
+        );
+
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Déplacer le bloc Boutique' }), { key: 'ArrowRight' });
+        expect(screen.getByRole('status')).toHaveTextContent('Boutique : colonne 2, position 1');
+        expect(screen.getByRole('button', { name: 'Disposition d’origine' })).toBeInTheDocument();
+
+        unmount();
+        render(<AdminDashboard />);
+        const shop = await screen.findByRole('region', { name: /^Boutique/ });
+        const astro = screen.getByRole('region', { name: 'Astrophotos' });
+        expect(shop.parentElement?.parentElement).toBe(astro.parentElement?.parentElement);
+        expect(screen.getByRole('button', { name: 'Déplier le bloc À faire' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Disposition d’origine' }));
+        expect(screen.getByRole('button', { name: 'Replier le bloc À faire' })).toBeInTheDocument();
+        expect(window.localStorage.getItem('admin-dashboard-layout')).toBeNull();
+    });
+
+    it('reprend la disposition enregistrée dans Turso et y envoie chaque changement', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+            '/api/admin/dashboard/layout': {
+                status: 200,
+                body: { layout: { columns: [['astro'], ['shop']], collapsed: ['todo'] } },
+            },
+        });
+        render(<AdminDashboard />);
+        expect(await screen.findByRole('button', { name: 'Déplier le bloc À faire' })).toBeInTheDocument();
+        expect(JSON.parse(window.localStorage.getItem('admin-dashboard-layout') ?? '{}').collapsed).toEqual(['todo']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Déplier le bloc À faire' }));
+        await vi.waitFor(() =>
+            expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+                '/api/admin/dashboard/layout',
+                expect.objectContaining({ method: 'PUT', body: expect.stringContaining('"collapsed":[]') }),
+            ),
+        );
+    });
+
+    it('signale une disposition que le serveur ne peut pas garder', async () => {
+        mockFetch({
+            '/api/admin/dashboard': { status: 200, body: dashboard },
+            '/api/admin/todo': { status: 200, body: todo },
+            '/api/admin/dashboard/layout': { status: 503, body: { error: 'Base Turso non configurée' } },
+        });
+        render(<AdminDashboard />);
+        expect(await screen.findByText(/Disposition non synchronisée : Base Turso non configurée/)).toBeInTheDocument();
     });
 
     it('change de période, relit les séries et garde le choix dans l’URL', async () => {
