@@ -15,7 +15,6 @@ import { buildWebImageSrcset, getWebImageWidths, pickWebImageWidth, webImageUrl 
 // un `require` relatif cherche le JSON à côté du chunk généré et lève « Cannot find module » (erreur 500).
 import WEB_IMAGES from '../data/web-images.json' with { type: 'json' };
 
-
 function getR2Url(src, options) {
     const r2Base =
         options?.r2Url || process.env.PUBLIC_R2_URL || process.env.R2_URL || 'https://pub-r2.miroirspolaires.fr';
