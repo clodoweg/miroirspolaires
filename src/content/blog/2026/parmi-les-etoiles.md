@@ -2,10 +2,11 @@
 categories:
 - Publications d'astronomie
 date: "2026-12-17"
-description: J'ai publié un livre
-seoDescription: J'ai publié un livre
+description: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles !"
+seoDescription: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles !"
 image: ""
 draft: true
+hideImageCaptions: true
 title: Parmi les étoiles
 ---
 
