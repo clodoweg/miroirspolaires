@@ -8,15 +8,13 @@
 import { visit } from 'unist-util-visit';
 import probe from 'probe-image-size';
 import 'dotenv/config';
-import { createRequire } from 'node:module';
 import { IMAGE_CONFIG } from '../config/imageConfig.mjs';
 import { readHideImageCaptions } from './rehype-figure.mjs';
 import { buildWebImageSrcset, getWebImageWidths, pickWebImageWidth, webImageUrl } from '../utils/webImages.mjs';
+// POURQUOI un import plutôt que `createRequire` : l'aperçu réel embarque ce plugin dans une fonction Vercel, où
+// un `require` relatif cherche le JSON à côté du chunk généré et lève « Cannot find module » (erreur 500).
+import WEB_IMAGES from '../data/web-images.json' with { type: 'json' };
 
-// POURQUOI : createRequire plutôt que `import … with { type: 'json' }`, qui a cassé le déploiement
-// Vercel (voir rehype-probe-dimensions.mjs). Le chemin est relatif à ce fichier.
-const require = createRequire(import.meta.url);
-const WEB_IMAGES = require('../data/web-images.json');
 
 function getR2Url(src, options) {
     const r2Base =

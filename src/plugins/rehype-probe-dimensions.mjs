@@ -24,18 +24,12 @@ import probe from 'probe-image-size';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createRequire } from 'node:module';
-
-// JSON loaded via createRequire — works in both Node 18 (Vercel default
-// LTS) and 20+ regardless of import-attributes support. `import ... with
-// { type: 'json' }` failed in Vercel CI (deploy 3c15fe7); the inline
-// markdown images on /blog/2025/sermilik never got width/height. The
-// require path is relative to *this file*, not cwd, so it survives
-// whatever working directory the Astro build runs from.
-const require = createRequire(import.meta.url);
-const DIMS_MAP = require('../data/image-dimensions.json');
+// POURQUOI un import plutôt que `createRequire` : l'aperçu réel embarque ce plugin dans une fonction Vercel, où
+// un `require` relatif cherche le JSON à côté du chunk généré et lève « Cannot find module » (erreur 500).
+// L'échec historique de `with { type: 'json' }` (deploy 3c15fe7) datait de Node 18 ; le projet exige Node 22.
+import DIMS_MAP from '../data/image-dimensions.json' with { type: 'json' };
 // One-line diagnostic so Vercel build logs reveal whether the JSON is
-// actually being loaded. If this prints `entries=0` we know the require
+// actually being loaded. If this prints `entries=0` we know the import
 // is silently returning an empty object instead of the committed file.
 console.log(`[rehype-probe-dimensions] loaded JSON entries=${Object.keys(DIMS_MAP).length}`);
 
