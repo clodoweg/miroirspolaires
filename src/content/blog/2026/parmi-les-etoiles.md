@@ -4,8 +4,7 @@ categories:
 date: "2026-12-17"
 description: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles !"
 seoDescription: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles !"
-image: "/assets/blog/2026/parmi-les-etoiles/parmi-les-etoiles.jpg"
-draft: true
+image: "/assets/blog/2026/parmi-les-etoiles/1.jpg"
 hideImageCaptions: true
 title: Parmi les étoiles
 ---
