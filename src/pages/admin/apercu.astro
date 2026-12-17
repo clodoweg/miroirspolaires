@@ -41,11 +41,6 @@ const dateLabel =
         <meta name="robots" content="noindex" />
     </Fragment>
 
-    <div class="sticky top-header-offset z-30 bg-mp-accent-strong px-4 py-2 text-center text-sm font-semibold text-mp-bg">
-        Aperçu non enregistré — {draft ? `${draft.section}/${draft.year}/${draft.slug || "nouveau"}` : "introuvable"} ·
-        rendu avec les plugins du site
-    </div>
-
     {!draft ? (
         <div class="container-mp py-20 text-center text-mp-text-muted">
             Aperçu introuvable ou expiré. Relance l'aperçu depuis l'éditeur.
