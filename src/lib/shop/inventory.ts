@@ -43,6 +43,8 @@ export interface StockMovement {
     note: string;
     recipient: string;
     orderId: string | null;
+    /** Nom du client de la commande liée (vente, annulation), vide s'il n'est pas connu. */
+    customerName: string;
 }
 
 export interface PreorderSettings {
@@ -446,7 +448,8 @@ export async function listStockMovements(
 ): Promise<StockMovement[]> {
     const target = await requireDatabase(database);
     const result = await target.execute({
-        sql: `SELECT * FROM ${MOVEMENTS} WHERE mode = ? ORDER BY id DESC LIMIT ?`,
+        sql: `SELECT m.*, o.customer_name FROM ${MOVEMENTS} m LEFT JOIN ${ORDERS} o ON o.id = m.order_id
+              WHERE m.mode = ? ORDER BY m.id DESC LIMIT ?`,
         args: [mode, Math.min(Math.max(Math.trunc(limit), 1), 1000)],
     });
     return Array.from(result.rows, (row) => ({
@@ -457,6 +460,7 @@ export async function listStockMovements(
         note: String(row.note ?? ''),
         recipient: String(row.recipient ?? ''),
         orderId: row.order_id == null ? null : String(row.order_id),
+        customerName: String(row.customer_name ?? ''),
     }));
 }
 

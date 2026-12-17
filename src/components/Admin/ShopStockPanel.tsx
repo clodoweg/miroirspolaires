@@ -208,11 +208,18 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
             className: 'w-28',
         },
         {
+            id: 'customer',
+            header: 'Client',
+            // POURQUOI le destinataire en repli : pour un don, c'est la personne qui reçoit le livre.
+            cell: (movement) => movement.customerName || movement.recipient || '–',
+            sortValue: (movement) => movement.customerName || movement.recipient,
+            className: 'max-w-48 truncate',
+        },
+        {
             id: 'detail',
             header: 'Détail',
             mobileBlock: true,
-            cell: (movement) =>
-                [movement.recipient && `Pour ${movement.recipient}`, movement.note].filter(Boolean).join(' · '),
+            cell: (movement) => movement.note,
             className: 'text-mp-text-muted',
         },
     ];
