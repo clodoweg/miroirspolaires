@@ -20,3 +20,5 @@ Contrairement à mon précédent livre, dont l'édition avait été confiée à 
 ![](/assets/blog/2026/parmi-les-etoiles/2.jpg)
 ![](/assets/blog/2026/parmi-les-etoiles/3.jpg)
 ![](/assets/blog/2026/parmi-les-etoiles/1.jpg)
+
+Il est disponible en vente dans la [**boutique**](/boutique/parmi-les-etoiles/).
