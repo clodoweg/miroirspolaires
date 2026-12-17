@@ -5,7 +5,7 @@
  * POURQUOI en SVG inline : la barre latérale est rendue côté serveur, sans React ni JavaScript.
  */
 interface Props {
-    /** Identifiant de section du registre (`publications`, `donnees`…) ou `accueil` pour le tableau de bord. */
+    /** Identifiant de section du registre (`publications`, `donnees`…) ou identifiant d'une page hors section (`accueil` pour le tableau de bord, `publication` pour la mise en production). */
     name: string;
     class?: string;
 }
@@ -29,6 +29,13 @@ const { name, class: className = "h-4 w-4" } = Astro.props;
             <rect x="14" y="3" width="7" height="5" rx="1" />
             <rect x="14" y="12" width="7" height="9" rx="1" />
             <rect x="3" y="16" width="7" height="5" rx="1" />
+        </>
+    )}
+    {name === "publication" && (
+        <>
+            <path d="M12 15V3" />
+            <path d="m7 8 5-5 5 5" />
+            <path d="M5 21h14" />
         </>
     )}
     {name === "publications" && (

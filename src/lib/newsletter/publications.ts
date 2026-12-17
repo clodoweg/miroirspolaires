@@ -3,7 +3,7 @@
  *
  * Responsabilité : ramener les quatre sources du site (collections `blog`, `voyages`, `videos` et CSV des
  * astrophotos) à une seule forme, triée de la plus récente à la plus ancienne. Le flux RSS (`/rss.xml`) et la
- * page de diffusion de l'admin (`/admin/publication/diffusion`) lisent cette même liste, pour qu'un contenu
+ * page de diffusion de l'admin (`/admin/newsletter`) lisent cette même liste, pour qu'un contenu
  * annoncé par e-mail figure aussi dans le flux.
  *
  * POURQUOI les brouillons sont exclus : ni le flux ni la lettre ne doivent pointer vers une page absente du site.

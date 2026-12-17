@@ -643,36 +643,48 @@ export function QualityCard({
                     )}
                     <div className="flex flex-col gap-1">
                         <h3 className={sectionTitleClass}>Évolution sur la période</h3>
-                        <ul className="flex flex-col gap-1">
-                            {HISTORY_ROWS.map((row) => {
-                                const points = historyPoints(metrics.history, row.id);
-                                return (
-                                    <li key={row.id} className="flex items-center gap-2 text-xs">
-                                        <span className="w-36 shrink-0 truncate text-mp-text-muted">{row.label}</span>
-                                        {points.length >= 2 ? (
-                                            <Sparkline
-                                                points={points}
-                                                domain="system"
-                                                range={[0, 100]}
-                                                area={false}
-                                                className="h-5 min-w-0 flex-1"
-                                            />
-                                        ) : (
-                                            <span className="min-w-0 flex-1 text-mp-text-muted">
-                                                {points.length === 1 ? 'un seul audit' : 'aucun audit'}
-                                            </span>
-                                        )}
-                                        <span className="w-10 shrink-0 text-right font-mono text-mp-text-heading">
-                                            {points.at(-1) ?? '–'}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                        <p className="text-xs text-mp-text-muted">
-                            L’historique se remplit à chaque nouveau rapport Lighthouse et une fois par jour pour
-                            l’audit SEO.
-                        </p>
+                        {/* POURQUOI une phrase : sans aucun audit, cinq lignes « aucun audit » ne disaient rien de plus. */}
+                        {!HISTORY_ROWS.some((row) => historyPoints(metrics.history, row.id).length > 0) ? (
+                            <p className="text-xs text-mp-text-muted">
+                                Aucun audit sur la période. L’historique se remplit à chaque nouveau rapport Lighthouse
+                                et une fois par jour pour l’audit SEO.
+                            </p>
+                        ) : (
+                            <>
+                                <ul className="flex flex-col gap-1">
+                                    {HISTORY_ROWS.map((row) => {
+                                        const points = historyPoints(metrics.history, row.id);
+                                        return (
+                                            <li key={row.id} className="flex items-center gap-2 text-xs">
+                                                <span className="w-36 shrink-0 truncate text-mp-text-muted">
+                                                    {row.label}
+                                                </span>
+                                                {points.length >= 2 ? (
+                                                    <Sparkline
+                                                        points={points}
+                                                        domain="system"
+                                                        range={[0, 100]}
+                                                        area={false}
+                                                        className="h-5 min-w-0 flex-1"
+                                                    />
+                                                ) : (
+                                                    <span className="min-w-0 flex-1 text-mp-text-muted">
+                                                        {points.length === 1 ? 'un seul audit' : 'aucun audit'}
+                                                    </span>
+                                                )}
+                                                <span className="w-10 shrink-0 text-right font-mono text-mp-text-heading">
+                                                    {points.at(-1) ?? '–'}
+                                                </span>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                                <p className="text-xs text-mp-text-muted">
+                                    L’historique se remplit à chaque nouveau rapport Lighthouse et une fois par jour
+                                    pour l’audit SEO.
+                                </p>
+                            </>
+                        )}
                     </div>
                 </>
             )}
@@ -814,7 +826,7 @@ export function NewsletterCard({
             domain="newsletter"
             title="Newsletter"
             titleId="carte-lettre"
-            href="/admin/publication/diffusion"
+            href="/admin/newsletter"
             hrefLabel="Détail"
             error={error}
         >

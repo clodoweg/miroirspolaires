@@ -3,7 +3,7 @@
 Les visiteurs suivent les nouvelles publications (articles de blog, galeries de photos de voyage, astrophotos, vidéos) de deux façons :
 
 - **Flux RSS** (`/rss.xml`, `src/pages/rss.xml.ts`) : prérendu au build, il se met à jour à chaque mise en production, sans rien faire dans l'admin.
-- **E-mail** : inscription sur `/newsletter`, puis annonce envoyée depuis l'admin (`/admin/publication/diffusion`).
+- **E-mail** : inscription sur `/newsletter`, puis annonce envoyée depuis l'admin (`/admin/newsletter`).
 
 Les deux lisent la même liste, `loadPublications()` (`src/lib/newsletter/publications.ts`). Elle exclut les brouillons et trie par date.
 
@@ -27,7 +27,7 @@ WARNING: la propriété de contact `desinscription` (type `string`) doit exister
 
 ## Diffusion (admin)
 
-`/admin/publication/diffusion` affiche les abonnés du segment Resend (nombre d'actifs, liste repliable, suppression définitive après confirmation : `/api/admin/newsletter/subscribers`), puis toutes les publications (par pages de 40, filtrables par type), avec leur dernier test et leur diffusion.
+`/admin/newsletter` affiche les abonnés du segment Resend (nombre d'actifs, liste repliable, suppression définitive après confirmation : `/api/admin/newsletter/subscribers`), puis toutes les publications (par pages de 40, filtrables par type), avec leur dernier test et leur diffusion.
 
 - **En local (`npm run dev`)** : un seul bouton, « Envoyer le test ». Il envoie l'annonce à `NEWSLETTER_TEST_EMAIL` (à défaut `SHOP_NOTIFY_EMAIL`), avec le sujet préfixé `[Test]`. La diffusion est refusée (403), même si les variables de production sont dans `.env`.
 - **Sur l'admin distant (Preview de `dev`)** : « Tester » et « Diffuser ». La diffusion :

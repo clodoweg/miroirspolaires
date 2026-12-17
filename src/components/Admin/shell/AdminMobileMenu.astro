@@ -17,6 +17,7 @@ import AdminShopModeSwitch from "./AdminShopModeSwitch";
 import AdminProductionStatus from "./AdminProductionStatus";
 import {
     ADMIN_DASHBOARD,
+    ADMIN_TOP_PAGES,
     ADMIN_SECTIONS,
     getAdminNavEntries,
     isAdminPageAvailable,
@@ -55,7 +56,12 @@ const sections = ADMIN_SECTIONS.map((section) => {
         preview: [...entries, ...(section.externalLinks ?? [])].map((entry) => entry.label).join(" · "),
     };
 });
-const isDashboard = active === ADMIN_DASHBOARD.id;
+const topPages = ADMIN_TOP_PAGES.map((page) => ({
+    page,
+    icon: page.id === ADMIN_DASHBOARD.id ? "accueil" : page.id,
+    isActive: page.id === active,
+    isUnavailable: !isAdminPageAvailable(page, mode),
+}));
 // POURQUOI : sans Stripe configuré, le lien mène aux ventes réelles, comme le sélecteur par défaut.
 const externalLinkShopMode = shopMode ?? "live";
 const unavailableBadge = mode === "remote" ? "local" : "distant";
@@ -98,19 +104,33 @@ const iconTileClass = "grid h-10 w-10 shrink-0 place-items-center rounded-md bg-
         </button>
 
         <div class="flex flex-col gap-2.5">
-            <a
-                href={ADMIN_DASHBOARD.href}
-                aria-current={isDashboard ? "page" : undefined}
-                class:list={[
-                    "flex min-h-touch-comfort items-center gap-3.5 rounded-lg border px-3.5 py-2.5 no-underline touch-feedback",
-                    isDashboard ? "border-mp-accent-strong bg-mp-accent/15" : "border-mp-border bg-mp-bg-secondary",
-                ]}
-            >
-                <span class={iconTileClass}>
-                    <AdminSectionIcon name="accueil" class="h-5 w-5" />
-                </span>
-                <span class="font-sans text-base font-semibold text-mp-text-heading">{ADMIN_DASHBOARD.label}</span>
-            </a>
+            {topPages.map(({ page, icon, isActive, isUnavailable }) => (
+                <a
+                    href={page.href}
+                    aria-current={isActive ? "page" : undefined}
+                    class:list={[
+                        "flex min-h-touch-comfort items-center gap-3.5 rounded-lg border px-3.5 py-2.5 no-underline touch-feedback",
+                        isActive ? "border-mp-accent-strong bg-mp-accent/15" : "border-mp-border bg-mp-bg-secondary",
+                    ]}
+                >
+                    <span class={iconTileClass}>
+                        <AdminSectionIcon name={icon} class="h-5 w-5" />
+                    </span>
+                    <span
+                        class:list={[
+                            "flex-1 font-sans text-base font-semibold",
+                            isUnavailable ? "text-mp-text-muted" : "text-mp-text-heading",
+                        ]}
+                    >
+                        {page.label}
+                    </span>
+                    {isUnavailable && (
+                        <span class="shrink-0 rounded border border-mp-border-light px-1 text-xs text-mp-text-muted">
+                            {unavailableBadge}
+                        </span>
+                    )}
+                </a>
+            ))}
 
             {sections.map((section) => (
                 <details

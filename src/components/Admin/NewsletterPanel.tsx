@@ -1,5 +1,5 @@
 /**
- * Diffusion des nouvelles publications aux abonnés (`/admin/publication/diffusion`).
+ * Diffusion des nouvelles publications aux abonnés (`/admin/newsletter`).
  *
  * Responsabilité : lister les publications récentes (`GET /api/admin/newsletter`) avec leur dernier test et leur
  * diffusion, et lancer l'envoi (`POST /api/admin/newsletter`). En local (`mode: 'test'`), le seul bouton envoie
