@@ -7,6 +7,7 @@
  */
 import { saveAdminShopModeChoice } from '@/lib/admin/shop-mode-preference';
 import type { ShopMode } from '@/lib/shop/shop-mode';
+import { STATUS_FILL_CLASSES, STATUS_SURFACE_CLASSES, STATUS_TEXT_CLASSES, type StatusColor } from '../ui/status-tones';
 
 interface Props {
     /** Mode lu dans le cookie au rendu de la page. */
@@ -14,6 +15,9 @@ interface Props {
     /** Mode de la clé Stripe de ce déploiement, rappelé dans l'infobulle. */
     deploymentMode: ShopMode;
 }
+
+// POURQUOI deux teintes : d'un coup d'œil, savoir si les chiffres affichés sont les vraies ventes ou des tests.
+const MODE_TONES: Record<ShopMode, StatusColor> = { live: 'success', test: 'warning' };
 
 const OPTIONS: { value: ShopMode; label: string; title: string }[] = [
     { value: 'live', label: 'Réel', title: 'Ventes réelles, reçues par le site en production' },
@@ -41,9 +45,11 @@ export default function AdminShopModeSwitch({ mode, deploymentMode }: Props) {
             title={`Données de la boutique affichées dans l’admin. Clé Stripe de ce déploiement : ${
                 deploymentMode === 'live' ? 'réelle' : 'test'
             }.`}
-            className="inline-flex items-center gap-1 rounded-full border border-mp-border py-0.5 pr-0.5 pl-2.5 font-mono text-xs"
+            className={`inline-flex items-center gap-1 rounded-full border py-0.5 pr-0.5 pl-2.5 font-mono text-xs ${
+                STATUS_SURFACE_CLASSES[MODE_TONES[mode]]
+            }`}
         >
-            <span className="text-mp-text-muted">Boutique</span>
+            <span className={STATUS_TEXT_CLASSES[MODE_TONES[mode]]}>Boutique</span>
             {OPTIONS.map((option) => {
                 const isActive = option.value === mode;
                 return (
@@ -55,8 +61,8 @@ export default function AdminShopModeSwitch({ mode, deploymentMode }: Props) {
                         onClick={() => choose(option.value)}
                         className={`rounded-full px-2 py-px transition-colors duration-200 ${
                             isActive
-                                ? 'bg-mp-accent-strong font-semibold text-mp-deep-space'
-                                : 'text-mp-text-muted mouse:hover:text-mp-text-heading'
+                                ? `font-semibold ${STATUS_FILL_CLASSES[MODE_TONES[option.value]]}`
+                                : 'text-mp-text-body mouse:hover:text-mp-text-heading'
                         }`}
                     >
                         {option.label}
