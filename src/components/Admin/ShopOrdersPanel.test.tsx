@@ -104,7 +104,7 @@ describe('ShopOrdersPanel', () => {
 
         const dialog = screen.getByRole('dialog', { name: 'Client Relais' });
         expect(within(dialog).getByText('relais@example.org')).toBeInTheDocument();
-        expect(within(dialog).getByText(/aucun e-mail/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/e-mail à l’acheteur avec le numéro/)).toBeInTheDocument();
 
         fireEvent.change(within(dialog).getByLabelText('N° de suivi Mondial Relay'), { target: { value: 'MR123' } });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Marquer envoyée' }));

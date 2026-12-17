@@ -340,7 +340,14 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                         <AdminButton variant="primary" disabled={isBusy} onClick={() => void run(order, 'ship')}>
                             Marquer envoyée
                         </AdminButton>
-                        <EffectHint effects={['Turso', 'aucun e-mail : Mondial Relay prévient l’acheteur']} />
+                        <EffectHint
+                            effects={[
+                                'Turso',
+                                order.trackingNumber
+                                    ? 'correction du numéro : aucun e-mail'
+                                    : 'e-mail à l’acheteur avec le numéro et le lien de suivi',
+                            ]}
+                        />
                     </div>
                 ) : (
                     <div className="flex flex-col gap-2">

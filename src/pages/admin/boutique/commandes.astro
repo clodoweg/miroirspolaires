@@ -42,11 +42,14 @@ const isTestMode = readAdminShopMode(null, Astro.cookies) === "test";
                 <li>Prépare le colis pour le point relais indiqué sur la commande.</li>
                 <li>Crée l'étiquette sur ton espace Mondial Relay et dépose le colis.</li>
                 <li>
-                    Colle le numéro de suivi puis <strong>Marquer envoyée</strong>. Le site n'envoie pas le numéro à
-                    l'acheteur : Mondial Relay le prévient si son e-mail figure sur l'étiquette, sinon écris-lui.
+                    Colle le numéro de suivi puis <strong>Marquer envoyée</strong>. L'acheteur reçoit aussitôt un e-mail
+                    « Votre livre est en route » avec son point relais, le numéro et le lien de suivi Mondial Relay.
                 </li>
             </ol>
-            <p>Une erreur dans le numéro ? Corrige-le et clique de nouveau sur « Marquer envoyée ».</p>
+            <p>
+                Une erreur dans le numéro ? Corrige-le et clique de nouveau sur « Marquer envoyée ». Une correction
+                n'envoie pas de second e-mail : écris à l'acheteur si besoin.
+            </p>
             <h3>Remise en main propre</h3>
             <p>
                 Contacte la personne (e-mail ou téléphone affichés), remets le livre, puis{" "}
