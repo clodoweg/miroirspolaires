@@ -81,6 +81,22 @@ describe('ShopOrdersPanel', () => {
         expect(within(table).getByText('Client Annulé')).toBeInTheDocument();
     });
 
+    it('filtre par livraison et par statut', async () => {
+        mockFetch();
+        render(<ShopOrdersPanel />);
+        const table = await screen.findByRole('table', { name: 'Commandes' });
+
+        fireEvent.change(screen.getByRole('combobox', { name: 'Statut' }), { target: { value: 'cancelled' } });
+        expect(screen.getByRole('tab', { name: /Toutes/ })).toHaveAttribute('aria-selected', 'true');
+        expect(within(table).getByText('Client Annulé')).toBeInTheDocument();
+        expect(within(table).queryByText('Client Relais')).toBeNull();
+
+        fireEvent.change(screen.getByRole('combobox', { name: 'Statut' }), { target: { value: 'all' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Livraison' }), { target: { value: 'pickup' } });
+        expect(within(table).getByText('Client Main propre')).toBeInTheDocument();
+        expect(within(table).queryByText('Client Relais')).toBeNull();
+    });
+
     it('ouvre le détail d’une ligne et marque la commande envoyée avec son numéro de suivi', async () => {
         const fetchMock = mockFetch();
         render(<ShopOrdersPanel />);
@@ -88,7 +104,7 @@ describe('ShopOrdersPanel', () => {
 
         const dialog = screen.getByRole('dialog', { name: 'Client Relais' });
         expect(within(dialog).getByText('relais@example.org')).toBeInTheDocument();
-        expect(within(dialog).getByText(/aucun e-mail/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/e-mail à l’acheteur avec le numéro/)).toBeInTheDocument();
 
         fireEvent.change(within(dialog).getByLabelText('N° de suivi Mondial Relay'), { target: { value: 'MR123' } });
         fireEvent.click(within(dialog).getByRole('button', { name: 'Marquer envoyée' }));

@@ -584,6 +584,21 @@ export async function listOrders(mode: ShopMode, limit = 300, database?: ShopDat
 }
 
 /**
+ * Une commande par son identifiant.
+ *
+ * @param mode - Jeu de données.
+ * @param id - Identifiant de la commande (session Stripe).
+ * @param database - Base (par défaut, Turso).
+ * @returns La commande, ou `null` si elle n'existe pas dans ce jeu de données.
+ */
+export async function getOrder(mode: ShopMode, id: string, database?: ShopDatabase): Promise<ShopOrder | null> {
+    const target = await requireDatabase(database);
+    const result = await target.execute({ sql: `SELECT * FROM ${ORDERS} WHERE id = ? AND mode = ?`, args: [id, mode] });
+    const row = result.rows[0];
+    return row ? rowToOrder(row) : null;
+}
+
+/**
  * Signale sur une commande qu'une rétractation a été demandée (badge de `/admin/boutique/commandes`).
  *
  * POURQUOI la première date seulement : le délai de remboursement court à partir de la première demande.
@@ -629,13 +644,8 @@ export async function updateOrder(
     database?: ShopDatabase,
 ): Promise<ShopOrder | null> {
     const target = await requireDatabase(database);
-    const current = await target.execute({
-        sql: `SELECT * FROM ${ORDERS} WHERE id = ? AND mode = ?`,
-        args: [id, mode],
-    });
-    const row = current.rows[0];
-    if (!row) return null;
-    const order = rowToOrder(row);
+    const order = await getOrder(mode, id, target);
+    if (!order) return null;
     const at = now.toISOString();
 
     if (action === 'ship') {

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    buildMondialRelayTrackingUrl,
     escapeHtml,
     formatWithdrawalDate,
     notifyAuthorOfNewOrder,
@@ -8,11 +9,13 @@ import {
     notifyAuthorOfPickupRequest,
     sendPickupCodeToBuyer,
     sendRestockConfirmationEmail,
+    sendShippingNotification,
     sendRestockEmails,
     sendWithdrawalAcknowledgement,
 } from './pickup-mailer';
 import type { Withdrawal } from './withdrawals';
 import type { PickupRequest } from './pickup-codes';
+import type { ShopOrder } from './inventory';
 
 const REQUEST: PickupRequest = {
     mode: 'live',
@@ -287,5 +290,41 @@ describe('e-mails de rétractation', () => {
         vi.stubEnv('SHOP_ADMIN_URL', '');
         expect(await notifyAuthorOfWithdrawal(WITHDRAWAL)).toBe(false);
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+    describe('numéro de suivi', () => {
+        const ORDER = {
+            carrierType: 'relay',
+            customerName: 'Camille <b>',
+            customerEmail: 'camille@example.org',
+            relay: 'Tabac Presse, 12 rue de la République, 69002 Lyon',
+            trackingNumber: '48213907',
+        } as ShopOrder;
+
+        it('construit le lien Mondial Relay avec le code postal du point relais', () => {
+            expect(buildMondialRelayTrackingUrl('48213907', ORDER.relay)).toBe(
+                'https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=48213907&codePostal=69002',
+            );
+            expect(buildMondialRelayTrackingUrl('1', 'Relais sans adresse')).toBe(
+                'https://www.mondialrelay.fr/suivi-de-colis/?numeroExpedition=1',
+            );
+        });
+
+        it('envoie le point relais, le numéro et le lien à l’acheteur', async () => {
+            expect(await sendShippingNotification(ORDER)).toBe(true);
+            const body = sentBody();
+            expect(body.to).toEqual(['camille@example.org']);
+            expect(body.reply_to).toBe('auteur@example.org');
+            expect(body.subject).toBe('Votre livre est en route · Miroirs Polaires');
+            expect(body.text).toContain('Tabac Presse\n12 rue de la République\n69002 Lyon');
+            expect(body.html).toContain('Camille &lt;b&gt;');
+            expect(body.html).toContain('48213907');
+            expect(body.html).toContain('numeroExpedition=48213907&amp;codePostal=69002');
+        });
+
+        it('n’envoie rien sans numéro ni pour une remise en main propre', async () => {
+            expect(await sendShippingNotification({ ...ORDER, trackingNumber: '' })).toBe(false);
+            expect(await sendShippingNotification({ ...ORDER, carrierType: 'pickup' })).toBe(false);
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
     });
 });
