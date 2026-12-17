@@ -29,7 +29,7 @@ export default function RawBlockView({ node, updateAttributes, deleteNode, selec
             className={`my-6 rounded-lg border-2 p-2 ${selected ? 'border-mp-accent' : 'border-mp-border/60'}`}
         >
             <div
-                className="mb-2 flex cursor-grab items-center justify-between text-[11px] font-semibold tracking-wide text-mp-text-muted uppercase"
+                className="mb-2 flex cursor-grab items-center justify-between text-xs font-semibold tracking-wide text-mp-text-muted uppercase"
                 data-drag-handle
                 contentEditable={false}
             >

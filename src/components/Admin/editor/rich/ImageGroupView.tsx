@@ -125,7 +125,7 @@ export default function ImageGroupView({
             onDrop={handleDrop}
         >
             <div
-                className="mb-2 flex cursor-grab items-center justify-between text-[11px] font-semibold tracking-wide text-mp-text-muted uppercase"
+                className="mb-2 flex cursor-grab items-center justify-between text-xs font-semibold tracking-wide text-mp-text-muted uppercase"
                 data-drag-handle
                 contentEditable={false}
             >
@@ -194,7 +194,7 @@ export default function ImageGroupView({
                                 />
                             </button>
                             {sphere && (
-                                <span className="absolute top-2 left-2 rounded-full bg-mp-surface px-2 py-0.5 text-[11px] font-semibold text-mp-accent-strong">
+                                <span className="absolute top-2 left-2 rounded-full bg-mp-surface px-2 py-0.5 text-xs font-semibold text-mp-accent-strong">
                                     🌐 360°
                                 </span>
                             )}
@@ -243,10 +243,10 @@ export default function ImageGroupView({
                     contentEditable={false}
                     className="space-y-2 mt-3 rounded-md border border-mp-border bg-mp-bg-secondary/80 p-2 text-left"
                 >
-                    <p className="truncate font-mono text-[10px] text-mp-text-muted" title={editingItem.src}>
+                    <p className="truncate font-mono text-xs text-mp-text-muted" title={editingItem.src}>
                         {fileName(editingItem.src)}
                     </p>
-                    <label className="block text-[11px] text-mp-text-secondary">
+                    <label className="block text-xs text-mp-text-secondary">
                         {isPhotoSphere(editingItem) ? 'Titre du panorama' : 'Texte alternatif (alt)'}
                         <input
                             className="admin-input mt-1"
@@ -266,7 +266,7 @@ export default function ImageGroupView({
                         />
                     </label>
                     {!isPhotoSphere(editingItem) && (
-                        <label className="block text-[11px] text-mp-text-secondary">
+                        <label className="block text-xs text-mp-text-secondary">
                             Légende (Markdown en ligne, liens autorisés)
                             <input
                                 className="admin-input mt-1"
@@ -276,7 +276,7 @@ export default function ImageGroupView({
                             />
                         </label>
                     )}
-                    <label className="flex items-center gap-2 text-[11px] text-mp-text-secondary">
+                    <label className="flex items-center gap-2 text-xs text-mp-text-secondary">
                         <input
                             type="checkbox"
                             checked={isPhotoSphere(editingItem)}
@@ -294,7 +294,7 @@ export default function ImageGroupView({
                         {options.onSetCover && (
                             <button
                                 type="button"
-                                className="rounded border border-mp-border px-2 py-1 text-[11px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
+                                className="rounded border border-mp-border px-2 py-1 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
                                 onClick={() => options.onSetCover?.(editingItem.src)}
                             >
                                 Définir comme couverture
@@ -302,7 +302,7 @@ export default function ImageGroupView({
                         )}
                         <button
                             type="button"
-                            className="rounded bg-mp-accent-strong px-2 py-1 text-[11px] font-semibold text-mp-bg"
+                            className="rounded bg-mp-accent-strong px-2 py-1 text-xs font-semibold text-mp-bg"
                             onClick={() => setEditingIndex(null)}
                         >
                             OK
@@ -311,7 +311,7 @@ export default function ImageGroupView({
                 </div>
             )}
             {isEditable && selected && editingIndex === null && (
-                <p className="mt-1 text-center text-[10px] text-mp-text-muted" contentEditable={false}>
+                <p className="mt-1 text-center text-xs text-mp-text-muted" contentEditable={false}>
                     Clique sur une image pour modifier son alt et sa légende · dépose des fichiers ici pour les ajouter
                 </p>
             )}

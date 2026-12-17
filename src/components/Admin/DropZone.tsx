@@ -92,7 +92,7 @@ export default function DropZone({
                     }}
                 />
             </label>
-            {hint && <div className="font-mono text-[10px] text-mp-text-muted">{hint}</div>}
+            {hint && <div className="font-mono text-xs text-mp-text-muted">{hint}</div>}
             {extra}
         </div>
     );

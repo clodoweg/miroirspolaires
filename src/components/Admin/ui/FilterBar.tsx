@@ -13,6 +13,9 @@ import type { ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import FilterTabs, { type FilterTab } from './FilterTabs';
 
+/** Nombre d'onglets au-delà duquel les champs passent au-dessus des onglets, même sur grand écran. */
+const MAX_TABS_BESIDE_CONTROLS = 4;
+
 interface TabsConfig<T extends string> {
     value: T;
     onChange: (value: T) => void;
@@ -35,16 +38,26 @@ interface Props<T extends string> {
  * @returns La barre.
  */
 export default function FilterBar<T extends string>({ tabs, children }: Props<T>) {
+    // POURQUOI : au-delà de quatre onglets (blog, voyages, SEO), onglets et champs ne tenaient pas sur une ligne ; les
+    // onglets passaient sur deux lignes et les listes s'empilaient à droite. Les champs passent alors au-dessus,
+    // alignés à droite, et les onglets gardent toute la largeur.
+    const hasManyTabs = (tabs?.tabs.length ?? 0) > MAX_TABS_BESIDE_CONTROLS;
     return (
         // POURQUOI flex-col-reverse : sur mobile, les champs passent au-dessus et les onglets restent collés à la
         // ligne de base qu'ils soulignent.
-        <div className="flex flex-col-reverse gap-3 border-b border-mp-border lg:flex-row lg:items-end lg:justify-between">
+        <div
+            className={`flex flex-col-reverse gap-3 border-b border-mp-border ${hasManyTabs ? '' : 'lg:flex-row lg:items-end lg:justify-between'}`}
+        >
             {tabs ? (
                 <FilterTabs<T> value={tabs.value} onChange={tabs.onChange} tabs={tabs.tabs} label={tabs.label} bare />
             ) : (
                 <span aria-hidden="true" />
             )}
-            {children && <div className="flex flex-wrap items-center gap-2 lg:justify-end lg:pb-2">{children}</div>}
+            {children && (
+                <div className={`flex flex-wrap items-center gap-2 lg:justify-end ${hasManyTabs ? '' : 'lg:pb-2'}`}>
+                    {children}
+                </div>
+            )}
         </div>
     );
 }

@@ -59,6 +59,40 @@ describe('DataTable', () => {
         expect(names()).toEqual(['Alain', 'Béa', 'Chloé']);
     });
 
+    it('affiche les lignes par pages, trie sur toutes, et repart à une page quand la liste change', () => {
+        const many: Row[] = Array.from({ length: 5 }, (_, index) => ({
+            id: String(index),
+            name: `Nom ${index}`,
+            amount: index,
+        }));
+        const { rerender } = render(
+            <DataTable caption="Liste" columns={columns} rows={many} getRowId={(row) => row.id} pageSize={2} />,
+        );
+        expect(names()).toEqual(['Nom 0', 'Nom 1']);
+        expect(screen.getByRole('status')).toHaveTextContent('2 sur 5');
+
+        fireEvent.click(screen.getByRole('button', { name: /Montant/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Montant/ }));
+        expect(names()).toEqual(['Nom 4', 'Nom 3']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Afficher 2 de plus' }));
+        expect(names()).toHaveLength(4);
+        fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+        expect(names()).toHaveLength(5);
+        expect(screen.queryByRole('button', { name: 'Tout afficher' })).toBeNull();
+
+        rerender(
+            <DataTable
+                caption="Liste"
+                columns={columns}
+                rows={many.slice(1)}
+                getRowId={(row) => row.id}
+                pageSize={2}
+            />,
+        );
+        expect(names()).toHaveLength(2);
+    });
+
     it('ouvre une ligne au clic, à Entrée et à Espace', () => {
         const onRowSelect = vi.fn();
         render(

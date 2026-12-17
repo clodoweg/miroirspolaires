@@ -245,43 +245,47 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                 </section>
             )}
 
-            <FilterBar<Filter>
-                tabs={{
-                    label: 'Filtrer les commandes',
-                    value: filter,
-                    onChange: setFilter,
-                    tabs: [
-                        { value: 'todo', label: 'À traiter', count: tabCount('todo') },
-                        { value: 'preorders', label: 'Précommandes', count: tabCount('preorders') },
-                        { value: 'done', label: 'Terminées', count: tabCount('done') },
-                        { value: 'all', label: 'Toutes', count: tabCount('all') },
-                    ],
-                }}
-            >
-                <FilterSelect
-                    label="Livraison"
-                    value={carrierFilter}
-                    onChange={(value) => setCarrierFilter(value as CarrierFilter)}
-                    options={[
-                        { value: 'all', label: 'Toutes les livraisons' },
-                        { value: 'relay', label: 'Point relais' },
-                        { value: 'pickup', label: 'Main propre' },
-                    ]}
-                />
-                <FilterSelect
-                    label="Statut"
-                    value={statusFilter}
-                    onChange={(value) => {
-                        setStatusFilter(value as StatusFilter);
-                        // POURQUOI : un statut précis (« Envoyée ») croise mal l'onglet « À traiter » et viderait la liste.
-                        if (value !== 'all') setFilter('all');
+            {/* POURQUOI seulement avec des données : sans elles, les onglets affichaient « À traiter 0 », lu comme
+                « aucune commande » alors que la liste est illisible. */}
+            {data && (
+                <FilterBar<Filter>
+                    tabs={{
+                        label: 'Filtrer les commandes',
+                        value: filter,
+                        onChange: setFilter,
+                        tabs: [
+                            { value: 'todo', label: 'À traiter', count: tabCount('todo') },
+                            { value: 'preorders', label: 'Précommandes', count: tabCount('preorders') },
+                            { value: 'done', label: 'Terminées', count: tabCount('done') },
+                            { value: 'all', label: 'Toutes', count: tabCount('all') },
+                        ],
                     }}
-                    options={[
-                        { value: 'all', label: 'Tous les statuts' },
-                        ...STATUS_ORDER.map((status) => ({ value: status, label: STATUS[status].label })),
-                    ]}
-                />
-            </FilterBar>
+                >
+                    <FilterSelect
+                        label="Livraison"
+                        value={carrierFilter}
+                        onChange={(value) => setCarrierFilter(value as CarrierFilter)}
+                        options={[
+                            { value: 'all', label: 'Toutes les livraisons' },
+                            { value: 'relay', label: 'Point relais' },
+                            { value: 'pickup', label: 'Main propre' },
+                        ]}
+                    />
+                    <FilterSelect
+                        label="Statut"
+                        value={statusFilter}
+                        onChange={(value) => {
+                            setStatusFilter(value as StatusFilter);
+                            // POURQUOI : un statut précis (« Envoyée ») croise mal l'onglet « À traiter » et viderait la liste.
+                            if (value !== 'all') setFilter('all');
+                        }}
+                        options={[
+                            { value: 'all', label: 'Tous les statuts' },
+                            ...STATUS_ORDER.map((status) => ({ value: status, label: STATUS[status].label })),
+                        ]}
+                    />
+                </FilterBar>
+            )}
 
             {!data && !loadError ? (
                 <p className="text-sm text-mp-text-muted">Chargement…</p>
