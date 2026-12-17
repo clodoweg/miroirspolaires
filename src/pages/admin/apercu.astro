@@ -1,15 +1,21 @@
 ---
 /**
- * Aperçu réel d'un article non enregistré (blog ou voyage), en dev uniquement.
+ * Aperçu réel d'un article non enregistré (blog ou voyage), sur l'admin local et distant.
  *
  * Le brouillon est déposé par `POST /api/admin/preview` (protégé contre les requêtes inter-sites)
- * et rendu avec les plugins rehype du site ; les images pointent vers `src/assets` via les routes admin.
+ * et rendu avec les plugins rehype du site ; les images passent par les routes admin
+ * (`src/assets` en local, R2 à distance).
  */
 import { isAdminGranted } from "@/lib/admin/auth/access";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import Lightbox from "@/components/UI/Lightbox.astro";
-import { getPreviewDraft, renderArticlePreview, toLocalPreviewImageUrl } from "@/lib/admin/article-preview";
+import {
+    getPreviewDraft,
+    renderArticlePreview,
+    resolvePreviewDatabase,
+    toLocalPreviewImageUrl,
+} from "@/lib/admin/article-preview";
 
 export const prerender = false;
 
@@ -18,7 +24,7 @@ if (!isAdminGranted(Astro.locals)) {
 }
 
 const id = Astro.url.searchParams.get("id") ?? "";
-const draft = id ? getPreviewDraft(id) : undefined;
+const draft = id ? await getPreviewDraft(id, await resolvePreviewDatabase(Astro.locals)) : undefined;
 const html = draft ? await renderArticlePreview(draft) : "";
 const fm = draft?.frontmatter ?? {};
 const title = typeof fm.title === "string" && fm.title.trim() ? fm.title : "Sans titre";
@@ -35,14 +41,9 @@ const dateLabel =
         <meta name="robots" content="noindex" />
     </Fragment>
 
-    <div class="sticky top-header-offset z-30 bg-mp-accent-strong px-4 py-2 text-center text-sm font-semibold text-mp-bg">
-        Aperçu non enregistré — {draft ? `${draft.section}/${draft.year}/${draft.slug || "nouveau"}` : "introuvable"} ·
-        rendu avec les plugins du site, images servies depuis src/assets
-    </div>
-
     {!draft ? (
         <div class="container-mp py-20 text-center text-mp-text-muted">
-            Aperçu introuvable ou expiré (le serveur de dev a peut-être redémarré). Relance l'aperçu depuis l'éditeur.
+            Aperçu introuvable ou expiré. Relance l'aperçu depuis l'éditeur.
         </div>
     ) : (
         <>

@@ -1,13 +1,14 @@
 /**
- * Aperçu réel d'un article (blog ou voyage) avant enregistrement, en dev uniquement.
+ * Aperçu réel d'un article (blog ou voyage) avant enregistrement, sur l'admin local et distant.
  *
  * Responsabilités :
- * - valider et conserver en mémoire le brouillon envoyé par l'éditeur (`POST /api/admin/preview`) ;
+ * - valider et conserver le brouillon envoyé par l'éditeur (`POST /api/admin/preview`) : en mémoire
+ *   en local, dans Turso sur l'admin distant ;
  * - le rendre avec les mêmes plugins rehype que le site (`astro.config.mjs`), dans le même ordre ;
- * - faire pointer les images vers les routes admin qui lisent `src/assets`, pour que les photos
- *   pas encore synchronisées sur R2 s'affichent.
+ * - faire pointer les images vers les routes admin (`src/assets` en local, R2 à distance), pour que
+ *   les photos sans versions web s'affichent.
  *
- * POURQUOI un stockage en mémoire plutôt qu'un POST direct vers la page d'aperçu : la page
+ * POURQUOI un stockage plutôt qu'un POST direct vers la page d'aperçu : la page
  * rend du HTML arbitraire (le Markdown autorise le HTML). Seule l'API, protégée contre les
  * requêtes inter-sites par `src/middleware.ts`, peut y écrire : une page tierce ne peut donc
  * pas faire exécuter du HTML sur l'origine du serveur de dev.
@@ -16,6 +17,8 @@ import { randomUUID } from 'node:crypto';
 import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
+import { isLocalAdmin } from './auth/access';
+import { resolvePreferencesDatabase, type PreferencesDatabase } from './dashboard-layout-store';
 
 type MarkdownProcessorOptions = NonNullable<Parameters<typeof createMarkdownProcessor>[0]>;
 import { rehypeFigure } from '@/plugins/rehype-figure.mjs';
@@ -36,6 +39,9 @@ export interface ArticlePreviewDraft {
 
 /** Nombre de brouillons gardés en mémoire (les plus anciens sont oubliés). */
 const MAX_STORED_PREVIEWS = 20;
+/** Durée de vie d'un brouillon rangé dans Turso. */
+const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+const PREVIEW_TABLE = 'admin_article_previews';
 /** Taille maximale d'un corps d'article accepté pour l'aperçu (caractères). */
 const MAX_BODY_LENGTH = 2_000_000;
 
@@ -79,13 +85,52 @@ export function parsePreviewDraft(input: unknown): ArticlePreviewDraft | string 
 }
 
 /**
+ * Base où ranger les brouillons : aucune en local (mémoire du serveur de dev), Turso à distance.
+ *
+ * POURQUOI : sur Vercel, l'envoi du brouillon et l'affichage de l'aperçu peuvent tomber sur deux
+ * instances différentes, qui ne partagent pas leur mémoire.
+ * @param locals Verdict d'accès déposé par le middleware.
+ * @returns Le client Turso, ou `null` pour garder le brouillon en mémoire.
+ */
+export async function resolvePreviewDatabase(locals: App.Locals | undefined): Promise<PreferencesDatabase | null> {
+    return isLocalAdmin(locals) ? null : resolvePreferencesDatabase();
+}
+
+const preparedDatabases = new WeakSet<PreferencesDatabase>();
+
+async function ensurePreviewTable(database: PreferencesDatabase): Promise<void> {
+    if (preparedDatabases.has(database)) return;
+    await database.execute(
+        `CREATE TABLE IF NOT EXISTS ${PREVIEW_TABLE} (id TEXT PRIMARY KEY, draft TEXT NOT NULL, created_at TEXT NOT NULL)`,
+    );
+    preparedDatabases.add(database);
+}
+
+function previewCutoff(): string {
+    return new Date(Date.now() - PREVIEW_TTL_MS).toISOString();
+}
+
+/**
  * Conserve un brouillon et renvoie son identifiant (à passer à `/admin/apercu?id=…`).
  * @param draft Brouillon validé.
+ * @param database Base Turso (admin distant), ou `null` pour la mémoire.
  * @returns Identifiant aléatoire du brouillon.
  */
-export function savePreviewDraft(draft: ArticlePreviewDraft): string {
-    const store = getStore();
+export async function savePreviewDraft(
+    draft: ArticlePreviewDraft,
+    database: PreferencesDatabase | null = null,
+): Promise<string> {
     const id = randomUUID();
+    if (database) {
+        await ensurePreviewTable(database);
+        await database.execute({ sql: `DELETE FROM ${PREVIEW_TABLE} WHERE created_at < ?`, args: [previewCutoff()] });
+        await database.execute({
+            sql: `INSERT INTO ${PREVIEW_TABLE} (id, draft, created_at) VALUES (?, ?, ?)`,
+            args: [id, JSON.stringify(draft), new Date().toISOString()],
+        });
+        return id;
+    }
+    const store = getStore();
     store.set(id, draft);
     while (store.size > MAX_STORED_PREVIEWS) {
         const oldest = store.keys().next().value;
@@ -98,10 +143,27 @@ export function savePreviewDraft(draft: ArticlePreviewDraft): string {
 /**
  * Relit un brouillon conservé.
  * @param id Identifiant renvoyé par `savePreviewDraft()`.
+ * @param database Base Turso (admin distant), ou `null` pour la mémoire.
  * @returns Le brouillon, ou `undefined` s'il est inconnu ou expiré.
  */
-export function getPreviewDraft(id: string): ArticlePreviewDraft | undefined {
-    return getStore().get(id);
+export async function getPreviewDraft(
+    id: string,
+    database: PreferencesDatabase | null = null,
+): Promise<ArticlePreviewDraft | undefined> {
+    if (!database) return getStore().get(id);
+    await ensurePreviewTable(database);
+    const result = await database.execute({
+        sql: `SELECT draft FROM ${PREVIEW_TABLE} WHERE id = ? AND created_at >= ?`,
+        args: [id, previewCutoff()],
+    });
+    const stored = result.rows[0]?.draft;
+    if (typeof stored !== 'string') return undefined;
+    try {
+        const draft = parsePreviewDraft(JSON.parse(stored));
+        return typeof draft === 'string' ? undefined : draft;
+    } catch {
+        return undefined;
+    }
 }
 
 /**

@@ -24,7 +24,7 @@ describe('POST /api/admin/preview', () => {
         expect(res.status).toBe(200);
         const data = (await res.json()) as { id: string; url: string };
         expect(data.url).toBe(`/admin/apercu?id=${data.id}`);
-        expect(getPreviewDraft(data.id)).toEqual(draft);
+        expect(await getPreviewDraft(data.id)).toEqual(draft);
     });
 
     it('refuse un JSON invalide ou un brouillon mal formé', async () => {

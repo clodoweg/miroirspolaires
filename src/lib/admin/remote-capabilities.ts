@@ -34,6 +34,8 @@ export const REMOTE_ADMIN_API_ROUTES: readonly RemoteRoute[] = [
     { method: 'GET', pattern: new RegExp(`^/api/admin/(images|voyages-images)/${YEAR_SLUG}/${IMAGE_FILE}$`) },
     { method: 'PUT', pattern: new RegExp(`^/api/admin/(images|voyages-images)/${YEAR_SLUG}/${IMAGE_FILE}$`) },
     { method: 'DELETE', pattern: new RegExp(`^/api/admin/(images|voyages-images)/${YEAR_SLUG}/${IMAGE_FILE}$`) },
+    // POURQUOI ouvert à distance : le brouillon de l'aperçu réel n'est écrit que dans Turso (`article-preview.ts`).
+    { method: 'POST', pattern: /^\/api\/admin\/preview\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/uploads\/?$/ },
     { method: 'POST', pattern: /^\/api\/admin\/uploads\/finalize\/?$/ },
     { method: 'GET', pattern: /^\/api\/admin\/lighthouse\/report\/?$/ },

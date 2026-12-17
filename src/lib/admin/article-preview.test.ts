@@ -1,14 +1,16 @@
 // @vitest-environment node
 /**
- * Tests de l'aperçu réel : validation, stockage en mémoire, réécriture des images et rendu
+ * Tests de l'aperçu réel : validation, stockage (mémoire et Turso), réécriture des images et rendu
  * avec les plugins du site.
  */
 import fs from 'node:fs';
+import { createClient } from '@libsql/client';
 import { describe, expect, it, vi } from 'vitest';
 
 // POURQUOI : rehype-masonry sonde R2 pour les images sans dimensions connues ; aucun réseau en test.
 vi.mock('probe-image-size', () => ({ default: vi.fn().mockRejectedValue(new Error('offline')) }));
 
+import type { PreferencesDatabase } from './dashboard-layout-store';
 import {
     getPreviewDraft,
     parsePreviewDraft,
@@ -44,12 +46,27 @@ describe('parsePreviewDraft', () => {
 });
 
 describe('stockage des brouillons', () => {
-    it('relit un brouillon et oublie les plus anciens au-delà de 20', () => {
-        const first = savePreviewDraft(DRAFT);
-        expect(getPreviewDraft(first)).toEqual(DRAFT);
-        for (let i = 0; i < 20; i++) savePreviewDraft(DRAFT);
-        expect(getPreviewDraft(first)).toBeUndefined();
-        expect(getPreviewDraft('inconnu')).toBeUndefined();
+    it('relit un brouillon et oublie les plus anciens au-delà de 20', async () => {
+        const first = await savePreviewDraft(DRAFT);
+        expect(await getPreviewDraft(first)).toEqual(DRAFT);
+        for (let i = 0; i < 20; i++) await savePreviewDraft(DRAFT);
+        expect(await getPreviewDraft(first)).toBeUndefined();
+        expect(await getPreviewDraft('inconnu')).toBeUndefined();
+    });
+
+    it('range le brouillon dans Turso à distance et l’oublie après 24 h', async () => {
+        const database = createClient({ url: ':memory:' }) as unknown as PreferencesDatabase;
+        const id = await savePreviewDraft(DRAFT, database);
+        expect(await getPreviewDraft(id, database)).toEqual(DRAFT);
+        expect(await getPreviewDraft(id)).toBeUndefined();
+        expect(await getPreviewDraft('inconnu', database)).toBeUndefined();
+
+        vi.useFakeTimers({ now: Date.now() + 25 * 60 * 60 * 1000, toFake: ['Date'] });
+        try {
+            expect(await getPreviewDraft(id, database)).toBeUndefined();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 
