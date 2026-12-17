@@ -189,7 +189,8 @@ const searchButtonClass =
                 {page.group ?? page.label}
             </span>
             <nav aria-label="Fil d'Ariane" class="hidden min-w-0 flex-1 text-sm text-mp-text-muted sm:block">
-                <ol class="flex min-w-0 items-center gap-1.5">
+                {/* POURQUOI `mt-0` : les marges globales des listes (`base.css`) décalaient de 2 px les éléments après le premier. */}
+                <ol class="mt-0 flex min-w-0 items-center gap-1.5 *:mt-0">
                     {section && (
                         <li class="hidden items-center gap-1.5 md:flex">
                             <span class="whitespace-nowrap">{section.label}</span>
