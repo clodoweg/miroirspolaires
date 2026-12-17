@@ -146,7 +146,11 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ mode, action, trackingNumber: tracking }),
             });
-            const body = (await response.json().catch(() => ({}))) as { order?: ShopOrder; error?: string };
+            const body = (await response.json().catch(() => ({}))) as {
+                order?: ShopOrder;
+                emailSent?: boolean;
+                error?: string;
+            };
             if (!response.ok || !body.order) throw new Error(body.error ?? `HTTP ${response.status}`);
             const updated = body.order;
             setData((current) =>
@@ -154,7 +158,11 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                     ? { ...current, orders: current.orders.map((item) => (item.id === updated.id ? updated : item)) }
                     : current,
             );
-            toast.success(STATUS[updated.status].label);
+            toast.success(
+                body.emailSent
+                    ? `${STATUS[updated.status].label} · numéro de suivi envoyé à ${updated.customerEmail}`
+                    : STATUS[updated.status].label,
+            );
         } catch (error) {
             toast.error(String((error as Error).message ?? error), { title: 'Action impossible' });
         } finally {

@@ -4,7 +4,8 @@
  * Responsabilité : prévenir l'auteur d'une nouvelle demande de remise en main propre (avec le lien vers
  * `/admin/boutique`), envoyer à l'acheteur le code accepté, demander de confirmer une alerte de retour en stock
  * (`sendRestockConfirmationEmail`), annoncer le retour en stock aux personnes inscrites (`sendRestockEmails`), et
- * accuser réception d'une demande de rétractation (`sendWithdrawalAcknowledgement`, `notifyAuthorOfWithdrawal`).
+ * accuser réception d'une demande de rétractation (`sendWithdrawalAcknowledgement`, `notifyAuthorOfWithdrawal`), et
+ * donner à l'acheteur le numéro de suivi Mondial Relay de son colis (`sendShippingNotification`).
  * Aucun SDK : un seul `fetch` vers `api.resend.com`, côté serveur, donc hors CSP.
  *
  * Variables (serveur uniquement) :
@@ -19,7 +20,7 @@
  */
 import { UPSTREAM_TIMEOUT_MS } from '@/lib/api/http';
 import { BOOK_PAGE_PATH, SHOP_CONFIG } from '@/config/shop';
-import type { PaidOrderInput } from './inventory';
+import type { PaidOrderInput, ShopOrder } from './inventory';
 import type { PickupRequest } from './pickup-codes';
 import type { Withdrawal } from './withdrawals';
 import { escapeHtml } from '@/utils/html';
@@ -166,6 +167,71 @@ export async function sendPickupCodeToBuyer(request: PickupRequest, siteUrl: str
                 `Votre code : <strong style="font-size:1.25em;letter-spacing:0.1em">${escapeHtml(request.code)}</strong>`,
                 `Saisissez-le sur <a href="${escapeHtml(shopUrl)}">${escapeHtml(shopUrl)}</a> en choisissant « Remise en main propre ». Il sert à une seule commande et reste valable jusqu’au ${escapeHtml(expiry)}.`,
                 escapeHtml(lines[lines.length - 1]),
+            ]),
+        ].join('\n'),
+    });
+}
+
+const MONDIAL_RELAY_TRACKING_URL = 'https://www.mondialrelay.fr/suivi-de-colis/';
+
+/**
+ * Lien vers la page de suivi Mondial Relay, numéro et code postal du point relais déjà remplis.
+ *
+ * @param trackingNumber - Numéro d'expédition.
+ * @param relay - Point relais tel qu'enregistré (« Nom, adresse, 69002 Lyon »).
+ * @returns L'URL de suivi (sans code postal s'il n'est pas lisible dans `relay`).
+ */
+export function buildMondialRelayTrackingUrl(trackingNumber: string, relay: string): string {
+    const url = new URL(MONDIAL_RELAY_TRACKING_URL);
+    url.searchParams.set('numeroExpedition', trackingNumber);
+    // POURQUOI le dernier groupe de 5 chiffres : le code postal suit l'adresse, qui peut commencer par un numéro.
+    const postalCode = relay.match(/\b\d{5}\b/g)?.at(-1);
+    if (postalCode) url.searchParams.set('codePostal', postalCode);
+    return url.toString();
+}
+
+/**
+ * Annonce à l'acheteur que son livre est parti, avec le point relais, le numéro et le lien de suivi Mondial Relay.
+ *
+ * @param order - Commande point relais passée « Envoyée », avec son numéro de suivi.
+ * @returns `true` si Resend a accepté l'e-mail.
+ */
+export async function sendShippingNotification(order: ShopOrder): Promise<boolean> {
+    if (order.carrierType !== 'relay' || !order.trackingNumber || !order.customerEmail) return false;
+    const trackingUrl = buildMondialRelayTrackingUrl(order.trackingNumber, order.relay);
+    const relayLines = order.relay.split(/,\s*/).filter(Boolean);
+    const greeting = order.customerName ? `Bonjour ${order.customerName},` : 'Bonjour,';
+    const intro = `Votre exemplaire de ${SHOP_CONFIG.book.title} vient de partir. Il sera livré au point relais que vous avez choisi :`;
+    const pickup =
+        'Mondial Relay vous préviendra par e-mail ou SMS dès que le colis sera disponible. Pour le retirer, présentez une pièce d’identité au point relais.';
+    const question = 'Une question ? Répondez simplement à cet e-mail.';
+    return sendEmail({
+        to: order.customerEmail,
+        replyTo: readEnv('SHOP_NOTIFY_EMAIL'),
+        subject: 'Votre livre est en route · Miroirs Polaires',
+        text: [
+            greeting,
+            intro,
+            relayLines.join('\n'),
+            `Numéro de suivi : ${order.trackingNumber}`,
+            `Suivre le colis sur Mondial Relay : ${trackingUrl}`,
+            pickup,
+            question,
+        ].join('\n\n'),
+        html: [
+            paragraphs([
+                escapeHtml(greeting),
+                `Votre exemplaire de <strong>${escapeHtml(SHOP_CONFIG.book.title)}</strong> vient de partir. Il sera livré au point relais que vous avez choisi :`,
+            ]),
+            `<div style="margin:1.5em 0;padding:12px 16px;border-left:4px solid #D4B483;background:#FAF6EE;border-radius:4px">
+<p style="margin:0 0 6px;font-size:0.8em;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#8A6D3B">Votre point relais</p>
+<p style="margin:0">${relayLines.map(escapeHtml).join('<br>')}</p>
+</div>`,
+            paragraphs([
+                `Numéro de suivi : <strong style="font-size:1.25em;letter-spacing:0.1em">${escapeHtml(order.trackingNumber)}</strong>`,
+                `<a href="${escapeHtml(trackingUrl)}">Suivre le colis sur Mondial Relay</a>`,
+                escapeHtml(pickup),
+                escapeHtml(question),
             ]),
         ].join('\n'),
     });

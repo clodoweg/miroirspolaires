@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { listOrders, updateOrder, resolveShopDatabase } = vi.hoisted(() => ({
+const { listOrders, getOrder, updateOrder, resolveShopDatabase, sendShippingNotification } = vi.hoisted(() => ({
     listOrders: vi.fn(),
+    getOrder: vi.fn(),
     updateOrder: vi.fn(),
+    sendShippingNotification: vi.fn(),
     resolveShopDatabase: vi.fn(),
 }));
 
 vi.mock('@/lib/shop/inventory', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/shop/inventory')>()),
     listOrders,
+    getOrder,
     updateOrder,
 }));
 vi.mock('@/lib/shop/shop-database', () => ({ resolveShopDatabase }));
+vi.mock('@/lib/shop/pickup-mailer', () => ({ sendShippingNotification }));
 
 import { GET } from './index';
 import { POST } from './[id]';
@@ -37,7 +41,10 @@ function post(body: unknown, id = ID) {
 describe('API admin des commandes', () => {
     beforeEach(() => {
         listOrders.mockReset();
+        getOrder.mockReset();
         updateOrder.mockReset();
+        sendShippingNotification.mockReset();
+        sendShippingNotification.mockResolvedValue(true);
         resolveShopDatabase.mockReset();
         resolveShopDatabase.mockResolvedValue({});
         vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -78,6 +85,18 @@ describe('API admin des commandes', () => {
         updateOrder.mockResolvedValue(null);
         expect((await post({ action: 'hand' })).status).toBe(409);
         expect(updateOrder).toHaveBeenLastCalledWith('live', ID, 'hand', expect.anything(), expect.any(Date));
+    });
+
+    it('envoie le numéro de suivi au client la première fois seulement', async () => {
+        const shipped = { id: ID, status: 'shipped', trackingNumber: 'MR1' };
+        updateOrder.mockResolvedValue(shipped);
+        getOrder.mockResolvedValueOnce({ id: ID, status: 'to_ship', trackingNumber: '' });
+        expect((await (await post({ action: 'ship', trackingNumber: 'MR1' })).json()).emailSent).toBe(true);
+        expect(sendShippingNotification).toHaveBeenCalledWith(shipped);
+
+        getOrder.mockResolvedValueOnce({ id: ID, status: 'shipped', trackingNumber: 'MR0' });
+        expect((await (await post({ action: 'ship', trackingNumber: 'MR1' })).json()).emailSent).toBe(false);
+        expect(sendShippingNotification).toHaveBeenCalledTimes(1);
     });
 
     it.each([
