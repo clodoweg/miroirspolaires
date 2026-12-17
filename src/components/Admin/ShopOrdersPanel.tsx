@@ -2,7 +2,7 @@
  * Commandes de la boutique (`/admin/boutique/commandes`).
  *
  * Responsabilité : lister les commandes payées (`GET /api/admin/shop/orders`), enregistrées automatiquement au
- * paiement, les filtrer (à traiter, précommandes, terminées) dans un tableau, et les faire avancer depuis le tiroir de
+ * paiement, les filtrer (à traiter, précommandes, terminées, puis par livraison et par statut) et les trier dans un tableau, et les faire avancer depuis le tiroir de
  * détail : point relais envoyé avec son numéro de suivi, remise en main propre faite, annulation
  * (`POST /api/admin/shop/orders/:id`). Une commande visée par une demande de rétractation (`/boutique/retractation`)
  * porte un badge daté.
@@ -18,7 +18,7 @@ import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import Drawer from './ui/Drawer';
 import EffectHint from './ui/EffectHint';
-import FilterTabs from './ui/FilterTabs';
+import FilterBar, { FilterSelect } from './ui/FilterBar';
 import StatTile from './ui/StatTile';
 import StatusBadge, { type StatusTone } from './ui/StatusBadge';
 import {
@@ -33,6 +33,8 @@ import type { OrderAction, OrderStatus, ShopOrder } from '@/lib/shop/inventory';
 import type { ShopMode } from '@/lib/shop/shop-mode';
 
 type Filter = 'todo' | 'preorders' | 'done' | 'all';
+type CarrierFilter = ShopOrder['carrierType'] | 'all';
+type StatusFilter = OrderStatus | 'all';
 
 interface OrdersResponse {
     mode: ShopMode;
@@ -46,6 +48,9 @@ const STATUS: Record<OrderStatus, { label: string; tone: StatusTone }> = {
     handed: { label: 'Remise', tone: 'success' },
     cancelled: { label: 'Annulée', tone: 'muted' },
 };
+
+// POURQUOI cet ordre de tri : celui du travail (à faire d'abord, puis fait, puis annulé), pas l'alphabet des libellés.
+const STATUS_ORDER: OrderStatus[] = ['to_ship', 'to_hand', 'shipped', 'handed', 'cancelled'];
 
 const isOpen = (order: ShopOrder) => order.status === 'to_ship' || order.status === 'to_hand';
 
@@ -91,6 +96,8 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
     const [data, setData] = useState<OrdersResponse | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [filter, setFilter] = useState<Filter>('todo');
+    const [carrierFilter, setCarrierFilter] = useState<CarrierFilter>('all');
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [isBusy, setIsBusy] = useState(false);
     const [tracking, setTracking] = useState('');
@@ -117,8 +124,14 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
     useAutoRefresh(() => fetchOrders(mode).then(apply));
 
     const orders = useMemo(() => data?.orders ?? [], [data]);
-    const visible = orders.filter(FILTERS[filter]);
+    const narrowed = orders.filter(
+        (order) =>
+            (carrierFilter === 'all' || order.carrierType === carrierFilter) &&
+            (statusFilter === 'all' || order.status === statusFilter),
+    );
+    const visible = narrowed.filter(FILTERS[filter]);
     const count = (key: Filter) => orders.filter(FILTERS[key]).length;
+    const tabCount = (key: Filter) => narrowed.filter(FILTERS[key]).length;
     const selected = orders.find((order) => order.id === selectedId) ?? null;
     const revenue = orders
         .filter((order) => order.status !== 'cancelled')
@@ -178,10 +191,11 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
             sortValue: customerLabel,
             className: 'max-w-56 truncate',
         },
-        { id: 'carrier', header: 'Livraison', cell: carrierLabel },
+        { id: 'carrier', header: 'Livraison', cell: carrierLabel, sortValue: carrierLabel },
         {
             id: 'status',
             header: 'Statut',
+            sortValue: (order) => STATUS_ORDER.indexOf(order.status),
             cell: (order) => (
                 <span className="flex flex-wrap gap-1.5">
                     <StatusBadge tone={STATUS[order.status].tone}>{STATUS[order.status].label}</StatusBadge>
@@ -231,17 +245,43 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                 </section>
             )}
 
-            <FilterTabs<Filter>
-                label="Filtrer les commandes"
-                value={filter}
-                onChange={setFilter}
-                tabs={[
-                    { value: 'todo', label: 'À traiter', count: count('todo') },
-                    { value: 'preorders', label: 'Précommandes', count: count('preorders') },
-                    { value: 'done', label: 'Terminées', count: count('done') },
-                    { value: 'all', label: 'Toutes', count: count('all') },
-                ]}
-            />
+            <FilterBar<Filter>
+                tabs={{
+                    label: 'Filtrer les commandes',
+                    value: filter,
+                    onChange: setFilter,
+                    tabs: [
+                        { value: 'todo', label: 'À traiter', count: tabCount('todo') },
+                        { value: 'preorders', label: 'Précommandes', count: tabCount('preorders') },
+                        { value: 'done', label: 'Terminées', count: tabCount('done') },
+                        { value: 'all', label: 'Toutes', count: tabCount('all') },
+                    ],
+                }}
+            >
+                <FilterSelect
+                    label="Livraison"
+                    value={carrierFilter}
+                    onChange={(value) => setCarrierFilter(value as CarrierFilter)}
+                    options={[
+                        { value: 'all', label: 'Toutes les livraisons' },
+                        { value: 'relay', label: 'Point relais' },
+                        { value: 'pickup', label: 'Main propre' },
+                    ]}
+                />
+                <FilterSelect
+                    label="Statut"
+                    value={statusFilter}
+                    onChange={(value) => {
+                        setStatusFilter(value as StatusFilter);
+                        // POURQUOI : un statut précis (« Envoyée ») croise mal l'onglet « À traiter » et viderait la liste.
+                        if (value !== 'all') setFilter('all');
+                    }}
+                    options={[
+                        { value: 'all', label: 'Tous les statuts' },
+                        ...STATUS_ORDER.map((status) => ({ value: status, label: STATUS[status].label })),
+                    ]}
+                />
+            </FilterBar>
 
             {!data && !loadError ? (
                 <p className="text-sm text-mp-text-muted">Chargement…</p>
@@ -255,7 +295,7 @@ function ShopOrdersInner({ children }: { children?: ReactNode }) {
                         onRowSelect={openOrder}
                         selectedId={selectedId}
                         rowLabel={(order) => `Ouvrir la commande de ${customerLabel(order)}`}
-                        empty="Aucune commande dans cet onglet."
+                        empty="Aucune commande pour ces filtres."
                     />
                 )
             )}
