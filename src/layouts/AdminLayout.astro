@@ -10,9 +10,13 @@
  * dans le mode courant.
  *
  * Usage :
- *   <AdminLayout active="blog" title="Admin · Blog" description="...">
+ *   <AdminLayout active="blog">
  *     <BlogEditor client:only="react" />
  *   </AdminLayout>
+ *
+ * Le titre de l'onglet du navigateur et la description viennent du registre, comme le menu et l'en-tête de page.
+ * POURQUOI : écrits à la main dans chaque page, ils avaient fini par nommer la même page autrement que le menu
+ * (« Diffusion » pour Newsletter, « Audience » pour Statistiques…).
  *
  * L'en-tête de page (`PageHeader`) est rendu par chaque page ou son panneau ; une page indisponible dans le mode
  * courant garde le sien, suivi de l'explication.
@@ -37,18 +41,17 @@ import { getShopMode, isStripeConfigured } from "@/lib/shop/shop-mode";
 import {
     getAdminGroupTabs,
     getAdminPage,
+    getAdminPageTitle,
     getAdminSectionOf,
     isAdminPageAvailable,
     type AdminPageId,
 } from "@/config/admin-sections";
 
 interface Props {
-    title: string;
-    description: string;
     active?: AdminPageId;
 }
 
-const { title, description, active = "dashboard" } = Astro.props;
+const { active = "dashboard" } = Astro.props;
 
 const adminAccess = Astro.locals.adminAccess;
 const remoteSession = adminAccess?.mode === "remote" ? adminAccess.session : null;
@@ -56,6 +59,7 @@ const mode = remoteSession ? "remote" : "local";
 const contentBranch = remoteSession ? getRemoteAdminConfig().contentBranch : null;
 
 const page = getAdminPage(active);
+const title = `Admin · ${getAdminPageTitle(page)}`;
 const section = getAdminSectionOf(active);
 const tabs = getAdminGroupTabs(active);
 const paletteItems = buildPalettePageItems(mode);
@@ -87,7 +91,7 @@ const searchButtonClass =
 
 <BaseLayout
     title={title}
-    description={description}
+    description={page.description}
     hideNavbar
     hideBreadcrumb
     hideFooter

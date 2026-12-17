@@ -11,6 +11,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Astrophotos" description="Catalogue et complétude des astrophotos." active="astrophotos">
+<AdminLayout active="astrophotos">
     <AstroPhotosPanel client:only="react" remote={!isLocal} />
 </AdminLayout>

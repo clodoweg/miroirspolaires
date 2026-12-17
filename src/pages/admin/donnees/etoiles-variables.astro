@@ -11,10 +11,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Étoiles variables"
-    description="Étoiles variables : statistiques et mise à jour."
-    active="db-variable-stars"
->
+<AdminLayout active="db-variable-stars">
     <DatabasePanel client:only="react" view="variableStars" remote={!isLocal} />
 </AdminLayout>

@@ -21,11 +21,7 @@ const isLocal = isLocalAdmin(Astro.locals);
 const isTestMode = readAdminShopMode(null, Astro.cookies) === "test";
 ---
 
-<AdminLayout
-    title="Admin · Commandes"
-    description="Commandes de la boutique (Turso) : envois, remises en main propre, précommandes."
-    active="shop-orders"
->
+<AdminLayout active="shop-orders">
     <ShopOrdersPanel client:only="react">
         <AdminHelp>
             <h3>D'où viennent les commandes</h3>

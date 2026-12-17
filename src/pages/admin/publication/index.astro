@@ -18,7 +18,7 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Mise en production" description="Publier dev sur le site public." active="publication">
+<AdminLayout active="publication">
     {isLocal ? (
         <>
             <div class="mb-6">

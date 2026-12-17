@@ -1,6 +1,6 @@
 /**
  * Cartes à graphiques du tableau de bord de l'admin : chiffres clés, Boutique, Astrophotos, Audience, Qualité,
- * Publications, Lettre d'information et Système.
+ * Publications, Newsletter et Système.
  *
  * Responsabilité : afficher pour la période choisie ce que renvoie `/api/admin/dashboard/metrics`
  * (`src/lib/admin/dashboard-metrics.ts`). Chaque carte porte la teinte de son domaine (pastille du titre, séries) ;
@@ -451,10 +451,10 @@ export function AudienceCard({
     return (
         <DomainCard
             domain="audience"
-            title="Audience"
+            title="Statistiques"
             titleId="carte-audience"
             href="/admin/audience"
-            hrefLabel="Statistiques complètes"
+            hrefLabel="Détail"
             error={error}
         >
             {!metrics ? (
@@ -799,7 +799,7 @@ export function PublicationsCard({
     );
 }
 
-/** Carte Lettre d'information : abonnés actifs dans le temps, nouveaux, désinscrits et diffusions. */
+/** Carte Newsletter : abonnés actifs dans le temps, nouveaux, désinscrits et diffusions. */
 export function NewsletterCard({
     metrics,
     unit,
@@ -812,10 +812,10 @@ export function NewsletterCard({
     return (
         <DomainCard
             domain="newsletter"
-            title="Lettre d’information"
+            title="Newsletter"
             titleId="carte-lettre"
             href="/admin/publication/diffusion"
-            hrefLabel="Diffusion"
+            hrefLabel="Détail"
             error={error}
         >
             {!metrics ? (

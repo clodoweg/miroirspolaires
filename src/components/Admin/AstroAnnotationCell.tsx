@@ -5,6 +5,7 @@
  * AstroBin reconstruit en local), quand il a été écrit, combien d'objets il annote, et si le dernier passage du
  * script d'annotation a échoué ou ignoré la photo. Le détail complet est dans l'infobulle.
  */
+import { pluralize } from '@/lib/admin/formats';
 import { AlertCircle } from 'lucide-react';
 import {
     ANNOTATION_KIND_LABELS,
@@ -56,7 +57,7 @@ export default function AstroAnnotationCell({
         kind ? `Origine : ${ANNOTATION_KIND_LABELS[kind]}` : 'Aucun calque en ligne',
         annotation?.updatedAt && `Fichier écrit le ${formatAnnotationDate(annotation.updatedAt)}`,
         annotation?.generatedAt && `Calque généré le ${formatAnnotationDate(annotation.generatedAt)}`,
-        annotation?.objectCount !== undefined && `${annotation.objectCount} objet(s) annoté(s)`,
+        annotation?.objectCount !== undefined && pluralize(annotation.objectCount, 'objet annoté', 'objets annotés'),
         annotation?.wcsSource && `Astrométrie : ${WCS_LABELS[annotation.wcsSource]}`,
         annotationRun && `Dernier passage : ${describeAnnotationRun(annotationRun)}`,
         annotationRunCount && annotationRunCount > 1 && `${annotationRunCount} passages enregistrés`,

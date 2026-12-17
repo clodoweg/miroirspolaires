@@ -16,11 +16,7 @@ if (!isAdminGranted(Astro.locals)) {
 }
 ---
 
-<AdminLayout
-    title="Admin · Pages du site"
-    description="Titre et description des pages génériques du site."
-    active="pages"
->
+<AdminLayout active="pages">
     <PageSeoPanel client:only="react">
         <AdminHelp>
             <ul>

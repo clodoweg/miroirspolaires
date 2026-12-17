@@ -11,6 +11,6 @@ if (!isAdminGranted(Astro.locals)) {
 const remote = !isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Vidéos" description="Vidéos YouTube : fiche, texte et vignette." active="videos">
+<AdminLayout active="videos">
     <VideosPanel client:only="react" remote={remote} />
 </AdminLayout>

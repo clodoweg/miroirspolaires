@@ -12,11 +12,7 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Base de données"
-    description="Base de données : statistiques et mise à jour."
-    active="database"
->
+<AdminLayout active="database">
     <DatabasePanel client:only="react" view="overview" remote={!isLocal} />
     {
         // POURQUOI : ces pages du site sont générées au build ; une mise à jour Turso exige un redéploiement.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pluralize } from '@/lib/admin/formats';
 import { LayoutGrid, List, Settings } from 'lucide-react';
 import { getLocalImageDimensions } from '@/utils/imageService';
 import EditorHeader from './editor/EditorHeader';
@@ -584,7 +585,9 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
             return [];
         }
         await loadImages(year, slug);
-        toast.success(`${data.saved.length} image(s) uploadée(s). Sauvegarde pour persister la galerie.`);
+        toast.success(
+            `${pluralize(data.saved.length, 'image envoyée', 'images envoyées')}. Sauvegarde pour persister la galerie.`,
+        );
         const hadCover = !!fm.image;
         setFm((prev) => {
             const next = { ...prev };

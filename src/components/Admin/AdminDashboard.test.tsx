@@ -178,7 +178,7 @@ describe('AdminDashboard', () => {
         expect(displayOrder('À faire')).toBe(3);
 
         expect(screen.getByRole('region', { name: 'Système' })).toHaveTextContent('sauvegardes : panne');
-        expect(screen.getByRole('region', { name: 'Audience' })).toHaveTextContent('UMAMI_API_KEY');
+        expect(screen.getByRole('region', { name: 'Statistiques' })).toHaveTextContent('UMAMI_API_KEY');
     });
 
     it('replie et déplace un bloc, et garde la disposition pour la visite suivante', async () => {

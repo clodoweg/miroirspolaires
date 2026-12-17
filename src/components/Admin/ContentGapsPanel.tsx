@@ -8,6 +8,7 @@
  * POURQUOI rien n'est généré ici : sans le récit, un modèle se trompe de lieu ou de sujet ; ces textes s'écrivent
  * dans Claude Code (`/generate-alts`, `/generate-seo`).
  */
+import { pluralize } from '@/lib/admin/formats';
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
@@ -30,9 +31,9 @@ export function describeGaps({
 }: Pick<ContentGaps, 'missingAltCount' | 'missingSeo'>): string {
     const parts = [];
     if (missingSeo.length > 0) {
-        parts.push(`${missingSeo.length} description${missingSeo.length > 1 ? 's' : ''} SEO manquante(s)`);
+        parts.push(pluralize(missingSeo.length, 'description SEO manquante', 'descriptions SEO manquantes'));
     }
-    if (missingAltCount > 0) parts.push(`${missingAltCount} image(s) sans alt`);
+    if (missingAltCount > 0) parts.push(`${pluralize(missingAltCount, 'image')} sans alt`);
     return parts.join(' et ');
 }
 

@@ -149,7 +149,7 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
         const quantity = Number(form.quantity);
         const label = FORM_KINDS.find((kind) => kind.value === form.kind)?.label ?? form.kind;
         const accepted = await confirm({
-            title: `${label} : ${quantity > 0 && form.kind === 'adjustment' ? '+' : ''}${quantity} exemplaire(s) ?`,
+            title: `${label} : ${quantity > 0 && form.kind === 'adjustment' ? '+' : ''}${pluralize(quantity, 'exemplaire')} ?`,
             message:
                 mode === 'live'
                     ? 'Le stock réel change aussitôt sur le site public.'

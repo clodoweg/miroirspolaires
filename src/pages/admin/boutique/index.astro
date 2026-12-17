@@ -15,11 +15,7 @@ if (!isAdminGranted(Astro.locals)) {
 }
 ---
 
-<AdminLayout
-    title="Admin · Remises en main propre"
-    description="Demandes de remise en main propre du livre."
-    active="shop-pickup"
->
+<AdminLayout active="shop-pickup">
     <PickupRequestsPanel client:only="react">
         <AdminHelp>
             <h3>Le parcours</h3>

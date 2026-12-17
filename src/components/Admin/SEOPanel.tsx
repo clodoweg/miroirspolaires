@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Play } from 'lucide-react';
-import { formatInteger } from '@/lib/admin/formats';
+import { formatInteger, pluralize } from '@/lib/admin/formats';
 import AdminProviders from './AdminProviders';
 import ClaudeCodeNotice from './ClaudeCodeNotice';
 import PageHeader from './PageHeader';
@@ -386,7 +386,11 @@ function SEOPanelInner({ scope, remote }: { scope: SeoScope; remote: boolean }) 
 
             {SCOPE_COMMANDS[scope].length > 0 && generatableMissingCount > 0 && (
                 <ClaudeCodeNotice
-                    message={`${generatableMissingCount} description(s) SEO manquante(s)`}
+                    message={pluralize(
+                        generatableMissingCount,
+                        'description SEO manquante',
+                        'descriptions SEO manquantes',
+                    )}
                     commands={SCOPE_COMMANDS[scope]}
                 />
             )}

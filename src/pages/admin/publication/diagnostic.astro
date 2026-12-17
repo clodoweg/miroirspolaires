@@ -38,7 +38,7 @@ const r2: R2Diagnostic | null = isRemote ? await diagnoseR2Access() : null;
 const configuration = collectConfigurationStatus();
 ---
 
-<AdminLayout title="Admin · Diagnostic" description="Configuration et accès de l'admin." active="diagnostic">
+<AdminLayout active="diagnostic">
     <div class="mb-6">
         <PageHeader page="diagnostic" />
     </div>

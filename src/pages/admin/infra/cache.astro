@@ -12,10 +12,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Cache CDN & Worker"
-    description="Supervision de l'état de santé du Cloudflare Worker CDN, préchauffage du cache Edge et purge globale du stockage."
-    active="cache"
->
+<AdminLayout active="cache">
     <CachePanel client:only="react" remote={!isLocal} />
 </AdminLayout>

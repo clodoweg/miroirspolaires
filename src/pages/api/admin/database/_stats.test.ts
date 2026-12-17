@@ -93,6 +93,19 @@ describe('GET /api/admin/database/stats', () => {
         expect(execute).not.toHaveBeenCalled();
     });
 
+    it('répond 503 sans Turso configuré, au lieu de planter', async () => {
+        vi.doMock('@/lib/db', () => {
+            throw new Error("La variable d'environnement TURSO_DATABASE_URL n'est pas définie.");
+        });
+        try {
+            const response = await callGet();
+            expect(response.status).toBe(503);
+            expect((await response.json()).error).toBe('Turso n’est pas configuré sur ce déploiement.');
+        } finally {
+            vi.doMock('@/lib/db', () => ({ db: { execute } }));
+        }
+    });
+
     it('agrège exoplanètes, comètes et astéroïdes avec les métadonnées de synchronisation', async () => {
         metadataRows = [
             { key: 'exoplanets_last_sync', value: '2026-10-01T00:00:00.000Z' },

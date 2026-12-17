@@ -15,10 +15,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Sauvegardes"
-    description="Sauvegardes de la base Turso dans le bucket R2 privé : état, liste et lancement."
-    active="backups"
->
+<AdminLayout active="backups">
     <BackupsPanel client:only="react" remote={!isLocal} />
 </AdminLayout>

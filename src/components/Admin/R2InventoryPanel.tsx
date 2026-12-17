@@ -8,6 +8,7 @@
  * WARNING: destructif. La suppression touche le bucket de production ; le serveur refuse toute clé qui n'est pas
  * un orphelin au moment de la demande.
  */
+import { pluralize } from '@/lib/admin/formats';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Trash2 } from 'lucide-react';
 import { formatBytes } from '@/lib/admin/format-bytes';
@@ -97,7 +98,7 @@ function R2InventoryPanelInner({ local, notices }: { local: boolean; notices?: R
     const deleteSelected = async () => {
         const keys = [...selected];
         const accepted = await confirm({
-            title: `Supprimer ${keys.length} fichier(s) de R2 ?`,
+            title: `Supprimer ${pluralize(keys.length, 'fichier')} de R2 ?`,
             message:
                 'Suppression définitive dans le bucket de production. Le serveur vérifie de nouveau que ce sont bien des orphelins.',
             tone: 'danger',
@@ -113,7 +114,9 @@ function R2InventoryPanelInner({ local, notices }: { local: boolean; notices?: R
             });
             const body = (await response.json().catch(() => ({}))) as { deleted?: string[]; error?: string };
             if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
-            toast.success(`${body.deleted?.length ?? 0} fichier(s) supprimé(s).`, { title: 'Orphelins supprimés' });
+            toast.success(`${pluralize(body.deleted?.length ?? 0, 'fichier supprimé', 'fichiers supprimés')}.`, {
+                title: 'Orphelins supprimés',
+            });
             reload();
         } catch (deleteError) {
             toast.error(String((deleteError as Error).message ?? deleteError), { title: 'Suppression impossible' });

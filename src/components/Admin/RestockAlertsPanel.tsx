@@ -115,13 +115,13 @@ function RestockAlertsInner({ children }: { children?: ReactNode }) {
         if (!result) return;
         if (result.failed) {
             toast.error(
-                `${formatInteger(result.sent ?? 0)} prévenue(s), ${formatInteger(result.failed)} en échec (adresses gardées).`,
+                `${pluralize(result.sent ?? 0, 'prévenue', 'prévenues')}, ${formatInteger(result.failed)} en échec (adresses gardées).`,
                 {
                     title: 'Envoi partiel',
                 },
             );
         } else {
-            toast.success(`${result.sent ?? 0} personne(s) prévenue(s).`);
+            toast.success(`${pluralize(result.sent ?? 0, 'personne prévenue', 'personnes prévenues')}.`);
         }
     };
 

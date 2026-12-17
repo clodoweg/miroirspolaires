@@ -11,6 +11,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isWritable = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Blog" description="Édition des articles de blog." active="blog">
+<AdminLayout active="blog">
     <BlogEditor client:only="react" remote={!isWritable} />
 </AdminLayout>

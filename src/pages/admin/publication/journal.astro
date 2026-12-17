@@ -20,7 +20,7 @@ const journal: { entries: AuditEntry[]; error?: string } = isLocalAdmin(Astro.lo
     : await listAdminActions(200);
 ---
 
-<AdminLayout title="Admin · Journal" description="Écritures faites depuis l'admin distant." active="journal">
+<AdminLayout active="journal">
     <div class="mb-6">
         <PageHeader page="journal" />
     </div>

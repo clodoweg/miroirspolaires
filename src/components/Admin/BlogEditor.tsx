@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pluralize } from '@/lib/admin/formats';
 import { ChevronDown, ChevronRight, Settings } from 'lucide-react';
 import EditorHeader from './editor/EditorHeader';
 import { adminButtonClasses } from './ui/AdminButton';
@@ -577,7 +578,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
             setUploadSlug(slug);
         }
         await loadImages(targetYear, targetSlug);
-        toast.success(`${data.saved.length} image(s) uploadée(s).`);
+        toast.success(`${pluralize(data.saved.length, 'image envoyée', 'images envoyées')}.`);
         if (!fm.image && data.saved[0]) {
             setFm({ ...fm, image: data.saved[0].path });
             markDirty();
@@ -622,8 +623,8 @@ function BlogEditorInner({ remote = false }: EditorProps) {
             await loadImages(targetYear, targetSlug);
             toast.success(
                 is360
-                    ? `${data.saved.length} photo(s) 360° ajoutée(s) en pleine résolution.`
-                    : `${data.saved.length} image(s) uploadée(s).`,
+                    ? `${pluralize(data.saved.length, 'photo 360° ajoutée', 'photos 360° ajoutées')} en pleine résolution.`
+                    : `${pluralize(data.saved.length, 'image envoyée', 'images envoyées')}.`,
             );
             return data.saved;
         } catch (e) {
@@ -796,7 +797,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
         }
 
         const ok = await confirm({
-            title: `Purger ${unused.length} image(s) inutilisée(s) ?`,
+            title: `Purger ${pluralize(unused.length, 'image inutilisée', 'images inutilisées')} ?`,
             message: (
                 <div className="space-y-2">
                     <p>Suppression définitive en local + sur Cloudflare R2.</p>
@@ -828,7 +829,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
             }
             await syncR2(targetYear, targetSlug);
             await loadImages(targetYear, targetSlug);
-            toast.success(`${unused.length} image(s) supprimée(s).`);
+            toast.success(`${pluralize(unused.length, 'image supprimée', 'images supprimées')}.`);
         } catch (e) {
             toast.error((e as Error).message ?? String(e), { title: 'Échec purge' });
         } finally {
