@@ -1,9 +1,10 @@
 /**
  * Panneau « SEO des pages » (`/admin/pages`).
  *
- * Responsabilité : afficher le titre et la description `<meta>` de chaque page générique
- * (`GET /api/admin/page-seo`), avec un aperçu du résultat Google et les longueurs conseillées, et enregistrer une
- * modification page par page (`PUT`, contrôle de révision : 409 si le fichier a changé ailleurs).
+ * Responsabilité : lister les pages génériques (`GET /api/admin/page-seo`) avec l'état de leurs longueurs, et ouvrir
+ * chacune dans un tiroir (titre, description `<meta>`, aperçu du résultat Google) pour enregistrer une modification
+ * page par page (`PUT`, contrôle de révision : 409 si le fichier a changé ailleurs).
+ * POURQUOI une liste : une carte-formulaire par page faisait une page de plusieurs écrans, sans vue d'ensemble.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
@@ -11,6 +12,9 @@ import PageHeader from './PageHeader';
 import { useToast } from './Toast';
 import AdminButton from './ui/AdminButton';
 import Callout from './ui/Callout';
+import DataTable, { type DataTableColumn } from './ui/DataTable';
+import Drawer from './ui/Drawer';
+import StatusBadge from './ui/StatusBadge';
 import {
     PAGE_SEO_LIMITS,
     PAGE_SEO_MAX_LENGTH,
@@ -53,6 +57,66 @@ export function describeLengthIssue(kind: 'title' | 'description', length: numbe
     return null;
 }
 
+/** Problèmes de longueur du titre et de la description enregistrés d'une page. */
+function listLengthIssues(page: AdminPageSeo): string[] {
+    return [
+        describeLengthIssue('title', page.documentTitle.length),
+        describeLengthIssue('description', page.description.trim().length),
+    ].filter((issue): issue is string => issue !== null);
+}
+
+const COLUMNS: DataTableColumn<AdminPageSeo>[] = [
+    {
+        id: 'page',
+        header: 'Page',
+        sortValue: (page) => page.label,
+        cell: (page) => (
+            <div className="min-w-0">
+                <div className="truncate text-mp-text-heading">{page.label}</div>
+                <div className="truncate font-mono text-xs text-mp-text-muted">{page.path}</div>
+            </div>
+        ),
+    },
+    {
+        id: 'title',
+        header: 'Titre',
+        className: 'hidden max-w-xs truncate md:table-cell',
+        cell: (page) => <span className="text-mp-text-body">{page.documentTitle}</span>,
+    },
+    {
+        id: 'lengths',
+        header: 'Longueurs',
+        className: 'w-32',
+        sortValue: (page) => listLengthIssues(page).length,
+        cell: (page) => {
+            const issues = listLengthIssues(page);
+            return issues.length === 0 ? (
+                <StatusBadge tone="success">ok</StatusBadge>
+            ) : (
+                <StatusBadge tone="warning" title={issues.join(' ; ')}>
+                    à revoir
+                </StatusBadge>
+            );
+        },
+    },
+    {
+        id: 'source',
+        header: 'Valeurs',
+        className: 'w-32',
+        sortValue: (page) => (isCustomised(page) ? 1 : 0),
+        cell: (page) =>
+            isCustomised(page) ? (
+                <StatusBadge tone="neutral">modifiées</StatusBadge>
+            ) : (
+                <StatusBadge tone="muted">par défaut</StatusBadge>
+            ),
+    },
+];
+
+function isCustomised(page: AdminPageSeo): boolean {
+    return page.titleSource === 'admin' || page.descriptionSource === 'admin';
+}
+
 export default function PageSeoPanel({ children }: { children?: ReactNode }) {
     return (
         <AdminProviders>
@@ -65,6 +129,8 @@ function PageSeoContent({ children }: { children?: ReactNode }) {
     const toast = useToast();
     const [state, setState] = useState<PageSeoState | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [selectedPath, setSelectedPath] = useState<string | null>(null);
+    const selectedPage = state?.pages.find((page) => page.path === selectedPath) ?? null;
 
     const applyResult = useCallback((result: LoadResult) => {
         if ('error' in result) {
@@ -111,17 +177,41 @@ function PageSeoContent({ children }: { children?: ReactNode }) {
 
     return (
         <div className="flex flex-col gap-6">
-            {/* POURQUOI sans rechargement automatique : chaque carte est un formulaire, le relire effacerait la saisie. */}
+            {/* POURQUOI sans rechargement automatique : le tiroir est un formulaire, le relire effacerait la saisie. */}
             <PageHeader page="pages" help={children} />
             {loadError && (
                 <Callout tone="danger" title="Chargement impossible">
                     {loadError}
                 </Callout>
             )}
-            {!state && !loadError && <p className="text-sm text-mp-text-muted">Chargement…</p>}
-            {state?.pages.map((page) => (
-                <PageSeoCard key={`${page.path}:${state.revision}`} page={page} onSave={save} />
-            ))}
+            {!loadError && (
+                <DataTable
+                    caption="Pages du site"
+                    columns={COLUMNS}
+                    rows={state?.pages ?? []}
+                    getRowId={(page) => page.path}
+                    onRowSelect={(page) => setSelectedPath(page.path)}
+                    selectedId={selectedPath}
+                    rowLabel={(page) => `Modifier le SEO de ${page.label}`}
+                    empty={state ? 'Aucune page.' : 'Chargement…'}
+                />
+            )}
+            <Drawer
+                open={selectedPage !== null}
+                onClose={() => setSelectedPath(null)}
+                title={selectedPage?.label ?? ''}
+                subtitle={
+                    selectedPage && (
+                        <a href={selectedPage.path} className="font-mono text-xs text-mp-accent-strong hover:underline">
+                            {selectedPage.path}
+                        </a>
+                    )
+                }
+            >
+                {selectedPage && state && (
+                    <PageSeoForm key={`${selectedPage.path}:${state.revision}`} page={selectedPage} onSave={save} />
+                )}
+            </Drawer>
         </div>
     );
 }
@@ -135,7 +225,7 @@ function LengthHint({ kind, length }: { kind: 'title' | 'description'; length: n
     );
 }
 
-function PageSeoCard({
+function PageSeoForm({
     page,
     onSave,
 }: {
@@ -146,7 +236,6 @@ function PageSeoCard({
     const [description, setDescription] = useState(page.description);
     const [busy, setBusy] = useState(false);
     const isDirty = title !== page.title || description !== page.description;
-    const isCustomised = page.titleSource === 'admin' || page.descriptionSource === 'admin';
     const documentTitle = formatDocumentTitle(title.trim() || page.defaultTitle);
 
     const submit = async (nextTitle: string, nextDescription: string) => {
@@ -156,14 +245,7 @@ function PageSeoCard({
     };
 
     return (
-        <section className="flex flex-col gap-3 rounded-lg border border-mp-border bg-mp-bg-secondary p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-sans text-base font-semibold text-mp-text-heading">{page.label}</h2>
-                <a href={page.path} className="font-mono text-xs text-mp-accent-strong hover:underline">
-                    {page.path}
-                </a>
-            </div>
-
+        <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1 text-sm text-mp-text-secondary">
                 <span className="flex flex-wrap items-center justify-between gap-2">
                     <span>
@@ -209,12 +291,12 @@ function PageSeoCard({
                 <AdminButton disabled={busy || !isDirty} onClick={() => void submit(title, description)}>
                     Enregistrer
                 </AdminButton>
-                {isCustomised && (
+                {isCustomised(page) && (
                     <AdminButton variant="ghost" disabled={busy} onClick={() => void submit('', '')}>
                         Revenir aux valeurs par défaut
                     </AdminButton>
                 )}
             </div>
-        </section>
+        </div>
     );
 }

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
     ADMIN_PAGES,
     ADMIN_SECTIONS,
+    ADMIN_TOP_PAGES,
     getAdminGroupTabs,
     getAdminNavEntries,
     getAdminPage,
@@ -65,11 +66,12 @@ describe('registre des pages de l’admin', () => {
         }
     });
 
-    it('rattache chaque page à une section, sauf le tableau de bord', () => {
+    it('rattache chaque page à une section, sauf le tableau de bord et la mise en production', () => {
         expect(getAdminSectionOf('dashboard')).toBeUndefined();
+        expect(getAdminSectionOf('publication')).toBeUndefined();
         expect(getAdminSectionOf('upstream')?.id).toBe('donnees');
         const sectioned = ADMIN_SECTIONS.flatMap((section) => section.pages).length;
-        expect(sectioned).toBe(ADMIN_PAGES.length - 1);
+        expect(sectioned).toBe(ADMIN_PAGES.length - ADMIN_TOP_PAGES.length);
     });
 
     it('lève une erreur pour un identifiant inconnu', () => {
@@ -87,7 +89,9 @@ describe('zones de l’admin', () => {
             'Système',
         ]);
         expect(getAdminSectionOf('newsletter')?.id).toBe('publications');
-        expect(getAdminSectionOf('publication')?.id).toBe('systeme');
+        expect(ADMIN_TOP_PAGES.map((page) => page.id)).toEqual(['dashboard', 'publication']);
+        expect(resolveLegacyAdminHref('/admin/publication/diffusion')).toBe('/admin/newsletter');
+        expect(resolveLegacyAdminHref('/admin/publication/diagnostic')).toBe('/admin/infra/diagnostic');
         expect(getAdminSectionOf('audience')?.id).toBe('qualite');
     });
 
@@ -99,7 +103,7 @@ describe('zones de l’admin', () => {
             ['Voyages', '/admin/voyages'],
             ['Vidéos', '/admin/videos'],
             ['Pages du site', '/admin/pages'],
-            ['Newsletter', '/admin/publication/diffusion'],
+            ['Newsletter', '/admin/newsletter'],
         ]);
     });
 

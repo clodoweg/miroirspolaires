@@ -80,7 +80,10 @@ function VideosPanelInner({ remote }: Props) {
     const [videos, setVideos] = useState<VideoListEntry[]>([]);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
-    const [selected, setSelected] = useState<string | null>(null);
+    // POURQUOI `?new=true` : l'action « Nouvelle vidéo » de la palette ⌘K ouvre directement le formulaire vide.
+    const [selected, setSelected] = useState<string | null>(() =>
+        new URLSearchParams(window.location.search).get('new') === 'true' ? NEW_VIDEO : null,
+    );
 
     const load = useCallback(async () => {
         setLoading(true);

@@ -30,14 +30,24 @@ describe('scorePaletteEntry', () => {
 
 describe('buildPalettePageItems', () => {
     it('propose chaque page du registre une seule fois, tableau de bord en tête', () => {
-        const items = buildPalettePageItems('local');
-        expect(items.map((item) => item.id).sort()).toEqual(ADMIN_PAGES.map((page) => page.id).sort());
-        expect(items[0]).toMatchObject({ id: 'dashboard', href: '/admin', available: true });
+        const pages = buildPalettePageItems('local').filter((item) => item.section !== 'Actions');
+        expect(pages.map((item) => item.id).sort()).toEqual(ADMIN_PAGES.map((page) => page.id).sort());
+        expect(pages[0]).toMatchObject({ id: 'dashboard', href: '/admin', available: true });
+    });
+
+    it('place en tête les créations, qui ouvrent la page cible sur un formulaire vide', () => {
+        const actions = buildPalettePageItems('local').filter((item) => item.section === 'Actions');
+        expect(actions.map((item) => item.href)).toEqual([
+            '/admin/blog?new=true',
+            '/admin/voyages?new=true',
+            '/admin/videos?new=true',
+        ]);
+        expect(buildPalettePageItems('local')[0]).toMatchObject({ label: 'Nouvel article', available: true });
     });
 
     it('grise en local les pages propres à l’admin distant, avec le badge « distant »', () => {
         const publication = buildPalettePageItems('local').find((item) => item.id === 'publication');
-        expect(publication).toMatchObject({ available: false, badge: 'distant', section: 'Système' });
+        expect(publication).toMatchObject({ available: false, badge: 'distant', section: 'Général' });
         const remote = buildPalettePageItems('remote').find((item) => item.id === 'publication');
         expect(remote).toMatchObject({ available: true, badge: undefined });
     });

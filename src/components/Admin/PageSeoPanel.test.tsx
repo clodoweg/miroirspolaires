@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PageSeoPanel, { describeLengthIssue } from './PageSeoPanel';
 
@@ -18,7 +18,7 @@ describe('describeLengthIssue', () => {
 });
 
 describe('PageSeoPanel', () => {
-    it('affiche chaque page avec son aperçu', async () => {
+    it('liste les pages et ouvre le formulaire avec son aperçu au clic', async () => {
         vi.stubGlobal(
             'fetch',
             vi.fn().mockResolvedValue({
@@ -43,7 +43,10 @@ describe('PageSeoPanel', () => {
             }),
         );
         render(<PageSeoPanel />);
-        expect(await screen.findByText('CGV | Miroirs Polaires')).toBeInTheDocument();
+        const row = await screen.findByRole('row', { name: 'Modifier le SEO de CGV' });
+        expect(screen.getByText('modifiées')).toBeInTheDocument();
+        fireEvent.click(row);
+        expect(screen.getAllByText('CGV | Miroirs Polaires').length).toBeGreaterThan(1);
         expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Revenir aux valeurs par défaut' })).toBeInTheDocument();
     });

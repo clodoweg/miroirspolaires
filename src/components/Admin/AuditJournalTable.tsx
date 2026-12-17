@@ -1,5 +1,5 @@
 /**
- * Tableau du journal de l'admin distant (`/admin/publication/journal`).
+ * Tableau du journal de l'admin distant (`/admin/infra/journal`).
  *
  * Responsabilité : afficher les dernières écritures (date, compte, action, résultat) avec le `DataTable` commun,
  * triable par colonne. Les entrées sont lues côté serveur (`listAdminActions`) et passées en props.
