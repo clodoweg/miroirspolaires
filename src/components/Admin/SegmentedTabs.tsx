@@ -53,7 +53,7 @@ export default function SegmentedTabs<T extends string>({
                         <span>{opt.label}</span>
                         {typeof opt.count === 'number' && (
                             <span
-                                className={`rounded-full px-1.5 py-px text-[10px] ${
+                                className={`rounded-full px-1.5 py-px text-xs ${
                                     isActive
                                         ? 'bg-mp-accent/25 text-mp-accent-strong'
                                         : 'bg-mp-border text-mp-text-muted'

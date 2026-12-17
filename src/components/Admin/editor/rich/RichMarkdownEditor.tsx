@@ -750,7 +750,7 @@ function EditorToolbar({
                         <ImageIcon size={15} />
                     </ToolbarButton>
                     <ToolbarButton label="Photo 360°" onClick={() => onCommand('photoSphere')}>
-                        <span className="text-[11px] font-bold">360°</span>
+                        <span className="text-xs font-bold">360°</span>
                     </ToolbarButton>
                     <ToolbarButton label="Vidéo YouTube" onClick={() => onCommand('youtube')}>
                         <Film size={15} />
@@ -763,7 +763,7 @@ function EditorToolbar({
             <div className="ml-auto flex items-center gap-2">
                 {extra}
                 <div
-                    className="flex rounded-md border border-mp-border p-0.5 text-[11px] font-semibold"
+                    className="flex rounded-md border border-mp-border p-0.5 text-xs font-semibold"
                     role="group"
                     aria-label="Mode d'édition"
                 >
@@ -819,17 +819,14 @@ function LinkEditor({
                 placeholder="https://… ou /blog/…"
                 aria-label="Adresse du lien"
             />
-            <button
-                type="submit"
-                className="rounded bg-mp-accent-strong px-2 py-1 text-[11px] font-semibold text-mp-bg"
-            >
+            <button type="submit" className="rounded bg-mp-accent-strong px-2 py-1 text-xs font-semibold text-mp-bg">
                 OK
             </button>
             {initial && (
                 <button
                     type="button"
                     onClick={() => onApply('')}
-                    className="rounded px-2 py-1 text-[11px] text-mp-text-secondary hover:text-mp-astro-red"
+                    className="rounded px-2 py-1 text-xs text-mp-text-secondary hover:text-mp-astro-red"
                 >
                     Retirer
                 </button>
@@ -872,7 +869,7 @@ function SlashMenu({
                     }`}
                 >
                     <span className="text-sm text-mp-text-heading">{item.label}</span>
-                    <span className="text-[11px] text-mp-text-muted">{item.hint}</span>
+                    <span className="text-xs text-mp-text-muted">{item.hint}</span>
                 </button>
             ))}
         </div>

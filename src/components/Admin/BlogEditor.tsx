@@ -801,7 +801,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
             message: (
                 <div className="space-y-2">
                     <p>Suppression définitive en local + sur Cloudflare R2.</p>
-                    <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5 font-mono text-[11px] text-mp-text-muted">
+                    <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5 font-mono text-xs text-mp-text-muted">
                         {unused.map((img) => (
                             <li key={img.name}>{img.name}</li>
                         ))}
@@ -1064,7 +1064,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                     type="button"
                                                     onClick={deleteUnusedImages}
                                                     disabled={saving}
-                                                    className="rounded-md border border-mp-astro-red/50 px-3 py-1.5 text-[11px] font-medium text-mp-astro-red hover:bg-mp-astro-red/10 disabled:opacity-50"
+                                                    className="rounded-md border border-mp-astro-red/50 px-3 py-1.5 text-xs font-medium text-mp-astro-red hover:bg-mp-astro-red/10 disabled:opacity-50"
                                                 >
                                                     Supprimer les inutilisées
                                                 </button>
@@ -1092,7 +1092,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                         }`}
                                                     >
                                                         {isCover && (
-                                                            <span className="absolute top-1.5 left-1.5 z-10 rounded-sm bg-mp-accent/90 px-1.5 py-0.5 text-[9px] font-semibold text-mp-bg shadow-sm">
+                                                            <span className="absolute top-1.5 left-1.5 z-10 rounded-sm bg-mp-accent/90 px-1.5 py-0.5 text-xs font-semibold text-mp-bg shadow-sm">
                                                                 Couverture
                                                             </span>
                                                         )}
@@ -1105,7 +1105,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                         </div>
                                                         <div className="space-y-1 p-2">
                                                             <div
-                                                                className="truncate font-mono text-[10px] text-mp-text-secondary"
+                                                                className="truncate font-mono text-xs text-mp-text-secondary"
                                                                 title={img.name}
                                                             >
                                                                 {img.name}
@@ -1114,7 +1114,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => insertImageMarkdown(img)}
-                                                                    className="flex-1 rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong"
+                                                                    className="flex-1 rounded-sm border border-mp-border px-1.5 py-0.5 text-xs hover:border-mp-accent hover:text-mp-accent-strong"
                                                                 >
                                                                     Insérer
                                                                 </button>
@@ -1122,7 +1122,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                     type="button"
                                                                     onClick={() => removeImageMarkdown(img)}
                                                                     disabled={!isInBody}
-                                                                    className={`flex-1 rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
+                                                                    className={`flex-1 rounded border px-1.5 py-0.5 text-xs transition-colors ${
                                                                         isInBody
                                                                             ? 'border-mp-astro-red/40 bg-mp-astro-red/15 text-mp-astro-red hover:bg-mp-astro-red hover:text-white'
                                                                             : 'cursor-not-allowed border-mp-border/30 text-mp-text-secondary/40'
@@ -1138,7 +1138,7 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleSetCover(img)}
-                                                                    className={`flex-1 rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
+                                                                    className={`flex-1 rounded border px-1.5 py-0.5 text-xs transition-colors ${
                                                                         isCover
                                                                             ? 'border-mp-accent bg-mp-accent/15 font-semibold text-mp-accent-strong'
                                                                             : 'border-mp-border hover:border-mp-accent hover:text-mp-accent-strong'
@@ -1154,14 +1154,14 @@ function BlogEditorInner({ remote = false }: EditorProps) {
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => deleteImage(img.name)}
-                                                                    className="rounded-sm border border-mp-astro-red/40 px-1.5 py-0.5 text-[10px] text-mp-astro-red hover:bg-mp-astro-red/10"
+                                                                    className="rounded-sm border border-mp-astro-red/40 px-1.5 py-0.5 text-xs text-mp-astro-red hover:bg-mp-astro-red/10"
                                                                     title="Supprimer définitivement le fichier"
                                                                 >
                                                                     ✕
                                                                 </button>
                                                             </div>
                                                             {!isUsed && (
-                                                                <div className="text-[10px] text-mp-astro-red/80">
+                                                                <div className="text-xs text-mp-astro-red/80">
                                                                     Non utilisée
                                                                 </div>
                                                             )}
@@ -1397,7 +1397,7 @@ function ImageSidebar({
                         </label>
                     )}
                 </div>
-                <div className="flex items-center gap-1.5 text-[10px]">
+                <div className="flex items-center gap-1.5 text-xs">
                     {dayGroups.length > 1 && (
                         <>
                             <button
@@ -1462,7 +1462,7 @@ function ImageSidebar({
                                         )}
                                         <span className="truncate">{group.label}</span>
                                     </span>
-                                    <span className="shrink-0 rounded-full bg-mp-bg-secondary px-2 py-0.5 text-[10px] font-semibold text-mp-text-muted">
+                                    <span className="shrink-0 rounded-full bg-mp-bg-secondary px-2 py-0.5 text-xs font-semibold text-mp-text-muted">
                                         {group.images.length}
                                     </span>
                                 </button>
@@ -1524,13 +1524,13 @@ function ImageSidebar({
                                                                 </span>
                                                             )}
                                                             {isCover && (
-                                                                <span className="rounded-sm bg-mp-accent-strong px-1.5 py-0.5 text-[9px] font-bold text-mp-bg shadow-sm">
+                                                                <span className="rounded-sm bg-mp-accent-strong px-1.5 py-0.5 text-xs font-bold text-mp-bg shadow-sm">
                                                                     ★ Couverture
                                                                 </span>
                                                             )}
                                                         </div>
                                                         {img.timeStr && (
-                                                            <span className="absolute top-1.5 right-1.5 rounded-sm bg-black/75 px-1.5 py-0.5 font-mono text-[9px] font-medium text-white shadow-sm backdrop-blur-xs">
+                                                            <span className="absolute top-1.5 right-1.5 rounded-sm bg-black/75 px-1.5 py-0.5 font-mono text-xs font-medium text-white shadow-sm backdrop-blur-xs">
                                                                 {img.timeStr}
                                                             </span>
                                                         )}
@@ -1541,7 +1541,7 @@ function ImageSidebar({
                                                                     e.stopPropagation();
                                                                     onScrollToImage?.(img);
                                                                 }}
-                                                                className="absolute bottom-1.5 left-1.5 cursor-pointer rounded-sm bg-mp-bg-secondary/90 px-1.5 py-0.5 text-[9px] font-medium text-mp-text-secondary shadow-sm backdrop-blur-xs transition-colors hover:bg-mp-accent hover:text-mp-bg"
+                                                                className="absolute bottom-1.5 left-1.5 cursor-pointer rounded-sm bg-mp-bg-secondary/90 px-1.5 py-0.5 text-xs font-medium text-mp-text-secondary shadow-sm backdrop-blur-xs transition-colors hover:bg-mp-accent hover:text-mp-bg"
                                                                 title="Cliquer pour faire défiler jusqu'à cette image dans le texte"
                                                             >
                                                                 Insérée ↗
@@ -1552,7 +1552,7 @@ function ImageSidebar({
                                                     {/* Boutons d'action : Insérer / 360° / Supprimer du texte / Couverture */}
                                                     <div className="mt-2 flex w-full items-start justify-between gap-2">
                                                         <span
-                                                            className="flex-1 font-mono text-[10px] leading-tight break-all text-mp-text-secondary"
+                                                            className="flex-1 font-mono text-xs leading-tight break-all text-mp-text-secondary"
                                                             title={img.name}
                                                         >
                                                             {img.name}
@@ -1561,7 +1561,7 @@ function ImageSidebar({
                                                             <button
                                                                 type="button"
                                                                 onClick={() => onInsert(img)}
-                                                                className="shrink-0 self-start rounded-sm bg-mp-accent/20 px-2 py-1 text-[10px] font-medium text-mp-accent-strong transition-colors hover:bg-mp-accent hover:text-mp-bg"
+                                                                className="shrink-0 self-start rounded-sm bg-mp-accent/20 px-2 py-1 text-xs font-medium text-mp-accent-strong transition-colors hover:bg-mp-accent hover:text-mp-bg"
                                                                 title="Insérer comme image normale"
                                                             >
                                                                 Insérer
@@ -1581,7 +1581,7 @@ function ImageSidebar({
                                                                     type="button"
                                                                     onClick={() => onRemoveFromMarkdown(img)}
                                                                     disabled={!isInBody}
-                                                                    className={`shrink-0 self-start rounded border px-2 py-1 text-[10px] font-medium transition-colors ${
+                                                                    className={`shrink-0 self-start rounded border px-2 py-1 text-xs font-medium transition-colors ${
                                                                         isInBody
                                                                             ? 'border-mp-astro-red/40 bg-mp-astro-red/15 text-mp-astro-red hover:bg-mp-astro-red hover:text-white'
                                                                             : 'cursor-not-allowed border-mp-border/30 bg-mp-bg-secondary text-mp-text-secondary/40'
@@ -1599,7 +1599,7 @@ function ImageSidebar({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => onSetCover(img)}
-                                                                    className={`shrink-0 self-start rounded px-2 py-1 text-[10px] font-medium transition-colors ${
+                                                                    className={`shrink-0 self-start rounded px-2 py-1 text-xs font-medium transition-colors ${
                                                                         isCover
                                                                             ? 'bg-mp-accent-strong font-bold text-mp-bg shadow-sm'
                                                                             : 'border border-mp-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'

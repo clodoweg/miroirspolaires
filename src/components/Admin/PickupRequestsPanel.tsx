@@ -251,17 +251,20 @@ function PickupRequestsInner({ children }: { children?: ReactNode }) {
                 </Callout>
             )}
 
-            <FilterTabs<Filter>
-                label="Filtrer les demandes"
-                value={filter}
-                onChange={setFilter}
-                tabs={[
-                    { value: 'pending', label: 'En attente', count: counts.pending },
-                    { value: 'approved', label: 'Acceptées', count: counts.approved },
-                    { value: 'closed', label: 'Refusées ou révoquées', count: counts.closed },
-                    { value: 'all', label: 'Toutes', count: counts.all },
-                ]}
-            />
+            {/* POURQUOI seulement avec des données : sans elles, « En attente 0 » se lisait « aucune demande ». */}
+            {requests && (
+                <FilterTabs<Filter>
+                    label="Filtrer les demandes"
+                    value={filter}
+                    onChange={setFilter}
+                    tabs={[
+                        { value: 'pending', label: 'En attente', count: counts.pending },
+                        { value: 'approved', label: 'Acceptées', count: counts.approved },
+                        { value: 'closed', label: 'Refusées ou révoquées', count: counts.closed },
+                        { value: 'all', label: 'Toutes', count: counts.all },
+                    ]}
+                />
+            )}
 
             {requests === null && !loadError ? (
                 <p className="text-sm text-mp-text-muted">Chargement…</p>

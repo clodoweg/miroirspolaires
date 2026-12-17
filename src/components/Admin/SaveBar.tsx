@@ -97,10 +97,10 @@ function SaveDot({ dirty, saving }: { dirty: boolean; saving: boolean }) {
 function SyncLine({ sync }: { sync?: SyncState }) {
     if (!sync || sync.kind === 'idle') return null;
     if (sync.kind === 'syncing') {
-        return <div className="text-[11px] text-mp-accent-strong">{sync.label ?? 'Synchronisation R2 en cours…'}</div>;
+        return <div className="text-xs text-mp-accent-strong">{sync.label ?? 'Synchronisation R2 en cours…'}</div>;
     }
     if (sync.kind === 'done') {
-        return <div className="text-[11px] text-mp-text-muted">{sync.summary}</div>;
+        return <div className="text-xs text-mp-text-muted">{sync.summary}</div>;
     }
-    return <div className="text-[11px] text-mp-astro-red">{sync.summary}</div>;
+    return <div className="text-xs text-mp-astro-red">{sync.summary}</div>;
 }
