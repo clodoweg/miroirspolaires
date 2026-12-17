@@ -2,8 +2,8 @@
 categories:
 - Publications d'astronomie
 date: "2026-12-17"
-description: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles, 110 pages qui rassemblent 55 de mes astrophotographies préférées, réalisées dans les observatoires où j'ai travaillé sur les deux hémisphères."
-seoDescription: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles, 110 pages qui rassemblent 55 de mes astrophotographies préférées, réalisées dans les observatoires où j'ai travaillé sur les deux hémisphères."
+description: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles, 110 pages qui rassemblent 55 de mes astrophotographies."
+seoDescription: "Je suis très heureux de vous annoncer la sortie de mon nouveau livre : Parmi les Étoiles, 110 pages qui rassemblent 55 de mes astrophotographies."
 image: "/assets/blog/2026/parmi-les-etoiles/parmi-les-etoiles.jpg"
 hideImageCaptions: true
 title: Parmi les étoiles
