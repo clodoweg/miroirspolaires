@@ -15,10 +15,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Astrophotos · Fiches et textes"
-    description="Descriptions SEO et alts des astrophotos."
-    active="astro-textes"
->
+<AdminLayout active="astro-textes">
     <SEOPanel client:only="react" scope="astrophoto" remote={!isLocal} />
 </AdminLayout>

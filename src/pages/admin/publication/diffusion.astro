@@ -14,6 +14,6 @@ if (!isAdminGranted(Astro.locals)) {
 }
 ---
 
-<AdminLayout title="Admin · Diffusion" description="Annoncer une publication aux abonnés." active="newsletter">
+<AdminLayout active="newsletter">
     <NewsletterPanel client:only="react" />
 </AdminLayout>

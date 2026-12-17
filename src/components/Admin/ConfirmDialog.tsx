@@ -30,27 +30,15 @@ interface ConfirmContextValue {
 
 const ConfirmContext = createContext<ConfirmContextValue | null>(null);
 
-// POURQUOI un contexte à part : seul le `Drawer` a besoin de savoir qu'une confirmation est affichée ; le mettre
-// dans `ConfirmContext` ferait re-rendre tous les appelants de `useConfirm()` à chaque ouverture.
-const ConfirmPendingContext = createContext(false);
-
 export function useConfirm(): ConfirmContextValue['confirm'] {
     const ctx = useContext(ConfirmContext);
     if (!ctx) throw new Error('useConfirm() must be used inside <ConfirmProvider>');
     return ctx.confirm;
 }
 
-/**
- * Indique si une boîte de confirmation est affichée (toujours `false` hors d'un `<ConfirmProvider>`).
- *
- * @returns `true` entre l'appel à `confirm()` et la réponse de l'utilisateur.
- */
-export function useIsConfirmPending(): boolean {
-    return useContext(ConfirmPendingContext);
-}
-
 export function ConfirmProvider({ children }: { children: ReactNode }) {
     const [pending, setPending] = useState<PendingConfirm | null>(null);
+    const dialogRef = useRef<HTMLDialogElement>(null);
     const confirmBtnRef = useRef<HTMLButtonElement>(null);
     const returnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -76,17 +64,15 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     );
 
     useEffect(() => {
-        if (!pending) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') decide(false);
-            else if (e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'TEXTAREA') {
-                decide(true);
-            }
-        };
-        window.addEventListener('keydown', onKey);
+        const dialog = dialogRef.current;
+        if (!pending || !dialog) return;
+        if (!dialog.open) dialog.showModal();
+        // POURQUOI : un clic sur le fond atteint le <dialog> lui-même et vaut « Annuler ».
+        const onBackdropClick = (event: MouseEvent) => event.target === dialog && decide(false);
+        dialog.addEventListener('click', onBackdropClick);
         const t = setTimeout(() => confirmBtnRef.current?.focus(), 30);
         return () => {
-            window.removeEventListener('keydown', onKey);
+            dialog.removeEventListener('click', onBackdropClick);
             clearTimeout(t);
         };
     }, [pending, decide]);
@@ -96,22 +82,22 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
     return (
         <ConfirmContext.Provider value={contextValue}>
-            <ConfirmPendingContext.Provider value={pending !== null}>{children}</ConfirmPendingContext.Provider>
+            {children}
             {pending && (
-                <div
-                    className="fixed inset-0 z-9050 flex items-center justify-center p-4"
-                    role="dialog"
-                    aria-modal="true"
+                // POURQUOI `<dialog>` natif et `showModal()`, comme `Drawer` : piège de focus (Tab ne sort plus vers la
+                // page derrière), couche supérieure et touche Échap. Entrée active le bouton qui a le focus, la
+                // confirmation par défaut.
+                <dialog
+                    ref={dialogRef}
                     aria-labelledby="admin-confirm-title"
+                    onCancel={(event) => {
+                        event.preventDefault();
+                        decide(false);
+                    }}
+                    className="m-auto w-full max-w-md bg-transparent p-4 text-mp-text-body backdrop:bg-black/70 backdrop:backdrop-blur-xs"
                 >
-                    <button
-                        type="button"
-                        aria-label="Fermer"
-                        onClick={() => decide(false)}
-                        className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-xs"
-                    />
                     <div
-                        className={`relative w-full max-w-md rounded-lg border bg-mp-bg-secondary shadow-xl ${
+                        className={`w-full rounded-lg border bg-mp-bg-secondary shadow-xl ${
                             pending.tone === 'danger' ? 'border-mp-astro-red/40' : 'border-mp-border'
                         }`}
                     >
@@ -144,7 +130,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                             </button>
                         </div>
                     </div>
-                </div>
+                </dialog>
             )}
         </ConfirmContext.Provider>
     );

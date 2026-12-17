@@ -124,10 +124,10 @@ const CARD_LABELS: Record<DashboardCardId, string> = {
     astro: 'Astrophotos',
     todo: 'À faire',
     system: 'Système',
-    audience: 'Audience',
+    audience: 'Statistiques',
     quality: 'Qualité',
     publications: 'Publications',
-    newsletter: 'Lettre d’information',
+    newsletter: 'Newsletter',
 };
 
 function DropIndicator() {

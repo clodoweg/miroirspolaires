@@ -11,10 +11,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Audit SEO"
-    description="Couverture SEO, contrôles techniques et données structurées."
-    active="seo"
->
+<AdminLayout active="seo">
     <SEOPanel client:only="react" scope="all" remote={!isLocal} />
 </AdminLayout>

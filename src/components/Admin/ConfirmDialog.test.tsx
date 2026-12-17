@@ -32,10 +32,12 @@ describe('ConfirmDialog', () => {
         const opener = screen.getByRole('button', { name: 'Ouvrir' });
         opener.focus();
         fireEvent.click(opener);
-        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+        const dialog = (await screen.findByRole('dialog')) as HTMLDialogElement;
+        // POURQUOI : `showModal()` (piège de focus) ouvre le <dialog> ; Échap y émet `cancel`.
+        expect(dialog.open).toBe(true);
 
         act(() => {
-            fireEvent.keyDown(window, { key: 'Escape' });
+            fireEvent(dialog, new Event('cancel', { cancelable: true }));
         });
 
         expect(await screen.findByText('Réponse : false')).toBeInTheDocument();

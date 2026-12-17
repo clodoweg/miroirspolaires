@@ -7,6 +7,7 @@
  * WARNING: la fusion déploie le site public ; elle passe par une confirmation et le serveur la refuse
  * si la CI n'est pas verte ou si la PR a reçu de nouveaux commits depuis l'affichage.
  */
+import { pluralize } from '@/lib/admin/formats';
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import AdminProviders from './AdminProviders';
@@ -109,7 +110,7 @@ function ReleasePanelInner() {
         if (!status || !pull) return;
         const accepted = await confirm({
             title: 'Mettre en production ?',
-            message: `Les ${status.ahead} commit(s) de ${status.contentBranch} partent sur le site public (${status.productionBranch}). Vercel le redéploie en quelques minutes.`,
+            message: `${status.ahead >= 2 ? 'Les' : 'Le'} ${pluralize(status.ahead, 'commit')} de ${status.contentBranch} partent sur le site public (${status.productionBranch}). Vercel le redéploie en quelques minutes.`,
             tone: 'danger',
             confirmLabel: 'Mettre en production',
         });

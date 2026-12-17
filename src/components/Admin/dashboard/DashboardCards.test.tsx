@@ -101,7 +101,7 @@ describe('AudienceCard', () => {
     it('renvoie vers la configuration sans clé Umami', () => {
         const metrics: AudienceMetrics = { configured: false, missingVariables: ['UMAMI_API_KEY'] };
         render(<AudienceCard metrics={metrics} unit="day" />);
-        expect(screen.getByRole('region', { name: 'Audience' })).toHaveTextContent('UMAMI_API_KEY');
+        expect(screen.getByRole('region', { name: 'Statistiques' })).toHaveTextContent('UMAMI_API_KEY');
     });
 
     it('affiche visiteurs, rebond, durée et classements', () => {
@@ -120,7 +120,7 @@ describe('AudienceCard', () => {
             devices: [{ label: 'Mobile', value: 40 }],
         };
         render(<AudienceCard metrics={metrics} unit="day" />);
-        const card = screen.getByRole('region', { name: 'Audience' });
+        const card = screen.getByRole('region', { name: 'Statistiques' });
         expect(within(card).getByText('50 %')).toBeInTheDocument();
         expect(within(card).getByText('1 min 35 s')).toBeInTheDocument();
         expect(within(card).getByText('/carte-du-ciel')).toBeInTheDocument();
@@ -234,7 +234,7 @@ describe('NewsletterCard', () => {
             broadcasts: { value: 3, previous: 0 },
         };
         render(<NewsletterCard metrics={metrics} unit="month" />);
-        const card = screen.getByRole('region', { name: 'Lettre d’information' });
+        const card = screen.getByRole('region', { name: 'Newsletter' });
         expect(within(card).getAllByText('40').length).toBeGreaterThan(0);
         expect(within(card).getByText('nouveau')).toBeInTheDocument();
     });

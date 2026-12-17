@@ -15,11 +15,7 @@ if (!isAdminGranted(Astro.locals)) {
 }
 ---
 
-<AdminLayout
-    title="Admin · Stock"
-    description="Stock du livre (registre Turso), arrivées, dons, corrections et précommande."
-    active="shop-stock"
->
+<AdminLayout active="shop-stock">
     <ShopStockPanel client:only="react">
         <AdminHelp>
             <h3>Comment le stock est calculé</h3>

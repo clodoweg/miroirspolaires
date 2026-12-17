@@ -11,10 +11,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Lighthouse Performance"
-    description="Bilan de performance et de qualité Web de toutes les pages et sections du site."
-    active="lighthouse"
->
+<AdminLayout active="lighthouse">
     <LighthousePanel client:only="react" remote={!isLocal} />
 </AdminLayout>

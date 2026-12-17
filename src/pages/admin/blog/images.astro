@@ -24,11 +24,7 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Blog · Images et textes"
-    description="Images et textes du domaine blog."
-    active="blog-images"
->
+<AdminLayout active="blog-images">
     <div class="mb-6">
         <PageHeader page="blog-images" client:load>
             <ContentImagesSteps scope="blog" remote={!isLocal} />

@@ -274,7 +274,7 @@ describe('Drawer', () => {
         expect(document.documentElement.style.overflow).toBe('');
     });
 
-    it('s’efface pendant une confirmation pour la laisser au premier plan, puis revient sans se fermer', async () => {
+    it('reste ouvert sous une confirmation, qui se ferme seule à Échap', async () => {
         const onClose = vi.fn();
         function DrawerWithConfirm() {
             const confirm = useConfirm();
@@ -303,14 +303,14 @@ describe('Drawer', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Annuler…' }));
         expect(await screen.findByRole('heading', { name: 'Annuler la commande ?' })).toBeInTheDocument();
-        expect(dialog.open).toBe(false);
-        expect(screen.getByText('Contenu')).toBeInTheDocument();
+        expect(dialog.open).toBe(true);
+        const confirmDialog = screen.getByRole('heading', { name: 'Annuler la commande ?' }).closest('dialog')!;
 
         act(() => {
-            fireEvent.keyDown(window, { key: 'Escape' });
+            fireEvent(confirmDialog, new Event('cancel', { cancelable: true }));
         });
-        await waitFor(() => expect(dialog.open).toBe(true));
-        expect(screen.queryByRole('heading', { name: 'Annuler la commande ?' })).toBeNull();
+        await waitFor(() => expect(screen.queryByRole('heading', { name: 'Annuler la commande ?' })).toBeNull());
+        expect(dialog.open).toBe(true);
         expect(onClose).not.toHaveBeenCalled();
     });
 });
