@@ -1,16 +1,18 @@
 /**
  * POST /api/admin/shop/orders/:id : suivi d'une commande.
  * Body JSON `{ mode, action: 'ship' | 'hand' | 'cancel', trackingNumber? }` :
- * - `ship` : point relais envoyé (renvoyer l'action corrige le numéro de suivi) ;
+ * - `ship` : point relais envoyé (renvoyer l'action corrige le numéro de suivi). Le premier numéro de suivi saisi
+ *   part par e-mail à l'acheteur (`sendShippingNotification`) ; une correction ne renvoie rien ;
  * - `hand` : remise en main propre faite ;
  * - `cancel` : commande annulée, les exemplaires reviennent en stock (le remboursement se fait dans Stripe).
  *
- * Réponse : `{ order }`. 409 si l'état de la commande ne permet pas l'action.
+ * Réponse : `{ order, emailSent }`. 409 si l'état de la commande ne permet pas l'action.
  */
 import type { APIRoute } from 'astro';
 import { jsonResponse, requireAdmin } from '@/lib/admin/shared';
 import { readAdminShopMode } from '@/lib/admin/shop-mode-preference';
-import { updateOrder, type OrderAction } from '@/lib/shop/inventory';
+import { getOrder, updateOrder, type OrderAction } from '@/lib/shop/inventory';
+import { sendShippingNotification } from '@/lib/shop/pickup-mailer';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
 
 export const prerender = false;
@@ -31,9 +33,12 @@ export const POST: APIRoute = async ({ locals, params, request, cookies }) => {
     }
     try {
         const mode = readAdminShopMode(body?.mode, cookies);
+        const before = action === 'ship' ? await getOrder(mode, id) : null;
         const order = await updateOrder(mode, id, action, { trackingNumber: body?.trackingNumber }, new Date());
         if (!order) return jsonResponse({ error: 'Commande introuvable ou action impossible dans son état.' }, 409);
-        return jsonResponse({ order });
+        const isFirstTrackingNumber = Boolean(before && !before.trackingNumber && order.trackingNumber);
+        const emailSent = isFirstTrackingNumber ? await sendShippingNotification(order) : false;
+        return jsonResponse({ order, emailSent });
     } catch (error) {
         console.error('[admin] shop/orders: mise à jour impossible', error);
         return jsonResponse({ error: 'Enregistrement impossible (Turso).' }, 500);
