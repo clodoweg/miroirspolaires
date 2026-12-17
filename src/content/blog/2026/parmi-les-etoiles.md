@@ -17,3 +17,7 @@ Après avoir diffusé mes photos, vidéos et articles sur de nombreux médias nu
 Contrairement à mon précédent livre, dont l'édition avait été confiée à une plateforme, j'ai cette fois tout fait : la mise en page, l'impression, la vente, ... C'est un projet qui m'a pris un grand nombre de mes soirées cette année, et dont je ne suis pas peu fier.  
   
 Évidemment, il n'aurait jamais vu le jour sans de nombreuses personnes, notamment tous les astronomes amateurs avec qui j'ai partagé les observatoires, et surtout [**Estelle Blandureau**](https://www.instagram.com/untidy_ness/), qui m'a accompagné et guidé dans toutes les longues étapes de l'édition et qui a signé les illustrations qui parsèment ses pages.
+
+![](/assets/blog/2026/parmi-les-etoiles/2.jpg)
+![](/assets/blog/2026/parmi-les-etoiles/3.jpg)
+![](/assets/blog/2026/parmi-les-etoiles/1.jpg)
