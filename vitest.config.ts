@@ -8,7 +8,7 @@ export default defineConfig({
         environment: 'happy-dom',
         globals: true,
         setupFiles: ['./src/test/setup.tsx'],
-        exclude: ['**/node_modules/**', '**/dist/**', '**/.vercel/**', '**/temp/**', 'src/test/**'],
+        exclude: ['**/node_modules/**', '**/dist/**', '**/.vercel/**', '**/temp/**', 'src/test/**', '.claude/**'],
         alias: {
             '@': path.resolve(__dirname, './src'),
             'astro:content': path.resolve(__dirname, './src/test/mocks/astro-content.ts'),
