@@ -5,11 +5,13 @@ name: Admin job
 # `remote: true` de src/lib/admin/scripts.ts ; ce que le script écrit sous src/data/ ou data/ est
 # committé sur dev. Journal et état du job : tables Turso admin_jobs et admin_job_logs.
 # Secrets requis : TURSO_DATABASE_URL, TURSO_AUTH_TOKEN (jeton en écriture).
-# Pour `update-photos-ci` et `update-photos-ci-force` seulement : R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME ;
+# Pour `update-photos-ci` et `update-photos-ci-force` seulement : ASTROBIN_DEPLOY_KEY (clé SSH privée d'une deploy key en lecture seule
+# du dépôt privé clodoweg/astrobin), R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME ;
 # Pour `warm-cache-ci` et `purge-cache-ci` : les mêmes secrets R2 et IMAGE_WORKER_URL (plus IMAGE_WORKER_PURGE_KEY pour la purge).
 # Pour `backup-db` : R2_ACCOUNT_ID, R2_BACKUP_BUCKET_NAME, R2_BACKUP_ACCESS_KEY_ID, R2_BACKUP_SECRET_ACCESS_KEY (bucket privé des sauvegardes).
 # Pour `notion-archive-shop-orphans` : NOTION_TOKEN (déjà requis par notion-sync.yml).
-# Pour `astrobin-platesolving-restart` seulement : ASTROBIN_API_TOKEN (valeur du cookie `classic-auth-token` d'app.astrobin.com : donne accès en écriture au compte AstroBin).
+# Pour `astrobin-platesolving-audit` et `astrobin-platesolving-restart` : ASTROBIN_DEPLOY_KEY ; pour la relance seulement,
+# ASTROBIN_API_TOKEN (valeur du cookie `classic-auth-token` d'app.astrobin.com : donne accès en écriture au compte AstroBin).
 # Pour la mise à jour des photos, facultatifs : IMAGE_WORKER_URL, IMAGE_WORKER_PURGE_KEY (purge du cache du worker des images remplacées),
 # CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN (jeton « Zone › Cache Purge » ; purge du CDN de R2).
 # POURQUOI le workflow doit exister sur main : GitHub ne déclenche un workflow_dispatch que pour un
@@ -76,13 +78,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # POURQUOI : le scrape AstroBin vit dans le dépôt public clodoweg/astrobin, cloné sans identifiant.
-      # Le dossier n'est jamais committé (seuls src/data et data le sont).
+      # POURQUOI : le scrape AstroBin vit dans un dépôt privé distinct ; une deploy key en lecture seule
+      # n'ouvre que ce dépôt. Le dossier n'est jamais committé (seuls src/data et data le sont).
       - name: Checkout astrobin
         if: env.NEEDS_ASTROBIN_REPO == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: clodoweg/astrobin
+          ssh-key: ${{ secrets.ASTROBIN_DEPLOY_KEY }}
           path: _astrobin
           persist-credentials: false
 
