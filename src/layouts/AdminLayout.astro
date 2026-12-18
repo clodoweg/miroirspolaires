@@ -211,18 +211,6 @@ const searchButtonClass =
                 </ol>
             </nav>
 
-            <span
-                title={environmentHint}
-                class:list={[
-                    "hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs sm:inline-flex",
-                    mode === "remote"
-                        ? "border-mp-accent/40 text-mp-accent-strong"
-                        : "border-mp-border text-mp-text-muted",
-                ]}
-            >
-                <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>
-                {environmentLabel}
-            </span>
             {
                 // POURQUOI dans le menu plein écran sous 640 px : la barre n'a pas la place (cloche et thème poussés
                 // hors écran).
@@ -233,19 +221,10 @@ const searchButtonClass =
                 )
             }
             {mode === "remote" && <AdminProductionStatus client:only="react" href={releaseHref} />}
-            <a
-                href="/"
-                target="_blank"
-                rel="noopener"
-                class="hidden min-h-touch items-center rounded-md px-2 text-sm text-mp-text-muted sm:flex lg:min-h-8 mouse:hover:text-mp-accent-strong"
-            >
-                Voir le site<span aria-hidden="true">&nbsp;↗</span>
-            </a>
             <AdminActivityCenter client:only="react" mode={mode} scriptLabels={scriptLabels} jobsHref={jobsHref} />
             <AdminThemeButton />
             {remoteSession && (
-                <form method="post" action="/api/auth/github/logout" class="hidden items-center gap-2 text-sm lg:flex">
-                    <span class="hidden text-mp-text-muted md:inline">@{remoteSession.login}</span>
+                <form method="post" action="/api/auth/github/logout" class="hidden items-center text-sm lg:flex">
                     <button
                         type="submit"
                         class="min-h-touch rounded-md px-2 text-mp-text-muted lg:min-h-8 mouse:hover:text-mp-accent-strong"

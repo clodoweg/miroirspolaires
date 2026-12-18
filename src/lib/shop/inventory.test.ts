@@ -246,6 +246,12 @@ describe('stock et commandes (SQL réel, base en mémoire)', () => {
         });
         const orders = await listOrders('test', 10, database);
         expect(orders.map((item) => item.status).sort()).toEqual(['to_hand', 'to_ship']);
+        const movements = await listStockMovements('test', 10, database);
+        expect(movements.filter((item) => item.kind === 'sale').map((item) => item.customerName)).toEqual([
+            'Camille',
+            'Camille',
+        ]);
+        expect(movements.find((item) => item.kind === 'restock')?.customerName).toBe('');
         expect(await listOrders('live', 10, database)).toEqual([]);
     });
 
