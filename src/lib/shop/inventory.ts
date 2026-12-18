@@ -588,6 +588,35 @@ export async function listOrders(mode: ShopMode, limit = 300, database?: ShopDat
 }
 
 /**
+ * Ce que la compta lit du registre : toutes les commandes et tous les dons d'un jeu de données.
+ *
+ * @param mode - Jeu de données.
+ * @param database - Base (par défaut, Turso).
+ * @returns Les commandes (toutes, sans limite) et les dons, quantité positive.
+ */
+export async function listAccountingSources(
+    mode: ShopMode,
+    database?: ShopDatabase,
+): Promise<{ orders: ShopOrder[]; gifts: { createdAt: string; quantity: number; recipient: string }[] }> {
+    const target = await requireDatabase(database);
+    const [orders, gifts] = await Promise.all([
+        target.execute({ sql: `SELECT * FROM ${ORDERS} WHERE mode = ? ORDER BY created_at`, args: [mode] }),
+        target.execute({
+            sql: `SELECT created_at, quantity, recipient FROM ${MOVEMENTS} WHERE mode = ? AND kind = 'gift' ORDER BY id`,
+            args: [mode],
+        }),
+    ]);
+    return {
+        orders: Array.from(orders.rows, rowToOrder),
+        gifts: Array.from(gifts.rows, (row) => ({
+            createdAt: String(row.created_at),
+            quantity: -Number(row.quantity),
+            recipient: String(row.recipient ?? ''),
+        })),
+    };
+}
+
+/**
  * Une commande par son identifiant.
  *
  * @param mode - Jeu de données.

@@ -16,6 +16,8 @@ vi.mock('@/lib/shop/inventory', async (importOriginal) => ({
     ...inventory,
 }));
 vi.mock('@/lib/shop/shop-database', () => ({ resolveShopDatabase }));
+const { addAccountingEntry } = vi.hoisted(() => ({ addAccountingEntry: vi.fn() }));
+vi.mock('@/lib/shop/accounting', () => ({ addAccountingEntry }));
 vi.mock('@/lib/shop/restock-alerts', () => ({ listRestockAlerts: vi.fn().mockResolvedValue([{ id: 1 }]) }));
 
 import { GET, POST, PUT } from './stock';
@@ -93,6 +95,27 @@ describe('API admin du stock', () => {
             cookies: cookieJar(),
         } as unknown as Parameters<typeof POST>[0]);
         expect(notJson.status).toBe(400);
+    });
+
+    it('enregistre le coût d’un tirage dans la compta avec l’arrivée de livres', async () => {
+        inventory.addStockMovement.mockResolvedValue({ id: 1, kind: 'restock', quantity: 100 });
+        addAccountingEntry.mockReset();
+        addAccountingEntry.mockResolvedValue({ id: 7 });
+        const response = await call(POST, 'POST', { mode: 'live', kind: 'restock', quantity: 100, cost: 142000 });
+        expect(response.status).toBe(201);
+        expect(addAccountingEntry).toHaveBeenCalledWith(
+            'live',
+            expect.objectContaining({ kind: 'expense', amount: 142000, category: 'Impression', quantity: 100 }),
+            expect.any(Date),
+        );
+        expect((await call(POST, 'POST', { kind: 'restock', quantity: 1, cost: -5 })).status).toBe(400);
+        expect(inventory.addStockMovement).toHaveBeenCalledTimes(1);
+        addAccountingEntry.mockRejectedValueOnce(new Error('x'));
+        const partial = await call(POST, 'POST', { kind: 'restock', quantity: 100, cost: 142000 });
+        expect(partial.status).toBe(207);
+        expect((await partial.json()).error).toContain('Compta');
+        await call(POST, 'POST', { kind: 'gift', quantity: 1, cost: 500 });
+        expect(addAccountingEntry).toHaveBeenCalledTimes(2);
     });
 
     it('enregistre la précommande après validation', async () => {

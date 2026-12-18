@@ -1,0 +1,565 @@
+/**
+ * Compta de la boutique : calculs purs (sans Turso), partagés par l'API et la page `/admin/boutique/compta`.
+ *
+ * Responsabilité : réunir les commandes Stripe, les dons du registre de stock et les saisies manuelles (ventes hors
+ * Stripe, dépenses, tirages) en un livre des recettes et un registre des achats, puis en tirer, par mois, le chiffre
+ * d'affaires, les frais, le coût des livres, ce qu'il faut mettre de côté pour l'URSSAF et ce qu'il reste. Produit
+ * aussi les exports CSV.
+ *
+ * POURQUOI côté client aussi : la page change de période sans rappeler le serveur ; les volumes (un livre, quelques
+ * centaines de lignes par an) le permettent.
+ *
+ * Montants en centimes, dates `AAAA-MM-JJ` à l'heure de Paris.
+ */
+
+/**
+ * Prélèvements du micro-entrepreneur en vente de marchandises, en part du chiffre d'affaires encaissé (2026).
+ *
+ * POURQUOI ces trois taux : cotisations sociales 12,3 %, contribution à la formation professionnelle des commerçants
+ * 0,1 %, versement libératoire de l'impôt sur le revenu 1 % (option choisie par l'auteur). Sources : economie.gouv.fr
+ * et weblex.fr, consultés en décembre 2026. À revoir chaque janvier.
+ */
+export const MICRO_RATES = { socialContributions: 0.123, trainingContribution: 0.001, incomeTax: 0.01 } as const;
+
+/** Part totale du CA à mettre de côté. */
+export const MICRO_TOTAL_RATE =
+    MICRO_RATES.socialContributions + MICRO_RATES.trainingContribution + MICRO_RATES.incomeTax;
+
+/** Plafond de CA du régime micro en vente de marchandises (2026), en centimes. */
+export const MICRO_TURNOVER_CEILING = 203_100_00;
+
+/** Seuil de franchise en base de TVA pour la vente de marchandises (2026), en centimes. */
+export const VAT_FRANCHISE_THRESHOLD = 85_000_00;
+
+/** Prix d'une étiquette Mondial Relay achetée à l'unité (décembre 2026), en centimes. */
+export const DEFAULT_LABEL_COST = 451;
+
+/** Catégories de dépenses proposées tant que l'auteur n'a pas réglé les siennes. */
+export const DEFAULT_EXPENSE_CATEGORIES = [
+    'Impression',
+    'Illustrations et droits',
+    'Expédition',
+    'Emballages et fournitures',
+    'Site et abonnements',
+    'Matériel',
+    'Déplacements',
+    'Frais bancaires',
+    'Autres',
+];
+
+/** Moyens de paiement proposés dans les formulaires. */
+export const PAYMENT_METHODS = ['Carte', 'Espèces', 'Virement', 'Chèque', 'PayPal', 'Autre'];
+
+export type AccountingEntryKind = 'expense' | 'sale';
+
+/** Saisie manuelle : dépense, tirage (dépense avec `quantity` exemplaires) ou vente hors Stripe. */
+export interface AccountingEntry {
+    id: number;
+    kind: AccountingEntryKind;
+    date: string;
+    amount: number;
+    category: string;
+    /** Fournisseur d'une dépense, client d'une vente. */
+    counterpart: string;
+    paymentMethod: string;
+    /** Livres vendus (vente) ou exemplaires imprimés (tirage) ; 0 pour une dépense ordinaire. */
+    quantity: number;
+    note: string;
+    createdAt: string;
+}
+
+/** Tarif d'étiquette en vigueur à partir d'une date. */
+export interface LabelTariff {
+    from: string;
+    amount: number;
+}
+
+export interface AccountingSettings {
+    categories: string[];
+    labelTariffs: LabelTariff[];
+}
+
+/** Commande Stripe, réduite à ce que la compta lit (`ShopOrder`). */
+export interface AccountingOrder {
+    id: string;
+    createdAt: string;
+    carrierType: 'relay' | 'pickup';
+    quantity: number;
+    amountTotal: number;
+    customerName: string;
+    status: string;
+    trackingNumber: string;
+}
+
+/** Don du registre de stock (`kind = 'gift'`), quantité positive. */
+export interface AccountingGift {
+    createdAt: string;
+    quantity: number;
+    recipient: string;
+}
+
+export interface AccountingSources {
+    orders: AccountingOrder[];
+    gifts: AccountingGift[];
+    entries: AccountingEntry[];
+    settings: AccountingSettings;
+}
+
+export interface LedgerReceipt {
+    key: string;
+    date: string;
+    source: 'stripe' | 'manual' | 'gift';
+    /** Session Stripe, ou identifiant de la saisie. */
+    reference: string;
+    customer: string;
+    books: number;
+    amount: number;
+    /** Frais Stripe estimés (0 hors Stripe). */
+    stripeFee: number;
+    paymentMethod: string;
+    note: string;
+    /** Saisie supprimable (vente manuelle). */
+    entryId: number | null;
+}
+
+export interface LedgerExpense {
+    key: string;
+    date: string;
+    source: 'manual' | 'label';
+    category: string;
+    supplier: string;
+    amount: number;
+    paymentMethod: string;
+    /** Exemplaires imprimés si la dépense est un tirage. */
+    copies: number;
+    note: string;
+    entryId: number | null;
+}
+
+export interface Ledger {
+    receipts: LedgerReceipt[];
+    expenses: LedgerExpense[];
+    /** Coût moyen d'un exemplaire sur tous les tirages saisis, en centimes ; `null` sans tirage. */
+    averageBookCost: number | null;
+    printedCopies: number;
+    printCost: number;
+}
+
+export interface MonthTotals {
+    /** `AAAA-MM`, ou libellé de la période pour la ligne de total. */
+    month: string;
+    booksSold: number;
+    booksGiven: number;
+    revenue: number;
+    stripeFees: number;
+    bookCost: number;
+    labels: number;
+    otherExpenses: number;
+    setAside: number;
+    remaining: number;
+}
+
+export type PeriodKind = 'month' | 'quarter' | 'year';
+
+export interface Period {
+    kind: PeriodKind;
+    /** Premier et dernier jour inclus (`AAAA-MM-JJ`). */
+    from: string;
+    to: string;
+    /** Mois couverts (`AAAA-MM`). */
+    months: string[];
+    label: string;
+}
+
+const PARIS_DATE = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+});
+
+const MONTH_NAMES = [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+];
+
+/**
+ * Jour à Paris d'un instant ISO (une commande payée à 23 h 30 UTC le 31 décembre compte pour janvier).
+ *
+ * @param iso - Instant ISO 8601.
+ * @returns La date `AAAA-MM-JJ`.
+ */
+export function toParisDate(iso: string): string {
+    return PARIS_DATE.format(new Date(iso));
+}
+
+/**
+ * Frais Stripe estimés d'un paiement par carte européenne standard (1,5 % + 0,25 €).
+ *
+ * shortcut: tarif des cartes standard de l'EEE pour tous les paiements ; remplacer par les frais réels lus chez
+ * Stripe (lot 2 de la compta).
+ *
+ * @param amount - Montant payé, en centimes.
+ * @returns Les frais, en centimes.
+ */
+export function estimateStripeFee(amount: number): number {
+    return amount > 0 ? Math.round(amount * 0.015) + 25 : 0;
+}
+
+/**
+ * Tarif d'étiquette en vigueur à une date : le dernier dont la date de début la précède.
+ *
+ * @param tariffs - Tarifs, dans n'importe quel ordre.
+ * @param date - Jour `AAAA-MM-JJ`.
+ * @returns Le prix, en centimes ; `DEFAULT_LABEL_COST` si aucun tarif ne s'applique.
+ */
+export function labelCostAt(tariffs: LabelTariff[], date: string): number {
+    let best: LabelTariff | null = null;
+    for (const tariff of tariffs) {
+        if (tariff.from <= date && (!best || tariff.from >= best.from)) best = tariff;
+    }
+    return best ? best.amount : DEFAULT_LABEL_COST;
+}
+
+/**
+ * Livre des recettes et registre des achats, des plus récents aux plus anciens.
+ *
+ * POURQUOI une étiquette par commande Mondial Relay, même pas encore envoyée : le coût est connu dès la commande
+ * (le client ne paie que 0,01 €). Une commande annulée sans numéro de suivi n'en coûte pas.
+ *
+ * @param sources - Commandes, dons, saisies et réglages.
+ * @returns Le livre, avec le coût moyen d'un exemplaire.
+ */
+export function buildLedger(sources: AccountingSources): Ledger {
+    const receipts: LedgerReceipt[] = [];
+    const expenses: LedgerExpense[] = [];
+
+    for (const order of sources.orders) {
+        const date = toParisDate(order.createdAt);
+        const cancelled = order.status === 'cancelled';
+        if (!cancelled) {
+            receipts.push({
+                key: `stripe-${order.id}`,
+                date,
+                source: 'stripe',
+                reference: order.id,
+                customer: order.customerName,
+                books: order.quantity,
+                amount: order.amountTotal,
+                stripeFee: estimateStripeFee(order.amountTotal),
+                paymentMethod: 'Carte (Stripe)',
+                note: '',
+                entryId: null,
+            });
+        }
+        if (order.carrierType === 'relay' && (!cancelled || order.trackingNumber)) {
+            expenses.push({
+                key: `label-${order.id}`,
+                date,
+                source: 'label',
+                category: 'Expédition',
+                supplier: 'Mondial Relay',
+                amount: labelCostAt(sources.settings.labelTariffs, date),
+                paymentMethod: 'Carte',
+                copies: 0,
+                note: `Étiquette de la commande de ${order.customerName || 'client inconnu'}`,
+                entryId: null,
+            });
+        }
+    }
+
+    sources.gifts.forEach((gift, index) => {
+        receipts.push({
+            key: `gift-${gift.createdAt}-${index}`,
+            date: toParisDate(gift.createdAt),
+            source: 'gift',
+            reference: '',
+            customer: gift.recipient,
+            books: gift.quantity,
+            amount: 0,
+            stripeFee: 0,
+            paymentMethod: '',
+            note: 'Don',
+            entryId: null,
+        });
+    });
+
+    let printedCopies = 0;
+    let printCost = 0;
+    for (const entry of sources.entries) {
+        if (entry.kind === 'sale') {
+            receipts.push({
+                key: `entry-${entry.id}`,
+                date: entry.date,
+                source: 'manual',
+                reference: `V${entry.id}`,
+                customer: entry.counterpart,
+                books: entry.quantity,
+                amount: entry.amount,
+                stripeFee: 0,
+                paymentMethod: entry.paymentMethod,
+                note: entry.note,
+                entryId: entry.id,
+            });
+            continue;
+        }
+        if (entry.quantity > 0) {
+            printedCopies += entry.quantity;
+            printCost += entry.amount;
+        }
+        expenses.push({
+            key: `entry-${entry.id}`,
+            date: entry.date,
+            source: 'manual',
+            category: entry.category,
+            supplier: entry.counterpart,
+            amount: entry.amount,
+            paymentMethod: entry.paymentMethod,
+            copies: entry.quantity,
+            note: entry.note,
+            entryId: entry.id,
+        });
+    }
+
+    const byDateDesc = (a: { date: string; key: string }, b: { date: string; key: string }) =>
+        b.date.localeCompare(a.date) || b.key.localeCompare(a.key);
+    receipts.sort(byDateDesc);
+    expenses.sort(byDateDesc);
+    return {
+        receipts,
+        expenses,
+        // shortcut: coût moyen pondéré de tous les tirages, sans suivre quel tirage chaque livre vendu vient ; passer
+        // au premier entré, premier sorti si deux tirages ont des coûts très différents.
+        averageBookCost: printedCopies > 0 ? Math.round(printCost / printedCopies) : null,
+        printedCopies,
+        printCost,
+    };
+}
+
+/**
+ * Totaux d'un ensemble de lignes du livre.
+ *
+ * POURQUOI les tirages hors « autres dépenses » : ils entrent dans le coût des livres vendus ou donnés, au coût moyen ;
+ * les compter aussi comme dépense les retirerait deux fois.
+ *
+ * @param label - Mois `AAAA-MM` ou libellé de la ligne.
+ * @param receipts - Recettes de la période.
+ * @param expenses - Dépenses de la période.
+ * @param averageBookCost - Coût moyen d'un exemplaire.
+ * @returns Les totaux.
+ */
+function totalsOf(
+    label: string,
+    receipts: LedgerReceipt[],
+    expenses: LedgerExpense[],
+    averageBookCost: number | null,
+): MonthTotals {
+    let booksSold = 0;
+    let booksGiven = 0;
+    let revenue = 0;
+    let stripeFees = 0;
+    for (const receipt of receipts) {
+        if (receipt.source === 'gift') booksGiven += receipt.books;
+        else booksSold += receipt.books;
+        revenue += receipt.amount;
+        stripeFees += receipt.stripeFee;
+    }
+    let labels = 0;
+    let otherExpenses = 0;
+    for (const expense of expenses) {
+        if (expense.source === 'label') labels += expense.amount;
+        else if (expense.copies === 0) otherExpenses += expense.amount;
+    }
+    const bookCost = (booksSold + booksGiven) * (averageBookCost ?? 0);
+    const setAside = Math.round(revenue * MICRO_TOTAL_RATE);
+    return {
+        month: label,
+        booksSold,
+        booksGiven,
+        revenue,
+        stripeFees,
+        bookCost,
+        labels,
+        otherExpenses,
+        setAside,
+        remaining: revenue - stripeFees - bookCost - labels - otherExpenses - setAside,
+    };
+}
+
+/**
+ * Totaux mois par mois d'une période, et leur somme.
+ *
+ * @param ledger - Livre complet.
+ * @param period - Période affichée.
+ * @returns Une ligne par mois et la ligne de total.
+ */
+export function summarizePeriod(ledger: Ledger, period: Period): { months: MonthTotals[]; total: MonthTotals } {
+    const inPeriod = <T extends { date: string }>(rows: T[]) =>
+        rows.filter((row) => row.date >= period.from && row.date <= period.to);
+    const receipts = inPeriod(ledger.receipts);
+    const expenses = inPeriod(ledger.expenses);
+    const months = period.months.map((month) =>
+        totalsOf(
+            month,
+            receipts.filter((row) => row.date.startsWith(month)),
+            expenses.filter((row) => row.date.startsWith(month)),
+            ledger.averageBookCost,
+        ),
+    );
+    return { months, total: totalsOf(period.label, receipts, expenses, ledger.averageBookCost) };
+}
+
+/**
+ * Chiffre d'affaires encaissé d'une année civile (plafond micro, seuil de TVA).
+ *
+ * @param ledger - Livre complet.
+ * @param year - Année.
+ * @returns Le CA, en centimes.
+ */
+export function yearRevenue(ledger: Ledger, year: number): number {
+    const prefix = `${year}-`;
+    return ledger.receipts.reduce((sum, row) => (row.date.startsWith(prefix) ? sum + row.amount : sum), 0);
+}
+
+function lastDayOfMonth(year: number, month: number): string {
+    const day = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * Période (mois, trimestre ou année) qui contient un jour.
+ *
+ * @param kind - Granularité.
+ * @param date - Jour `AAAA-MM-JJ` contenu dans la période.
+ * @returns La période, ses bornes et ses mois.
+ */
+export function periodContaining(kind: PeriodKind, date: string): Period {
+    const year = Number(date.slice(0, 4));
+    const month = Number(date.slice(5, 7));
+    const firstMonth = kind === 'month' ? month : kind === 'quarter' ? Math.floor((month - 1) / 3) * 3 + 1 : 1;
+    const count = kind === 'month' ? 1 : kind === 'quarter' ? 3 : 12;
+    const months = Array.from(
+        { length: count },
+        (_, index) => `${year}-${String(firstMonth + index).padStart(2, '0')}`,
+    );
+    const label =
+        kind === 'month'
+            ? `${MONTH_NAMES[month - 1]} ${year}`
+            : kind === 'quarter'
+              ? `T${(firstMonth + 2) / 3} ${year}`
+              : String(year);
+    return { kind, from: `${months[0]}-01`, to: lastDayOfMonth(year, firstMonth + count - 1), months, label };
+}
+
+/**
+ * Période voisine (précédente ou suivante).
+ *
+ * @param period - Période actuelle.
+ * @param step - `-1` ou `1`.
+ * @returns La période voisine, de même granularité.
+ */
+export function shiftPeriod(period: Period, step: -1 | 1): Period {
+    const year = Number(period.from.slice(0, 4));
+    const month = Number(period.from.slice(5, 7));
+    const span = period.kind === 'month' ? 1 : period.kind === 'quarter' ? 3 : 12;
+    const target = new Date(Date.UTC(year, month - 1 + step * span, 1));
+    return periodContaining(period.kind, target.toISOString().slice(0, 10));
+}
+
+/**
+ * Déclaration trimestrielle URSSAF du trimestre qui contient un jour : CA du trimestre, à déclarer avant le dernier
+ * jour du mois qui suit (30 avril, 31 juillet, 31 octobre, 31 janvier).
+ *
+ * @param date - Jour `AAAA-MM-JJ` du trimestre.
+ * @returns Le trimestre et sa date limite.
+ */
+export function quarterDeclaration(date: string): { quarter: Period; deadline: string } {
+    const quarter = periodContaining('quarter', date);
+    const endYear = Number(quarter.to.slice(0, 4));
+    const endMonth = Number(quarter.to.slice(5, 7));
+    const deadline = endMonth === 12 ? lastDayOfMonth(endYear + 1, 1) : lastDayOfMonth(endYear, endMonth + 1);
+    return { quarter, deadline };
+}
+
+/**
+ * Montant saisi en euros (« 12,50 », « 12.5 », « 1 200 ») converti en centimes.
+ *
+ * @param raw - Saisie.
+ * @returns Les centimes, ou `null` si la saisie n'est pas un montant positif ou nul à deux décimales au plus.
+ */
+export function parseEuroInput(raw: string): number | null {
+    const normalized = raw.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.');
+    if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
+    return Math.round(Number(normalized) * 100);
+}
+
+function csvCell(value: string | number): string {
+    const text = String(value);
+    return /[;"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function csvAmount(cents: number): string {
+    return (cents / 100).toFixed(2).replace('.', ',');
+}
+
+/** POURQUOI le BOM et le point-virgule : Excel en français ouvre ainsi le fichier sans assistant d'import. */
+function toCsv(header: string[], rows: (string | number)[][]): string {
+    return `\ufeff${[header, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
+}
+
+/**
+ * Livre des recettes au format CSV (date, référence, client, nature, exemplaires, règlement, montant), du plus ancien
+ * au plus récent. Les dons n'y figurent pas : rien n'est encaissé.
+ *
+ * @param receipts - Recettes de la période.
+ * @returns Le fichier CSV.
+ */
+export function receiptsToCsv(receipts: LedgerReceipt[]): string {
+    const rows = receipts
+        .filter((row) => row.source !== 'gift')
+        .slice()
+        .reverse()
+        .map((row) => [
+            row.date,
+            row.reference,
+            row.customer,
+            row.source === 'stripe' ? 'Vente en ligne' : 'Vente directe',
+            row.books,
+            row.paymentMethod,
+            csvAmount(row.amount),
+        ]);
+    return toCsv(['Date', 'Référence', 'Client', 'Nature', 'Exemplaires', 'Règlement', 'Montant (€)'], rows);
+}
+
+/**
+ * Registre des achats au format CSV (date, fournisseur, catégorie, exemplaires, règlement, montant, note), du plus
+ * ancien au plus récent.
+ *
+ * @param expenses - Dépenses de la période.
+ * @returns Le fichier CSV.
+ */
+export function expensesToCsv(expenses: LedgerExpense[]): string {
+    const rows = expenses
+        .slice()
+        .reverse()
+        .map((row) => [
+            row.date,
+            row.supplier,
+            row.category,
+            row.copies || '',
+            row.paymentMethod,
+            csvAmount(row.amount),
+            row.note,
+        ]);
+    return toCsv(['Date', 'Fournisseur', 'Catégorie', 'Exemplaires', 'Règlement', 'Montant (€)', 'Note'], rows);
+}
