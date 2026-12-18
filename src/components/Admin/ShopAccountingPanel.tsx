@@ -37,6 +37,8 @@ import {
     SHIPPING_BOX_CATEGORY,
     summarizePeriod,
     toParisDate,
+    unitProfitability,
+    labelCostAt,
     VAT_FRANCHISE_THRESHOLD,
     yearRevenue,
     expensesByCategory,
@@ -53,6 +55,7 @@ import {
 } from '@/lib/shop/accounting-ledger';
 import type { StripeFactsStatus } from '@/lib/shop/accounting-stripe';
 import type { ShopMode } from '@/lib/shop/shop-mode';
+import { SHOP_CONFIG } from '@/config/shop';
 
 type AccountingResponse = AccountingSources & {
     mode: ShopMode;
@@ -290,20 +293,48 @@ function ShopAccountingInner({ children }: { children?: ReactNode }) {
                     onSaveSettings={(settings) => send('PUT', settings)}
                 />
             )}
-            {data && ledger && tab === 'stats' && <StatsView ledger={ledger} period={period} stock={data.stock} />}
+            {data && ledger && tab === 'stats' && (
+                <StatsView
+                    ledger={ledger}
+                    period={period}
+                    stock={data.stock}
+                    labelCost={labelCostAt(data.settings.labelTariffs, today())}
+                />
+            )}
         </div>
     );
 }
+
+const RELAY_SHIPPING_PRICE = Math.round(
+    (SHOP_CONFIG.shippingCarriers.find((carrier) => carrier.type === 'relay')?.price ?? 0) * 100,
+);
 
 function StatsView({
     ledger,
     period,
     stock,
+    labelCost,
 }: {
     ledger: ReturnType<typeof buildLedger>;
     period: ReturnType<typeof periodContaining>;
     stock: number;
+    labelCost: number;
 }) {
+    const unit = unitProfitability({
+        bookPrice: Math.round(SHOP_CONFIG.book.price * 100),
+        relayShippingPrice: RELAY_SHIPPING_PRICE,
+        averageBookCost: ledger.averageBookCost ?? 0,
+        averageBoxCost: ledger.averageBoxCost ?? 0,
+        labelCost,
+    });
+    const unitRows: { label: string; key: keyof typeof unit.pickup; negative: boolean }[] = [
+        { label: 'Payé par l’acheteur', key: 'price', negative: false },
+        { label: 'Frais Stripe (estimés)', key: 'stripeFee', negative: true },
+        { label: 'URSSAF et impôt (13,4 %)', key: 'setAside', negative: true },
+        { label: 'Coût du livre', key: 'bookCost', negative: true },
+        { label: 'Étiquette Mondial Relay', key: 'label', negative: true },
+        { label: 'Carton', key: 'box', negative: true },
+    ];
     const now = today();
     const { total } = summarizePeriod(ledger, period);
     const forecast = forecastAccounting(ledger, now, stock);
@@ -313,7 +344,9 @@ function StatsView({
     );
     const marginPerBook =
         total.booksSold > 0
-            ? Math.round((total.revenue - total.stripeFees - total.labels - total.bookCost) / total.booksSold)
+            ? Math.round(
+                  (total.revenue - total.stripeFees - total.labels - total.boxCost - total.bookCost) / total.booksSold,
+              )
             : null;
     const booksPerMonth = forecast.booksPerDay * 30;
     const printRun = forecast.printRun;
@@ -382,6 +415,54 @@ function StatsView({
                             </div>
                         )}
                     </dl>
+                </Card>
+                <Card title="Rentabilité d’un livre">
+                    <table className="w-full text-sm">
+                        <caption className="sr-only">Ce que rapporte un livre selon le mode de livraison</caption>
+                        <thead>
+                            <tr className="text-xs text-mp-text-muted">
+                                <th scope="col" className="py-2 text-left font-normal">
+                                    Par livre
+                                </th>
+                                <th scope="col" className="py-2 text-right font-normal">
+                                    Main propre
+                                </th>
+                                <th scope="col" className="py-2 text-right font-normal">
+                                    Mondial Relay
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-mp-border">
+                            {unitRows.map((row) => (
+                                <tr key={row.key}>
+                                    <th scope="row" className="py-2 text-left font-normal text-mp-text-muted">
+                                        {row.label}
+                                    </th>
+                                    {[unit.pickup, unit.relay].map((channel, index) => (
+                                        <td key={index} className="py-2 text-right font-mono">
+                                            {row.negative && channel[row.key] === 0
+                                                ? '–'
+                                                : `${row.negative ? '− ' : ''}${formatEuros(channel[row.key])}`}
+                                        </td>
+                                    ))}
+                                </tr>
+                            ))}
+                            <tr className="font-semibold text-mp-text-heading">
+                                <th scope="row" className="py-2 text-left">
+                                    Il te reste
+                                </th>
+                                <td className="py-2 text-right font-mono">{formatEuros(unit.pickup.margin)}</td>
+                                <td className="py-2 text-right font-mono">{formatEuros(unit.relay.margin)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p className="mt-3 text-xs text-mp-text-muted">
+                        {ledger.averageBookCost === null || ledger.averageBoxCost === null
+                            ? 'Saisis un tirage et un achat de cartons pour des chiffres complets. '
+                            : ''}
+                        Pour que l’acheteur paie l’étiquette et le carton, le port Mondial Relay serait de{' '}
+                        {formatEuros(unit.coveringShippingPrice)} au lieu de {formatEuros(RELAY_SHIPPING_PRICE)}.
+                    </p>
                 </Card>
                 <Card title={`Dépenses par catégorie, ${period.label}`}>
                     <RankingBars

@@ -14,6 +14,7 @@ import {
     shiftPeriod,
     summarizePeriod,
     toParisDate,
+    unitProfitability,
     yearRevenue,
     type AccountingEntry,
     type AccountingOrder,
@@ -208,6 +209,29 @@ describe('étiquettes Mondial Relay', () => {
         const csv = expensesToCsv(ledger.expenses);
         expect(csv).toContain('2026-11-14;Mondial Relay');
         expect(csv).not.toContain('2026-11-10');
+    });
+});
+
+describe('rentabilité d’un livre', () => {
+    it('compare main propre et Mondial Relay et calcule le port qui couvre étiquette et carton', () => {
+        const result = unitProfitability({
+            bookPrice: 3900,
+            relayShippingPrice: 1,
+            averageBookCost: 1420,
+            averageBoxCost: 120,
+            labelCost: 451,
+        });
+        expect(result.pickup).toEqual({
+            price: 3900,
+            stripeFee: 84,
+            setAside: 523,
+            bookCost: 1420,
+            label: 0,
+            box: 0,
+            margin: 1873,
+        });
+        expect(result.relay.margin).toBe(3901 - 84 - 523 - 1420 - 451 - 120);
+        expect(result.coveringShippingPrice).toBe(671);
     });
 });
 

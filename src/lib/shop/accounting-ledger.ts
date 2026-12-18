@@ -603,6 +603,60 @@ export function parseEuroInput(raw: string): number | null {
     return Math.round(Number(normalized) * 100);
 }
 
+/** Ce que rapporte un livre vendu par un mode de livraison, en centimes. */
+export interface UnitProfit {
+    /** Prix payé par l'acheteur, port compris. */
+    price: number;
+    stripeFee: number;
+    setAside: number;
+    bookCost: number;
+    label: number;
+    box: number;
+    margin: number;
+}
+
+/**
+ * Rentabilité d'un livre en remise en main propre et en Mondial Relay, et port qui ferait payer à l'acheteur
+ * l'étiquette et le carton.
+ *
+ * POURQUOI diviser par (1 − 1,5 % − 13,4 %) : chaque euro de port ajouté paie aussi la part variable de Stripe et
+ * les prélèvements URSSAF ; la part fixe de Stripe (0,25 €) est déjà payée par le livre.
+ *
+ * @param input.bookPrice - Prix du livre.
+ * @param input.relayShippingPrice - Port Mondial Relay facturé aujourd'hui.
+ * @param input.averageBookCost - Coût moyen d'un exemplaire (0 sans tirage saisi).
+ * @param input.averageBoxCost - Coût moyen d'un carton (0 sans achat saisi).
+ * @param input.labelCost - Prix actuel d'une étiquette.
+ * @returns La marge par mode et le port qui couvrirait étiquette et carton.
+ */
+export function unitProfitability(input: {
+    bookPrice: number;
+    relayShippingPrice: number;
+    averageBookCost: number;
+    averageBoxCost: number;
+    labelCost: number;
+}): { pickup: UnitProfit; relay: UnitProfit; coveringShippingPrice: number } {
+    const profit = (price: number, label: number, box: number): UnitProfit => {
+        const stripeFee = estimateStripeFee(price);
+        const setAside = Math.round(price * MICRO_TOTAL_RATE);
+        const bookCost = input.averageBookCost;
+        return {
+            price,
+            stripeFee,
+            setAside,
+            bookCost,
+            label,
+            box,
+            margin: price - stripeFee - setAside - bookCost - label - box,
+        };
+    };
+    return {
+        pickup: profit(input.bookPrice, 0, 0),
+        relay: profit(input.bookPrice + input.relayShippingPrice, input.labelCost, input.averageBoxCost),
+        coveringShippingPrice: Math.ceil((input.labelCost + input.averageBoxCost) / (1 - 0.015 - MICRO_TOTAL_RATE)),
+    };
+}
+
 /** Fenêtre du rythme de vente qui sert aux prévisions. */
 export const FORECAST_WINDOW_DAYS = 90;
 
