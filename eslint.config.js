@@ -64,6 +64,8 @@ export default defineConfig([
         'public/libs/',
         'workers/**/node_modules/',
         'workers/**/.wrangler/',
+        // POURQUOI : skill tierce copiée telle quelle (Cloudflare), mise à jour en recopiant l'amont.
+        '.claude/skills/security-audit/',
     ]),
     js.configs.recommended,
     tseslint.configs.recommended,
