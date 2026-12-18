@@ -20,7 +20,7 @@ import {
     type AccountingSources,
     type LabelTariff,
 } from './accounting-ledger';
-import { listAccountingSources } from './inventory';
+import { getStockLevel, listAccountingSources } from './inventory';
 import { resolveShopDatabase, type ShopDatabase } from './shop-database';
 import type { ShopMode } from './shop-mode';
 
@@ -245,14 +245,16 @@ export async function saveAccountingSettings(
  *
  * @param mode - Jeu de données.
  * @param database - Base (par défaut, Turso).
- * @returns Les sources du livre (`buildLedger`).
+ * @returns Les sources du livre (`buildLedger`) et le stock actuel (prévisions).
  */
 export async function loadAccountingSources(mode: ShopMode, database?: ShopDatabase): Promise<AccountingSources> {
     const target = await requireDatabase(database);
-    const [shop, entries, settings] = await Promise.all([
-        listAccountingSources(mode, target),
+    // POURQUOI d'abord seul : sur une base neuve, deux appels simultanés d'`inventory.ts` y créeraient deux fois ses tables.
+    const shop = await listAccountingSources(mode, target);
+    const [entries, settings, stock] = await Promise.all([
         target.execute({ sql: `SELECT * FROM ${ENTRIES} WHERE mode = ? ORDER BY date, id`, args: [mode] }),
         getAccountingSettings(target),
+        getStockLevel(mode, target),
     ]);
     return {
         orders: shop.orders.map((order) => ({
@@ -268,5 +270,6 @@ export async function loadAccountingSources(mode: ShopMode, database?: ShopDatab
         gifts: shop.gifts,
         entries: Array.from(entries.rows, rowToEntry),
         settings,
+        stock,
     };
 }

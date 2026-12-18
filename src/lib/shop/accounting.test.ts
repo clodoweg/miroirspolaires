@@ -100,6 +100,7 @@ describe('saisies de compta', () => {
         const loaded = await loadAccountingSources('live', database);
         expect(loaded.orders).toEqual([expect.objectContaining({ id: 'cs_live_aaaaaaaaaa1', amountTotal: 3901 })]);
         expect(loaded.gifts).toEqual([{ createdAt: NOW.toISOString(), quantity: 2, recipient: 'Ness' }]);
+        expect(loaded.stock).toBe(-3);
         expect((await loadAccountingSources('test', database)).orders).toEqual([]);
     });
 });

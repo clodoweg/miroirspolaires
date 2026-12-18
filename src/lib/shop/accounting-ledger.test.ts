@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
     buildLedger,
     estimateStripeFee,
+    expensesByCategory,
+    forecastAccounting,
+    lastMonths,
     expensesToCsv,
     labelCostAt,
     parseEuroInput,
@@ -53,6 +56,7 @@ function sources(overrides: Partial<AccountingSources> = {}): AccountingSources 
         gifts: [],
         entries: [],
         settings: { categories: ['Autres'], labelTariffs: [{ from: '2000-01-01', amount: 451 }] },
+        stock: 0,
         ...overrides,
     };
 }
@@ -183,5 +187,72 @@ describe('livre et synthèse', () => {
         expect(receipts.split('\r\n')[1]).toBe('2026-11-10;cs_live_1;Camille;Vente en ligne;1;Carte (Stripe);39,01');
         const expenses = expensesToCsv([{ ...ledger.expenses[0], note: 'Colis "fragile"; urgent' }]);
         expect(expenses).toContain('"Colis ""fragile""; urgent"');
+    });
+});
+
+describe('statistiques et prévisions', () => {
+    const ledger = buildLedger(
+        sources({
+            orders: [
+                // 9 livres sur les 90 derniers jours : 0,1 livre et 3,90 € par jour.
+                order({ createdAt: '2026-10-01T10:00:00Z', quantity: 4, amountTotal: 15600, carrierType: 'pickup' }),
+                order({
+                    id: 'cs_2',
+                    createdAt: '2026-12-01T10:00:00Z',
+                    quantity: 5,
+                    amountTotal: 19500,
+                    carrierType: 'pickup',
+                }),
+                order({
+                    id: 'cs_old',
+                    createdAt: '2026-01-15T10:00:00Z',
+                    quantity: 1,
+                    amountTotal: 3900,
+                    carrierType: 'pickup',
+                }),
+            ],
+            entries: [entry({ id: 9, date: '2026-01-01', amount: 100000, category: 'Impression', quantity: 100 })],
+        }),
+    );
+
+    it('projette le trimestre et l’année au rythme des 90 derniers jours', () => {
+        const forecast = forecastAccounting(ledger, '2026-12-18', 20);
+        expect(forecast.booksPerDay).toBeCloseTo(0.1);
+        expect(forecast.revenuePerDay).toBeCloseTo(390);
+        expect(forecast.quarter).toMatchObject({ label: 'T4 2026', revenue: 35100 + Math.round(390 * 13) });
+        expect(forecast.year.revenue).toBe(39000 + Math.round(390 * 13));
+        expect(forecast.stockOutDate).toBe('2027-07-06');
+        expect(forecastAccounting(ledger, '2026-12-18', 0).stockOutDate).toBeNull();
+    });
+
+    it('dit combien de livres il reste à vendre pour rembourser le tirage', () => {
+        const { printRun } = forecastAccounting(ledger, '2026-12-18', 20);
+        const recovered =
+            39000 -
+            3 * 25 -
+            Math.round(15600 * 0.015) -
+            Math.round(19500 * 0.015) -
+            Math.round(3900 * 0.015) -
+            Math.round(39000 * 0.134);
+        expect(printRun).toMatchObject({ cost: 100000, recovered });
+        expect(printRun?.booksToGo).toBe(Math.ceil((100000 - recovered) / (recovered / 10)));
+        expect(forecastAccounting(buildLedger(sources()), '2026-12-18', 0).printRun).toBeNull();
+    });
+
+    it('liste les 12 derniers mois et les dépenses par catégorie', () => {
+        const period = lastMonths('2026-03-10', 12);
+        expect(period.months[0]).toBe('2025-04');
+        expect(period.months.at(-1)).toBe('2026-03');
+        expect(period.to).toBe('2026-03-31');
+        expect(
+            expensesByCategory([
+                { ...ledger.expenses[0], category: 'A', amount: 5 },
+                { ...ledger.expenses[0], category: 'B', amount: 7 },
+                { ...ledger.expenses[0], category: 'A', amount: 4 },
+            ]),
+        ).toEqual([
+            { label: 'A', value: 9 },
+            { label: 'B', value: 7 },
+        ]);
     });
 });

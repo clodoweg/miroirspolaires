@@ -103,6 +103,8 @@ export interface AccountingSources {
     gifts: AccountingGift[];
     entries: AccountingEntry[];
     settings: AccountingSettings;
+    /** Stock actuel (somme du registre) ; négatif = précommandes à servir. */
+    stock: number;
 }
 
 export interface LedgerReceipt {
@@ -501,6 +503,125 @@ export function parseEuroInput(raw: string): number | null {
     const normalized = raw.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.');
     if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
     return Math.round(Number(normalized) * 100);
+}
+
+/** Fenêtre du rythme de vente qui sert aux prévisions. */
+export const FORECAST_WINDOW_DAYS = 90;
+
+export interface AccountingForecast {
+    /** Livres vendus par jour sur les `FORECAST_WINDOW_DAYS` derniers jours. */
+    booksPerDay: number;
+    /** CA encaissé par jour sur la même fenêtre, en centimes. */
+    revenuePerDay: number;
+    /** CA attendu à la fin du trimestre et de l'année en cours : déjà encaissé, plus le rythme jusqu'à la fin. */
+    quarter: { label: string; revenue: number; setAside: number };
+    year: { label: string; revenue: number; setAside: number };
+    /** Jour estimé où le stock tombe à zéro ; `null` sans stock ou sans ventes récentes. */
+    stockOutDate: string | null;
+    /** Remboursement des tirages par les ventes ; `null` sans tirage saisi. */
+    printRun: { cost: number; recovered: number; booksToGo: number | null } | null;
+}
+
+function addDays(date: string, days: number): string {
+    return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function daysUntil(from: string, to: string): number {
+    return Math.max(0, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000));
+}
+
+/**
+ * Prévisions au rythme des 90 derniers jours.
+ *
+ * POURQUOI ce qui « rembourse » un tirage : le CA moins les frais Stripe, les étiquettes et ce qu'il faut mettre de
+ * côté. Les autres dépenses (site, matériel) ne sont pas imputées au livre.
+ *
+ * shortcut: rythme linéaire, sans saisonnalité (Noël) ; affiner avec l'année précédente quand il y en aura une.
+ *
+ * @param ledger - Livre complet.
+ * @param today - Jour `AAAA-MM-JJ` (Paris).
+ * @param stock - Stock actuel.
+ * @returns Les projections.
+ */
+export function forecastAccounting(ledger: Ledger, today: string, stock: number): AccountingForecast {
+    const windowStart = addDays(today, 1 - FORECAST_WINDOW_DAYS);
+    const recent = summarizePeriod(ledger, {
+        kind: 'year',
+        from: windowStart,
+        to: today,
+        months: [],
+        label: '',
+    }).total;
+    const booksPerDay = recent.booksSold / FORECAST_WINDOW_DAYS;
+    const revenuePerDay = recent.revenue / FORECAST_WINDOW_DAYS;
+    const project = (period: Period) => {
+        const sofar = summarizePeriod(ledger, { ...period, to: today }).total.revenue;
+        const revenue = sofar + Math.round(revenuePerDay * daysUntil(today, period.to));
+        return { label: period.label, revenue, setAside: Math.round(revenue * MICRO_TOTAL_RATE) };
+    };
+
+    let printRun: AccountingForecast['printRun'] = null;
+    if (ledger.printCost > 0) {
+        const allTime = summarizePeriod(ledger, {
+            kind: 'year',
+            from: '0000-01-01',
+            to: '9999-12-31',
+            months: [],
+            label: '',
+        }).total;
+        const recovered = allTime.revenue - allTime.stripeFees - allTime.labels - allTime.setAside;
+        const netPerBook = allTime.booksSold > 0 ? recovered / allTime.booksSold : 0;
+        const missing = ledger.printCost - recovered;
+        printRun = {
+            cost: ledger.printCost,
+            recovered,
+            booksToGo: missing <= 0 ? 0 : netPerBook > 0 ? Math.ceil(missing / netPerBook) : null,
+        };
+    }
+
+    return {
+        booksPerDay,
+        revenuePerDay,
+        quarter: project(periodContaining('quarter', today)),
+        year: project(periodContaining('year', today)),
+        stockOutDate: stock > 0 && booksPerDay > 0 ? addDays(today, Math.ceil(stock / booksPerDay)) : null,
+        printRun,
+    };
+}
+
+/**
+ * Les `count` derniers mois jusqu'à celui d'un jour, du plus ancien au plus récent.
+ *
+ * @param today - Jour `AAAA-MM-JJ`.
+ * @param count - Nombre de mois.
+ * @returns La période qui les couvre.
+ */
+export function lastMonths(today: string, count: number): Period {
+    const year = Number(today.slice(0, 4));
+    const month = Number(today.slice(5, 7));
+    const months = Array.from({ length: count }, (_, index) => {
+        const date = new Date(Date.UTC(year, month - count + index, 1));
+        return date.toISOString().slice(0, 7);
+    });
+    return {
+        kind: 'year',
+        from: `${months[0]}-01`,
+        to: lastDayOfMonth(year, month),
+        months,
+        label: `${count} derniers mois`,
+    };
+}
+
+/**
+ * Dépenses d'une période par catégorie, la plus lourde en premier (étiquettes et tirages compris).
+ *
+ * @param expenses - Dépenses de la période.
+ * @returns Les catégories et leur total, en centimes.
+ */
+export function expensesByCategory(expenses: LedgerExpense[]): { label: string; value: number }[] {
+    const totals = new Map<string, number>();
+    for (const expense of expenses) totals.set(expense.category, (totals.get(expense.category) ?? 0) + expense.amount);
+    return [...totals].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
 }
 
 function csvCell(value: string | number): string {
