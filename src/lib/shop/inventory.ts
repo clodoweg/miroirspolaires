@@ -43,6 +43,8 @@ export interface StockMovement {
     note: string;
     recipient: string;
     orderId: string | null;
+    /** Nom du client de la commande liée (vente, annulation), vide s'il n'est pas connu. */
+    customerName: string;
 }
 
 export interface PreorderSettings {
@@ -446,7 +448,8 @@ export async function listStockMovements(
 ): Promise<StockMovement[]> {
     const target = await requireDatabase(database);
     const result = await target.execute({
-        sql: `SELECT * FROM ${MOVEMENTS} WHERE mode = ? ORDER BY id DESC LIMIT ?`,
+        sql: `SELECT m.*, o.customer_name FROM ${MOVEMENTS} m LEFT JOIN ${ORDERS} o ON o.id = m.order_id
+              WHERE m.mode = ? ORDER BY m.id DESC LIMIT ?`,
         args: [mode, Math.min(Math.max(Math.trunc(limit), 1), 1000)],
     });
     return Array.from(result.rows, (row) => ({
@@ -457,6 +460,7 @@ export async function listStockMovements(
         note: String(row.note ?? ''),
         recipient: String(row.recipient ?? ''),
         orderId: row.order_id == null ? null : String(row.order_id),
+        customerName: String(row.customer_name ?? ''),
     }));
 }
 
@@ -581,6 +585,35 @@ export async function listOrders(mode: ShopMode, limit = 300, database?: ShopDat
         args: [mode, Math.min(Math.max(Math.trunc(limit), 1), 1000)],
     });
     return Array.from(result.rows, rowToOrder);
+}
+
+/**
+ * Ce que la compta lit du registre : toutes les commandes et tous les dons d'un jeu de données.
+ *
+ * @param mode - Jeu de données.
+ * @param database - Base (par défaut, Turso).
+ * @returns Les commandes (toutes, sans limite) et les dons, quantité positive.
+ */
+export async function listAccountingSources(
+    mode: ShopMode,
+    database?: ShopDatabase,
+): Promise<{ orders: ShopOrder[]; gifts: { createdAt: string; quantity: number; recipient: string }[] }> {
+    const target = await requireDatabase(database);
+    const [orders, gifts] = await Promise.all([
+        target.execute({ sql: `SELECT * FROM ${ORDERS} WHERE mode = ? ORDER BY created_at`, args: [mode] }),
+        target.execute({
+            sql: `SELECT created_at, quantity, recipient FROM ${MOVEMENTS} WHERE mode = ? AND kind = 'gift' ORDER BY id`,
+            args: [mode],
+        }),
+    ]);
+    return {
+        orders: Array.from(orders.rows, rowToOrder),
+        gifts: Array.from(gifts.rows, (row) => ({
+            createdAt: String(row.created_at),
+            quantity: -Number(row.quantity),
+            recipient: String(row.recipient ?? ''),
+        })),
+    };
 }
 
 /**

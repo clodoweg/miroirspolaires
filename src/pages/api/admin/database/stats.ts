@@ -4,7 +4,7 @@ import path from 'node:path';
 import { requireAdmin, jsonResponse, fileExists } from '@/lib/admin/shared';
 import { readCatalogueSnapshotStatus } from '@/lib/admin/catalogue-snapshots';
 import { getContentReader } from '@/lib/admin/stores/content-reader';
-import { db } from '@/lib/db';
+import type { Client } from '@libsql/client';
 
 export const prerender = false;
 
@@ -22,6 +22,15 @@ export const GET: APIRoute = async ({ locals, url }) => {
         } catch (error) {
             return jsonResponse({ error: String((error as Error).message ?? error) }, 500);
         }
+    }
+
+    // POURQUOI import dynamique : `@/lib/db` lève une exception sans TURSO_DATABASE_URL ; la page répond alors un 503
+    // lisible, comme la boutique, au lieu de planter (en `npm run dev`, le plantage faisait recharger la page en boucle).
+    let db: Client;
+    try {
+        ({ db } = await import('@/lib/db'));
+    } catch {
+        return jsonResponse({ error: 'Turso n’est pas configuré sur ce déploiement.' }, 503);
     }
 
     try {

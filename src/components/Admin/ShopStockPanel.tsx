@@ -3,7 +3,7 @@
  *
  * Responsabilité : afficher le stock et ses chiffres (`GET /api/admin/shop/stock`), saisir les mouvements manuels
  * (arrivée de livres, don, retour, correction : `POST`), activer ou couper la précommande avec son mois de livraison
- * estimée (`PUT`), et montrer le registre des mouvements. Les ventes s'y ajoutent seules au paiement.
+ * estimée (`PUT`), et montrer l'évolution du stock et le registre des mouvements. Les ventes s'y ajoutent seules au paiement.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
@@ -15,7 +15,9 @@ import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import StatTile from './ui/StatTile';
+import StockHistoryChart from './StockHistoryChart';
 import { formatDateTime, formatInteger, formatMonth, pluralize } from '@/lib/admin/formats';
+import { parseEuroInput } from '@/lib/shop/accounting-ledger';
 import type { ManualMovementKind, PreorderSettings, StockMovement, StockSummary } from '@/lib/shop/inventory';
 import type { ShopMode } from '@/lib/shop/shop-mode';
 
@@ -37,7 +39,11 @@ const KIND_LABELS: Record<StockMovement['kind'], string> = {
 };
 
 const FORM_KINDS: { value: ManualMovementKind; label: string; help?: string }[] = [
-    { value: 'restock', label: 'Arrivée de livres' },
+    {
+        value: 'restock',
+        label: 'Arrivée de livres',
+        help: 'Avec son coût, le tirage entre aussi dans la compta (dépense « Impression ») et donne le coût par livre.',
+    },
     { value: 'gift', label: 'Don', help: 'Exemplaire offert : il sort du stock.' },
     { value: 'return', label: 'Retour', help: 'Exemplaire revenu (rétractation, colis non retiré).' },
     {
@@ -81,7 +87,13 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
     const [data, setData] = useState<StockResponse | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [form, setForm] = useState({ kind: 'restock' as ManualMovementKind, quantity: '', note: '', recipient: '' });
+    const [form, setForm] = useState({
+        kind: 'restock' as ManualMovementKind,
+        quantity: '',
+        note: '',
+        recipient: '',
+        cost: '',
+    });
     const [preorderDraft, setPreorderDraft] = useState<{ enabled: boolean; date: string; limit: string }>({
         enabled: false,
         date: '',
@@ -134,6 +146,8 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
             });
             const body = (await response.json().catch(() => ({}))) as { error?: string };
             if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
+            // POURQUOI : 207 quand les livres sont entrés en stock mais pas le coût du tirage dans la compta.
+            if (body.error) toast.error(body.error, { title: 'Coût du tirage non enregistré' });
             reload();
             return true;
         } catch (error) {
@@ -147,9 +161,15 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
     const submitMovement = async (event: React.FormEvent) => {
         event.preventDefault();
         const quantity = Number(form.quantity);
+        const costText = form.kind === 'restock' ? form.cost.trim() : '';
+        const cost = costText ? parseEuroInput(costText) : null;
+        if (costText && !cost) {
+            toast.error('Écris le coût en euros, par exemple 1 250,00.', { title: 'Coût du tirage invalide' });
+            return;
+        }
         const label = FORM_KINDS.find((kind) => kind.value === form.kind)?.label ?? form.kind;
         const accepted = await confirm({
-            title: `${label} : ${quantity > 0 && form.kind === 'adjustment' ? '+' : ''}${quantity} exemplaire(s) ?`,
+            title: `${label} : ${quantity > 0 && form.kind === 'adjustment' ? '+' : ''}${pluralize(quantity, 'exemplaire')} ?`,
             message:
                 mode === 'live'
                     ? 'Le stock réel change aussitôt sur le site public.'
@@ -157,9 +177,10 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
             confirmLabel: 'Enregistrer',
         });
         if (!accepted) return;
-        if (await send('POST', form)) {
-            toast.success('Mouvement enregistré.');
-            setForm((current) => ({ ...current, quantity: '', note: '', recipient: '' }));
+        const { kind, note, recipient } = form;
+        if (await send('POST', { kind, quantity: form.quantity, note, recipient, cost: cost ?? undefined })) {
+            toast.success(cost ? 'Arrivée et coût du tirage enregistrés.' : 'Mouvement enregistré.');
+            setForm((current) => ({ ...current, quantity: '', note: '', recipient: '', cost: '' }));
         }
     };
 
@@ -208,11 +229,18 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
             className: 'w-28',
         },
         {
+            id: 'customer',
+            header: 'Client',
+            // POURQUOI le destinataire en repli : pour un don, c'est la personne qui reçoit le livre.
+            cell: (movement) => movement.customerName || movement.recipient || '–',
+            sortValue: (movement) => movement.customerName || movement.recipient,
+            className: 'max-w-48 truncate',
+        },
+        {
             id: 'detail',
             header: 'Détail',
             mobileBlock: true,
-            cell: (movement) =>
-                [movement.recipient && `Pour ${movement.recipient}`, movement.note].filter(Boolean).join(' · '),
+            cell: (movement) => movement.note,
             className: 'text-mp-text-muted',
         },
     ];
@@ -253,6 +281,14 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                 >
                     Préviens-les après avoir enregistré l’arrivée des livres.
                 </Callout>
+            )}
+
+            {data && (
+                <StockHistoryChart
+                    movements={data.movements}
+                    currentStock={data.summary.stock}
+                    kindLabels={KIND_LABELS}
+                />
             )}
 
             {data && (
@@ -353,6 +389,20 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                                     className={`${INPUT_CLASSES} w-28`}
                                 />
                             </label>
+                            {form.kind === 'restock' && (
+                                <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
+                                    Coût du tirage (€, facultatif)
+                                    <input
+                                        inputMode="decimal"
+                                        value={form.cost}
+                                        placeholder="0,00"
+                                        onChange={(event) =>
+                                            setForm((current) => ({ ...current, cost: event.target.value }))
+                                        }
+                                        className={`${INPUT_CLASSES} w-36`}
+                                    />
+                                </label>
+                            )}
                             {form.kind === 'gift' && (
                                 <label className="flex flex-col gap-1 text-xs text-mp-text-muted">
                                     Destinataire

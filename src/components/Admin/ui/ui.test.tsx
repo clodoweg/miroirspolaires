@@ -59,6 +59,40 @@ describe('DataTable', () => {
         expect(names()).toEqual(['Alain', 'Béa', 'Chloé']);
     });
 
+    it('affiche les lignes par pages, trie sur toutes, et repart à une page quand la liste change', () => {
+        const many: Row[] = Array.from({ length: 5 }, (_, index) => ({
+            id: String(index),
+            name: `Nom ${index}`,
+            amount: index,
+        }));
+        const { rerender } = render(
+            <DataTable caption="Liste" columns={columns} rows={many} getRowId={(row) => row.id} pageSize={2} />,
+        );
+        expect(names()).toEqual(['Nom 0', 'Nom 1']);
+        expect(screen.getByRole('status')).toHaveTextContent('2 sur 5');
+
+        fireEvent.click(screen.getByRole('button', { name: /Montant/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Montant/ }));
+        expect(names()).toEqual(['Nom 4', 'Nom 3']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Afficher 2 de plus' }));
+        expect(names()).toHaveLength(4);
+        fireEvent.click(screen.getByRole('button', { name: 'Tout afficher' }));
+        expect(names()).toHaveLength(5);
+        expect(screen.queryByRole('button', { name: 'Tout afficher' })).toBeNull();
+
+        rerender(
+            <DataTable
+                caption="Liste"
+                columns={columns}
+                rows={many.slice(1)}
+                getRowId={(row) => row.id}
+                pageSize={2}
+            />,
+        );
+        expect(names()).toHaveLength(2);
+    });
+
     it('ouvre une ligne au clic, à Entrée et à Espace', () => {
         const onRowSelect = vi.fn();
         render(
@@ -274,7 +308,7 @@ describe('Drawer', () => {
         expect(document.documentElement.style.overflow).toBe('');
     });
 
-    it('s’efface pendant une confirmation pour la laisser au premier plan, puis revient sans se fermer', async () => {
+    it('reste ouvert sous une confirmation, qui se ferme seule à Échap', async () => {
         const onClose = vi.fn();
         function DrawerWithConfirm() {
             const confirm = useConfirm();
@@ -303,14 +337,14 @@ describe('Drawer', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Annuler…' }));
         expect(await screen.findByRole('heading', { name: 'Annuler la commande ?' })).toBeInTheDocument();
-        expect(dialog.open).toBe(false);
-        expect(screen.getByText('Contenu')).toBeInTheDocument();
+        expect(dialog.open).toBe(true);
+        const confirmDialog = screen.getByRole('heading', { name: 'Annuler la commande ?' }).closest('dialog')!;
 
         act(() => {
-            fireEvent.keyDown(window, { key: 'Escape' });
+            fireEvent(confirmDialog, new Event('cancel', { cancelable: true }));
         });
-        await waitFor(() => expect(dialog.open).toBe(true));
-        expect(screen.queryByRole('heading', { name: 'Annuler la commande ?' })).toBeNull();
+        await waitFor(() => expect(screen.queryByRole('heading', { name: 'Annuler la commande ?' })).toBeNull());
+        expect(dialog.open).toBe(true);
         expect(onClose).not.toHaveBeenCalled();
     });
 });

@@ -23,7 +23,7 @@ interface FieldProps {
 export default function Field({ label, hint, children, className = '' }: FieldProps) {
     return (
         <label
-            className={`flex flex-col gap-1 text-[11px] font-medium tracking-wider text-mp-text-muted uppercase ${className}`}
+            className={`flex flex-col gap-1 text-xs font-medium tracking-wider text-mp-text-muted uppercase ${className}`}
         >
             <span className="flex items-center justify-between">
                 <span>{label}</span>

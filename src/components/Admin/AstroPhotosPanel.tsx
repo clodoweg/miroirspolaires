@@ -39,7 +39,7 @@ import {
     parseAstroListFilter,
     type AstroListFilter,
 } from '@/lib/admin/astro-completeness';
-import { formatDate } from '@/lib/admin/formats';
+import { formatDate, pluralize } from '@/lib/admin/formats';
 import { normalizeForSearch } from '@/lib/admin/command-palette';
 
 interface CsvPhoto {
@@ -234,7 +234,7 @@ function AstroPhotosPanelInner({ remote }: { remote: boolean }) {
 
             {photos.length > 0 && missingSeo > 0 && (
                 <ClaudeCodeNotice
-                    message={`${missingSeo} photo(s) sans description SEO`}
+                    message={`${pluralize(missingSeo, 'photo')} sans description SEO`}
                     commands={['/generate-seo astro']}
                 />
             )}

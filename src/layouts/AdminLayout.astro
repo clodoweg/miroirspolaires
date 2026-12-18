@@ -10,9 +10,13 @@
  * dans le mode courant.
  *
  * Usage :
- *   <AdminLayout active="blog" title="Admin · Blog" description="...">
+ *   <AdminLayout active="blog">
  *     <BlogEditor client:only="react" />
  *   </AdminLayout>
+ *
+ * Le titre de l'onglet du navigateur et la description viennent du registre, comme le menu et l'en-tête de page.
+ * POURQUOI : écrits à la main dans chaque page, ils avaient fini par nommer la même page autrement que le menu
+ * (« Diffusion » pour Newsletter, « Audience » pour Statistiques…).
  *
  * L'en-tête de page (`PageHeader`) est rendu par chaque page ou son panneau ; une page indisponible dans le mode
  * courant garde le sien, suivi de l'explication.
@@ -37,18 +41,17 @@ import { getShopMode, isStripeConfigured } from "@/lib/shop/shop-mode";
 import {
     getAdminGroupTabs,
     getAdminPage,
+    getAdminPageTitle,
     getAdminSectionOf,
     isAdminPageAvailable,
     type AdminPageId,
 } from "@/config/admin-sections";
 
 interface Props {
-    title: string;
-    description: string;
     active?: AdminPageId;
 }
 
-const { title, description, active = "dashboard" } = Astro.props;
+const { active = "dashboard" } = Astro.props;
 
 const adminAccess = Astro.locals.adminAccess;
 const remoteSession = adminAccess?.mode === "remote" ? adminAccess.session : null;
@@ -56,6 +59,7 @@ const mode = remoteSession ? "remote" : "local";
 const contentBranch = remoteSession ? getRemoteAdminConfig().contentBranch : null;
 
 const page = getAdminPage(active);
+const title = `Admin · ${getAdminPageTitle(page)}`;
 const section = getAdminSectionOf(active);
 const tabs = getAdminGroupTabs(active);
 const paletteItems = buildPalettePageItems(mode);
@@ -87,7 +91,7 @@ const searchButtonClass =
 
 <BaseLayout
     title={title}
-    description={description}
+    description={page.description}
     hideNavbar
     hideBreadcrumb
     hideFooter
@@ -185,7 +189,8 @@ const searchButtonClass =
                 {page.group ?? page.label}
             </span>
             <nav aria-label="Fil d'Ariane" class="hidden min-w-0 flex-1 text-sm text-mp-text-muted sm:block">
-                <ol class="flex min-w-0 items-center gap-1.5">
+                {/* POURQUOI `mt-0` : les marges globales des listes (`base.css`) décalaient de 2 px les éléments après le premier. */}
+                <ol class="mt-0 flex min-w-0 items-center gap-1.5 *:mt-0">
                     {section && (
                         <li class="hidden items-center gap-1.5 md:flex">
                             <span class="whitespace-nowrap">{section.label}</span>
@@ -206,18 +211,6 @@ const searchButtonClass =
                 </ol>
             </nav>
 
-            <span
-                title={environmentHint}
-                class:list={[
-                    "hidden items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs sm:inline-flex",
-                    mode === "remote"
-                        ? "border-mp-accent/40 text-mp-accent-strong"
-                        : "border-mp-border text-mp-text-muted",
-                ]}
-            >
-                <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-current"></span>
-                {environmentLabel}
-            </span>
             {
                 // POURQUOI dans le menu plein écran sous 640 px : la barre n'a pas la place (cloche et thème poussés
                 // hors écran).
@@ -228,19 +221,10 @@ const searchButtonClass =
                 )
             }
             {mode === "remote" && <AdminProductionStatus client:only="react" href={releaseHref} />}
-            <a
-                href="/"
-                target="_blank"
-                rel="noopener"
-                class="hidden min-h-touch items-center rounded-md px-2 text-sm text-mp-text-muted sm:flex lg:min-h-8 mouse:hover:text-mp-accent-strong"
-            >
-                Voir le site<span aria-hidden="true">&nbsp;↗</span>
-            </a>
             <AdminActivityCenter client:only="react" mode={mode} scriptLabels={scriptLabels} jobsHref={jobsHref} />
             <AdminThemeButton />
             {remoteSession && (
-                <form method="post" action="/api/auth/github/logout" class="hidden items-center gap-2 text-sm lg:flex">
-                    <span class="hidden text-mp-text-muted md:inline">@{remoteSession.login}</span>
+                <form method="post" action="/api/auth/github/logout" class="hidden items-center text-sm lg:flex">
                     <button
                         type="submit"
                         class="min-h-touch rounded-md px-2 text-mp-text-muted lg:min-h-8 mouse:hover:text-mp-accent-strong"

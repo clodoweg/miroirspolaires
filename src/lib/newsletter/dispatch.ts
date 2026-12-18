@@ -1,5 +1,5 @@
 /**
- * Envoi de l'annonce d'une publication depuis l'admin (`/admin/publication/diffusion`).
+ * Envoi de l'annonce d'une publication depuis l'admin (`/admin/newsletter`).
  *
  * Responsabilité :
  * - `sendTestAnnouncement` : l'e-mail d'annonce à la seule adresse de test (`NEWSLETTER_TEST_EMAIL`). C'est la

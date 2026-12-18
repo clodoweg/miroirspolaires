@@ -177,7 +177,14 @@ export function TimeBarChart({
             </figcaption>
             <div style={{ height }} aria-hidden="true">
                 <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%">
+                    {/* POURQUOI `accessibilityLayer={false}` : sinon Recharts rend le SVG focusable (tabindex) dans un bloc
+                        masqué aux lecteurs d'écran ; les valeurs leur sont données par le tableau `ChartData`. */}
+                    <BarChart
+                        data={data}
+                        margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+                        barCategoryGap="20%"
+                        accessibilityLayer={false}
+                    >
                         <CartesianGrid vertical={false} stroke="var(--color-mp-border)" />
                         <XAxis
                             dataKey="key"

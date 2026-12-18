@@ -11,6 +11,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isWritable = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Voyages" description="Édition des albums voyages." active="voyages">
+<AdminLayout active="voyages">
     <VoyagesEditor client:only="react" remote={!isWritable} />
 </AdminLayout>

@@ -124,10 +124,10 @@ const CARD_LABELS: Record<DashboardCardId, string> = {
     astro: 'Astrophotos',
     todo: 'À faire',
     system: 'Système',
-    audience: 'Audience',
+    audience: 'Statistiques',
     quality: 'Qualité',
     publications: 'Publications',
-    newsletter: 'Lettre d’information',
+    newsletter: 'Newsletter',
 };
 
 function DropIndicator() {
@@ -296,6 +296,8 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                 </Callout>
             )}
 
+            {/* POURQUOI « À faire » avec la boutique : seule, la tuile restait isolée sur une ligne, en doublon de la carte
+                « À faire » (et du score SEO, déjà dans la carte Qualité). */}
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {(dashboard.kind === 'loading' || shop) && (
                     <>
@@ -326,14 +328,16 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                             highlight={(shop?.restockAlerts ?? 0) > 0 && (shop?.stock ?? 0) > 0}
                             href="/admin/boutique/alertes"
                         />
+                        <StatTile
+                            label="À faire"
+                            value={
+                                report ? formatInteger(report.todos.length) : todo.kind === 'error' ? '?' : placeholder
+                            }
+                            hint="Voir la liste"
+                            href="#a-faire"
+                        />
                     </>
                 )}
-                <StatTile
-                    label="À faire"
-                    value={report ? formatInteger(report.todos.length) : todo.kind === 'error' ? '?' : placeholder}
-                    hint={report?.seoScore !== null && report ? `Score SEO ${report.seoScore}/100` : undefined}
-                    href="#a-faire"
-                />
             </div>
 
             <section aria-labelledby="titre-periode" className="flex flex-col gap-4">
@@ -355,9 +359,6 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                               ? 'Depuis le début, par année'
                               : `Évolution ${describeComparison(unit)}`}
                     </span>
-                    {syncError && (
-                        <span className="text-xs text-mp-text-muted">Disposition non synchronisée : {syncError}</span>
-                    )}
                     {!isDefaultDashboardLayout(layout) && (
                         <button
                             type="button"
@@ -368,6 +369,12 @@ export default function AdminDashboard({ notices }: { notices?: ReactNode }) {
                         </button>
                     )}
                 </FilterBar>
+
+                {syncError && (
+                    <Callout tone="warning" title="Disposition non partagée avec tes autres appareils">
+                        {syncError}
+                    </Callout>
+                )}
 
                 {metricsLoad.kind === 'error' && (
                     <Callout tone="danger" title="Graphiques indisponibles">

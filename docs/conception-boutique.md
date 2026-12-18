@@ -339,9 +339,12 @@ SHOP_EMAIL_FROM="Miroirs Polaires <boutique@miroirspolaires.fr>"
 SHOP_ADMIN_URL=https://<preview-dev>.vercel.app
 # Secret de signature du webhook Stripe (facultatif)
 STRIPE_WEBHOOK_SECRET=whsec_...
+# Compta (/admin/boutique/compta) : clé restreinte rk_live_… en lecture seule (Balance, Charges,
+# Checkout Sessions, Payouts) pour lire les frais réels, remboursements et virements des ventes réelles.
+STRIPE_ACCOUNTING_KEY=rk_live_...
 ```
 
-Où les définir : `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` et `STRIPE_WEBHOOK_SECRET` en **Production** (demande et webhook) ; `RESEND_API_KEY` et `SHOP_EMAIL_FROM` en **Production** et en **Preview** (l'envoi du code part de l'admin distant).
+Où les définir : `SHOP_NOTIFY_EMAIL`, `SHOP_ADMIN_URL` et `STRIPE_WEBHOOK_SECRET` en **Production** (demande et webhook) ; `RESEND_API_KEY` et `SHOP_EMAIL_FROM` en **Production** et en **Preview** (l'envoi du code part de l'admin distant) ; `STRIPE_ACCOUNTING_KEY` en **Preview**, limitée à la branche `dev` (seule l'admin la lit, jamais la production).
 
 ---
 

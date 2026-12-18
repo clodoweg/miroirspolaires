@@ -15,11 +15,7 @@ if (!isAdminGranted(Astro.locals)) {
 }
 ---
 
-<AdminLayout
-    title="Admin · Alertes de retour en stock"
-    description="Personnes à prévenir quand le livre revient en stock."
-    active="shop-alerts"
->
+<AdminLayout active="shop-alerts">
     <RestockAlertsPanel client:only="react">
         <AdminHelp>
             <h3>D'où viennent ces adresses</h3>

@@ -2,7 +2,9 @@
  * GET /api/admin/shop/stock?mode=test|live : stock, chiffres, registre des mouvements, réglages de précommande et
  *   nombre de personnes qui attendent le retour en stock.
  * POST /api/admin/shop/stock : ajoute un mouvement saisi à la main.
- *   Body JSON `{ mode, kind: 'restock' | 'gift' | 'return' | 'adjustment', quantity, note?, recipient? }`.
+ *   Body JSON `{ mode, kind: 'restock' | 'gift' | 'return' | 'adjustment', quantity, note?, recipient?, cost? }`.
+ *   `cost` (centimes, arrivée de livres seulement) : coût du tirage, enregistré aussi comme dépense « Impression »
+ *   de la compta (`addAccountingEntry`), avec le nombre d'exemplaires.
  * PUT /api/admin/shop/stock : enregistre la précommande. Body JSON `{ mode, preorderEnabled, preorderMonth: 'AAAA-MM', preorderLimit }` ; le mois et le maximum
  *   (tirage commandé à l'imprimeur) sont obligatoires pour activer la précommande.
  *
@@ -27,6 +29,8 @@ import {
 } from '@/lib/shop/inventory';
 import { listRestockAlerts } from '@/lib/shop/restock-alerts';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
+import { addAccountingEntry } from '@/lib/shop/accounting';
+import { toParisDate } from '@/lib/shop/accounting-ledger';
 
 export const prerender = false;
 
@@ -68,13 +72,20 @@ export const POST: APIRoute = async ({ locals, request, cookies }) => {
     if (blocked) return blocked;
     const body = await readBody(request);
     if (!body) return jsonResponse({ error: 'Corps JSON invalide.' }, 400);
+    const hasCost = body.kind === 'restock' && body.cost !== undefined && body.cost !== null && body.cost !== '';
+    const cost = Number(body.cost);
+    if (hasCost && (!Number.isInteger(cost) || cost <= 0)) {
+        return jsonResponse({ error: 'Coût du tirage invalide.' }, 400);
+    }
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
+    const mode = readAdminShopMode(body.mode, cookies);
+    const now = new Date();
     let movement;
     try {
         movement = await addStockMovement(
-            readAdminShopMode(body.mode, cookies),
+            mode,
             { kind: body.kind, quantity: body.quantity, note: body.note, recipient: body.recipient },
-            new Date(),
+            now,
         );
     } catch (error) {
         const message = (error as Error).message;
@@ -83,7 +94,30 @@ export const POST: APIRoute = async ({ locals, request, cookies }) => {
         console.error('[admin] shop/stock: enregistrement impossible', error);
         return jsonResponse({ error: 'Enregistrement impossible (Turso).' }, 500);
     }
-    return jsonResponse({ movement }, 201);
+    if (!hasCost) return jsonResponse({ movement }, 201);
+    try {
+        const expense = await addAccountingEntry(
+            mode,
+            {
+                kind: 'expense',
+                date: toParisDate(now.toISOString()),
+                amount: cost,
+                category: 'Impression',
+                counterpart: 'Imprimeur',
+                quantity: movement.quantity,
+                note: typeof body.note === 'string' ? body.note : '',
+            },
+            now,
+        );
+        return jsonResponse({ movement, expense }, 201);
+    } catch (error) {
+        // POURQUOI 207 : les livres sont bien entrés en stock ; seul le coût est à ressaisir dans la compta.
+        console.error('[admin] shop/stock: coût du tirage non enregistré', error);
+        return jsonResponse(
+            { movement, error: 'Livres enregistrés, mais pas le coût du tirage : ajoute-le dans Compta.' },
+            207,
+        );
+    }
 };
 
 export const PUT: APIRoute = async ({ locals, request, cookies }) => {

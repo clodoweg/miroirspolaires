@@ -1,12 +1,13 @@
 /**
  * Palette de commandes de l'admin (⌘K) : entrées et recherche.
  *
- * Responsabilité : construire la liste des pages proposées d'après le registre (`src/config/admin-sections.ts`) et
- * classer les entrées pour une saisie, sans tenir compte des accents ni de la casse. Sans React, pour rester testable ;
+ * Responsabilité : construire la liste des actions de création et des pages proposées d'après le registre
+ * (`src/config/admin-sections.ts`) et classer les entrées pour une saisie, sans tenir compte des accents ni de la casse. Sans React, pour rester testable ;
  * l'affichage est dans `src/components/Admin/shell/AdminCommandPalette.tsx`.
  */
 import {
-    ADMIN_DASHBOARD,
+    ADMIN_PAGES,
+    ADMIN_TOP_PAGES,
     ADMIN_SECTIONS,
     isAdminPageAvailable,
     type AdminDisplayMode,
@@ -78,15 +79,36 @@ function toItem(page: AdminPage, section: string, mode: AdminDisplayMode): Palet
     };
 }
 
+/** Créations ouvertes directement : la page cible lit `?new=true` et ouvre un formulaire vide. */
+const PALETTE_ACTIONS = [
+    { id: 'action-new-post', pageId: 'blog', label: 'Nouvel article', description: 'Créer un article de blog.' },
+    { id: 'action-new-voyage', pageId: 'voyages', label: 'Nouveau voyage', description: 'Créer un récit de voyage.' },
+    { id: 'action-new-video', pageId: 'videos', label: 'Nouvelle vidéo', description: 'Ajouter une vidéo YouTube.' },
+] as const;
+
+function toActionItem(action: (typeof PALETTE_ACTIONS)[number], mode: AdminDisplayMode): PalettePageItem {
+    const page = ADMIN_PAGES.find((candidate) => candidate.id === action.pageId);
+    if (!page) throw new Error(`Page inconnue pour l'action ${action.id} : ${action.pageId}`);
+    return {
+        ...toItem(page, 'Actions', mode),
+        id: action.id,
+        label: action.label,
+        description: action.description,
+        href: `${page.href}?new=true`,
+    };
+}
+
 /**
- * Pages proposées par la palette, tableau de bord en tête puis section par section.
+ * Entrées de la palette : actions de création en tête, puis pages hors section (tableau de bord, mise en production)
+ * et section par section.
  *
  * @param mode - Mode de l'admin : les pages qui n'y fonctionnent pas restent listées, grisées.
- * @returns Les entrées, dans l'ordre de la barre latérale.
+ * @returns Les entrées, actions d'abord puis pages dans l'ordre de la barre latérale.
  */
 export function buildPalettePageItems(mode: AdminDisplayMode): PalettePageItem[] {
     return [
-        toItem(ADMIN_DASHBOARD, 'Général', mode),
+        ...PALETTE_ACTIONS.map((action) => toActionItem(action, mode)),
+        ...ADMIN_TOP_PAGES.map((page) => toItem(page, 'Général', mode)),
         ...ADMIN_SECTIONS.flatMap((section) => section.pages.map((page) => toItem(page, section.label, mode))),
     ];
 }

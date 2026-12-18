@@ -12,11 +12,7 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Exoplanètes"
-    description="Exoplanètes : statistiques et mise à jour."
-    active="db-exoplanets"
->
+<AdminLayout active="db-exoplanets">
     <DatabasePanel client:only="react" view="exoplanets" remote={!isLocal} />
     {
         // POURQUOI : ces pages du site sont générées au build ; une mise à jour Turso exige un redéploiement.

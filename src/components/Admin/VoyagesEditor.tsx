@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { pluralize } from '@/lib/admin/formats';
 import { LayoutGrid, List, Settings } from 'lucide-react';
 import { getLocalImageDimensions } from '@/utils/imageService';
 import EditorHeader from './editor/EditorHeader';
@@ -584,7 +585,9 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
             return [];
         }
         await loadImages(year, slug);
-        toast.success(`${data.saved.length} image(s) uploadée(s). Sauvegarde pour persister la galerie.`);
+        toast.success(
+            `${pluralize(data.saved.length, 'image envoyée', 'images envoyées')}. Sauvegarde pour persister la galerie.`,
+        );
         const hadCover = !!fm.image;
         setFm((prev) => {
             const next = { ...prev };
@@ -948,13 +951,13 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                             <button
                                                 type="button"
                                                 onClick={shuffleGallery}
-                                                className="rounded-sm border border-mp-border bg-mp-surface px-2.5 py-1 text-[10px] font-semibold text-mp-text-secondary shadow-xs transition-colors hover:border-mp-accent hover:bg-mp-accent/5 hover:text-mp-accent-strong"
+                                                className="rounded-sm border border-mp-border bg-mp-surface px-2.5 py-1 text-xs font-semibold text-mp-text-secondary shadow-xs transition-colors hover:border-mp-accent hover:bg-mp-accent/5 hover:text-mp-accent-strong"
                                                 title="Mélanger aléatoirement l'ordre des images de la galerie"
                                             >
                                                 Mélanger 🎲
                                             </button>
                                         )}
-                                        <span className="font-mono text-[11px] whitespace-nowrap text-mp-text-muted">
+                                        <span className="font-mono text-xs whitespace-nowrap text-mp-text-muted">
                                             Galerie : {fm.gallery.length} / {images.length} images
                                         </span>
                                         <div className="flex items-center rounded-sm border border-mp-border bg-mp-surface p-0.5">
@@ -1011,19 +1014,19 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                             className="h-full w-full object-cover"
                                                         />
                                                         {inGallery && (
-                                                            <span className="absolute top-1 left-1 rounded-sm bg-mp-accent-strong px-1.5 py-0.5 font-mono text-[10px] font-semibold text-mp-deep-space">
+                                                            <span className="absolute top-1 left-1 rounded-sm bg-mp-accent-strong px-1.5 py-0.5 font-mono text-xs font-semibold text-mp-deep-space">
                                                                 #{idx + 1}
                                                             </span>
                                                         )}
                                                         {isCover && (
-                                                            <span className="absolute top-1 right-1 rounded-sm bg-mp-text-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold text-mp-deep-space">
+                                                            <span className="absolute top-1 right-1 rounded-sm bg-mp-text-primary px-1.5 py-0.5 font-mono text-xs font-semibold text-mp-deep-space">
                                                                 cover
                                                             </span>
                                                         )}
                                                     </div>
                                                     <div className="space-y-1 p-2">
                                                         <div
-                                                            className="truncate font-mono text-[10px] text-mp-text-secondary"
+                                                            className="truncate font-mono text-xs text-mp-text-secondary"
                                                             title={img.name}
                                                         >
                                                             {img.name}
@@ -1035,7 +1038,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                         type="button"
                                                                         disabled={autoGallery}
                                                                         onClick={() => moveGallery(img.rel, -1)}
-                                                                        className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent disabled:opacity-40"
+                                                                        className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs hover:border-mp-accent disabled:opacity-40"
                                                                     >
                                                                         ↑
                                                                     </button>
@@ -1043,7 +1046,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                         type="button"
                                                                         disabled={autoGallery}
                                                                         onClick={() => moveGallery(img.rel, 1)}
-                                                                        className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent disabled:opacity-40"
+                                                                        className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs hover:border-mp-accent disabled:opacity-40"
                                                                     >
                                                                         ↓
                                                                     </button>
@@ -1051,7 +1054,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                         type="button"
                                                                         disabled={autoGallery}
                                                                         onClick={() => removeFromGallery(img.rel)}
-                                                                        className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent disabled:opacity-40"
+                                                                        className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs hover:border-mp-accent disabled:opacity-40"
                                                                     >
                                                                         retirer
                                                                     </button>
@@ -1061,7 +1064,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                     type="button"
                                                                     disabled={autoGallery}
                                                                     onClick={() => addToGallery(img.rel)}
-                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent disabled:opacity-40"
+                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs hover:border-mp-accent disabled:opacity-40"
                                                                 >
                                                                     + galerie
                                                                 </button>
@@ -1069,14 +1072,14 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setCover(img.name)}
-                                                                className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] hover:border-mp-accent"
+                                                                className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs hover:border-mp-accent"
                                                             >
                                                                 cover
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 onClick={() => deleteImageFile(img.name)}
-                                                                className="rounded-sm border border-mp-astro-red/40 px-1.5 py-0.5 text-[10px] text-mp-astro-red hover:bg-mp-astro-red/10"
+                                                                className="rounded-sm border border-mp-astro-red/40 px-1.5 py-0.5 text-xs text-mp-astro-red hover:bg-mp-astro-red/10"
                                                             >
                                                                 ✕
                                                             </button>
@@ -1093,7 +1096,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                     <div className="overflow-hidden rounded-lg border border-mp-border bg-mp-bg-secondary font-sans">
                                         <div className="scrollbar-thin overflow-x-auto">
                                             <table className="w-full border-collapse text-left text-xs">
-                                                <thead className="bg-mp-bg-secondary text-[10px] tracking-wider text-mp-text-muted uppercase">
+                                                <thead className="bg-mp-bg-secondary text-xs tracking-wider text-mp-text-muted uppercase">
                                                     <tr className="border-b border-mp-border">
                                                         <th className="w-[64px] px-4 py-2.5 text-center">Aperçu</th>
                                                         <th className="px-4 py-2.5">Nom du fichier</th>
@@ -1147,17 +1150,17 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                 <td className="px-4 py-2 whitespace-nowrap">
                                                                     <div className="flex flex-wrap gap-1.5">
                                                                         {inGallery && (
-                                                                            <span className="rounded-sm border border-mp-accent/30 bg-mp-accent/15 px-1.5 py-0.5 text-[9px] font-semibold text-mp-accent-strong">
+                                                                            <span className="rounded-sm border border-mp-accent/30 bg-mp-accent/15 px-1.5 py-0.5 text-xs font-semibold text-mp-accent-strong">
                                                                                 Galerie #{idx + 1}
                                                                             </span>
                                                                         )}
                                                                         {isCover && (
-                                                                            <span className="rounded-sm border border-mp-text-primary/30 bg-mp-text-primary/10 px-1.5 py-0.5 text-[9px] font-semibold text-mp-text-heading">
+                                                                            <span className="rounded-sm border border-mp-text-primary/30 bg-mp-text-primary/10 px-1.5 py-0.5 text-xs font-semibold text-mp-text-heading">
                                                                                 Couverture
                                                                             </span>
                                                                         )}
                                                                         {!inGallery && !isCover && (
-                                                                            <span className="text-[10px] text-mp-text-muted italic">
+                                                                            <span className="text-xs text-mp-text-muted italic">
                                                                                 —
                                                                             </span>
                                                                         )}
@@ -1173,7 +1176,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                     onClick={() =>
                                                                                         moveGallery(img.rel, -1)
                                                                                     }
-                                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
+                                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                                     title="Monter dans la galerie"
                                                                                 >
                                                                                     ↑
@@ -1184,7 +1187,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                     onClick={() =>
                                                                                         moveGallery(img.rel, 1)
                                                                                     }
-                                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
+                                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                                     title="Descendre dans la galerie"
                                                                                 >
                                                                                     ↓
@@ -1195,7 +1198,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                     onClick={() =>
                                                                                         removeFromGallery(img.rel)
                                                                                     }
-                                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
+                                                                                    className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                                 >
                                                                                     Retirer
                                                                                 </button>
@@ -1205,7 +1208,7 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                                 type="button"
                                                                                 disabled={autoGallery}
                                                                                 onClick={() => addToGallery(img.rel)}
-                                                                                className="rounded-sm border border-mp-border px-1.5 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
+                                                                                className="rounded-sm border border-mp-border px-1.5 py-0.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong disabled:opacity-40"
                                                                             >
                                                                                 + Galerie
                                                                             </button>
@@ -1213,14 +1216,14 @@ function VoyagesEditorInner({ remote = false }: EditorProps) {
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => setCover(img.name)}
-                                                                            className={`rounded-sm border px-1.5 py-0.5 text-[10px] ${isCover ? 'border-mp-accent bg-mp-accent/10 text-mp-accent-strong' : 'border-mp-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'}`}
+                                                                            className={`rounded-sm border px-1.5 py-0.5 text-xs ${isCover ? 'border-mp-accent bg-mp-accent/10 text-mp-accent-strong' : 'border-mp-border text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong'}`}
                                                                         >
                                                                             Cover
                                                                         </button>
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => deleteImageFile(img.name)}
-                                                                            className="rounded-sm border border-mp-astro-red/40 px-1.5 py-0.5 text-[10px] text-mp-astro-red hover:bg-mp-astro-red/10"
+                                                                            className="rounded-sm border border-mp-astro-red/40 px-1.5 py-0.5 text-xs text-mp-astro-red hover:bg-mp-astro-red/10"
                                                                             title="Supprimer définitivement du disque"
                                                                         >
                                                                             ✕

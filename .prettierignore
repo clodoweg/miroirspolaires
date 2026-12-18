@@ -15,3 +15,5 @@ coverage/
 temp/
 workers/**/node_modules/
 workers/**/.wrangler/
+# Skills tierces copiées telles quelles (Cloudflare, MIT) : ne pas les reformater.
+.claude/skills/security-audit/

@@ -38,7 +38,9 @@ export default function SaveBar({
 }: Props) {
     if (!visible) return null;
     return (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-4 sm:pb-5">
+        // POURQUOI `lg:left-64` : à partir de 1024 px, la barre latérale de l'admin (w-64) occupe la gauche ; centrée sur
+        // toute la fenêtre, la barre débordait dessus.
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-4 sm:pb-5 lg:left-64">
             <div className="pointer-events-auto w-full max-w-5xl rounded-lg border border-mp-border bg-mp-bg-secondary/90 px-4 py-2.5 shadow-floating backdrop-blur-md">
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -65,7 +67,9 @@ export default function SaveBar({
                             type="button"
                             onClick={onSave}
                             disabled={saving || (!dirty && !!onDiscard)}
-                            className={adminButtonClasses('primary')}
+                            // POURQUOI secondaire sans modification : l'enregistrement reste possible (il relance la
+                            // synchronisation des images), mais rien n'attend d'être sauvegardé.
+                            className={adminButtonClasses(dirty || saving ? 'primary' : 'secondary')}
                         >
                             {saving ? '…' : saveLabel}
                         </button>
@@ -93,10 +97,10 @@ function SaveDot({ dirty, saving }: { dirty: boolean; saving: boolean }) {
 function SyncLine({ sync }: { sync?: SyncState }) {
     if (!sync || sync.kind === 'idle') return null;
     if (sync.kind === 'syncing') {
-        return <div className="text-[11px] text-mp-accent-strong">{sync.label ?? 'Synchronisation R2 en cours…'}</div>;
+        return <div className="text-xs text-mp-accent-strong">{sync.label ?? 'Synchronisation R2 en cours…'}</div>;
     }
     if (sync.kind === 'done') {
-        return <div className="text-[11px] text-mp-text-muted">{sync.summary}</div>;
+        return <div className="text-xs text-mp-text-muted">{sync.summary}</div>;
     }
-    return <div className="text-[11px] text-mp-astro-red">{sync.summary}</div>;
+    return <div className="text-xs text-mp-astro-red">{sync.summary}</div>;
 }

@@ -111,6 +111,7 @@ export type AdminPageId =
     | 'shop-orders'
     | 'shop-stock'
     | 'shop-alerts'
+    | 'shop-accounting'
     | 'publication'
     | 'newsletter'
     | 'journal'
@@ -124,6 +125,23 @@ export const ADMIN_DASHBOARD: AdminPage = {
     description: "Vue d'ensemble et actions en attente.",
     availability: 'both',
 };
+
+/**
+ * Mise en production, hors section, juste sous le tableau de bord.
+ *
+ * POURQUOI en tête : c'est l'action la plus lourde de l'admin ; rangée en premier dans « Système », dernière section,
+ * elle passait sous le pli d'un écran de 900 px.
+ */
+export const ADMIN_RELEASE: AdminPage = {
+    id: 'publication',
+    label: 'Mise en production',
+    href: '/admin/publication',
+    description: 'Publier sur le site public les modifications validées sur dev.',
+    availability: 'remote',
+};
+
+/** Pages hors section, en tête de la barre latérale. */
+export const ADMIN_TOP_PAGES: AdminPage[] = [ADMIN_DASHBOARD, ADMIN_RELEASE];
 
 /** Sections de la barre latérale, dans l'ordre d'usage (publier, vendre, contrôler, données, système). */
 export const ADMIN_SECTIONS: AdminSection[] = [
@@ -205,9 +223,10 @@ export const ADMIN_SECTIONS: AdminSection[] = [
             {
                 id: 'newsletter',
                 label: 'Newsletter',
-                href: '/admin/publication/diffusion',
+                href: '/admin/newsletter',
                 description: 'Annoncer une nouvelle publication aux abonnés par e-mail (test en local).',
                 availability: 'both',
+                legacyHrefs: ['/admin/publication/diffusion'],
             },
         ],
     },
@@ -241,6 +260,13 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 label: 'Alertes de retour',
                 href: '/admin/boutique/alertes',
                 description: 'Personnes à prévenir quand le livre revient en stock, et envoi de l’e-mail.',
+                availability: 'both',
+            },
+            {
+                id: 'shop-accounting',
+                label: 'Compta',
+                href: '/admin/boutique/compta',
+                description: 'Recettes, dépenses, tirages et ce qu’il faut mettre de côté pour l’URSSAF.',
                 availability: 'both',
             },
         ],
@@ -343,13 +369,6 @@ export const ADMIN_SECTIONS: AdminSection[] = [
         label: 'Système',
         pages: [
             {
-                id: 'publication',
-                label: 'Mise en production',
-                href: '/admin/publication',
-                description: 'Publier sur le site public les modifications validées sur dev.',
-                availability: 'remote',
-            },
-            {
                 id: 'r2',
                 label: 'Stockage R2',
                 href: '/admin/infra/r2',
@@ -383,25 +402,25 @@ export const ADMIN_SECTIONS: AdminSection[] = [
             {
                 id: 'journal',
                 label: 'Journal',
-                href: '/admin/publication/journal',
+                href: '/admin/infra/journal',
                 description: 'Qui a modifié quoi, et quand.',
                 availability: 'remote',
-                legacyHrefs: ['/admin/journal'],
+                legacyHrefs: ['/admin/journal', '/admin/publication/journal'],
             },
             {
                 id: 'diagnostic',
                 label: 'Diagnostic',
-                href: '/admin/publication/diagnostic',
+                href: '/admin/infra/diagnostic',
                 description: 'Variables de configuration, et accès de l’admin distant au dépôt et à R2.',
                 availability: 'both',
-                legacyHrefs: ['/admin/diagnostic'],
+                legacyHrefs: ['/admin/diagnostic', '/admin/publication/diagnostic'],
             },
         ],
     },
 ];
 
 /** Toutes les pages, tableau de bord compris. */
-export const ADMIN_PAGES: AdminPage[] = [ADMIN_DASHBOARD, ...ADMIN_SECTIONS.flatMap((section) => section.pages)];
+export const ADMIN_PAGES: AdminPage[] = [...ADMIN_TOP_PAGES, ...ADMIN_SECTIONS.flatMap((section) => section.pages)];
 
 /**
  * Nom complet d'une page, groupe compris (« Blog › Images & textes »).
@@ -430,7 +449,7 @@ export function getAdminPage(id: AdminPageId): AdminPage {
  * Retrouve la section d'une page.
  *
  * @param id - Identifiant de la page.
- * @returns La section, ou `undefined` pour le tableau de bord.
+ * @returns La section, ou `undefined` pour une page hors section (tableau de bord, mise en production).
  */
 export function getAdminSectionOf(id: AdminPageId): AdminSection | undefined {
     return ADMIN_SECTIONS.find((section) => section.pages.some((page) => page.id === id));

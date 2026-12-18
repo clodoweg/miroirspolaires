@@ -11,10 +11,12 @@
 import { resolveBackupBucket } from './backups';
 import { isRedeployConfigured } from './production-redeploy';
 import { resolveUmamiConfig } from './umami-client';
+import { resolveAccountingKey } from '@/lib/shop/accounting-stripe';
 
 /** Fonctions dont la configuration est vérifiée. */
 export type ConfigurableFeatureId =
     | 'shop-email'
+    | 'shop-accounting'
     | 'newsletter-send'
     | 'newsletter-broadcast'
     | 'backups'
@@ -77,9 +79,16 @@ export function collectConfigurationStatus(env: Env = process.env): FeatureConfi
             ]),
         },
         {
+            id: 'shop-accounting',
+            label: 'Boutique : frais Stripe réels',
+            href: '/admin/boutique/compta',
+            effect: 'frais Stripe estimés, remboursements et virements absents de la compta des ventes réelles',
+            missingVariables: resolveAccountingKey('live', env) ? [] : ['STRIPE_ACCOUNTING_KEY'],
+        },
+        {
             id: 'newsletter-send',
             label: 'Lettre d’information : envoi',
-            href: '/admin/publication/diffusion',
+            href: '/admin/newsletter',
             effect: 'aucun e-mail ne part, même de test',
             missingVariables: missing(env, [
                 ['NEWSLETTER_RESEND_API_KEY', 'RESEND_API_KEY'],
@@ -89,7 +98,7 @@ export function collectConfigurationStatus(env: Env = process.env): FeatureConfi
         {
             id: 'newsletter-broadcast',
             label: 'Lettre d’information : diffusion aux abonnés',
-            href: '/admin/publication/diffusion',
+            href: '/admin/newsletter',
             effect: 'pas de liste des abonnés ni de diffusion (admin distant)',
             missingVariables: missing(env, ['NEWSLETTER_SEGMENT_ID', ['NEWSLETTER_EMAIL_FROM', 'SHOP_EMAIL_FROM']]),
         },

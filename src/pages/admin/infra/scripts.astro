@@ -13,6 +13,6 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout title="Admin · Scripts" description="Exécution des scripts SEO et de checks." active="scripts">
+<AdminLayout active="scripts">
     {isLocal ? <ScriptsRunner client:only="react" /> : <RemoteJobsPanel client:only="react" />}
 </AdminLayout>

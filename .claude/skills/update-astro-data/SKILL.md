@@ -9,7 +9,7 @@ argument-hint: "variable-stars|gaia|exoplanets|comets|asteroids|check"
 
 Prérequis `.env` : `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`. Les scripts appellent des API publiques (VizieR, CDS XMatch, NASA Exoplanet Archive, var.astro.cz, Minor Planet Center) et durent de quelques minutes à plusieurs heures.
 
-**Annoncer la commande et son effet destructif, puis attendre l'accord de l'utilisateur.**
+**Avant chaque import, cross-match, `--reset` ou création d'index, annoncer la commande et son effet destructif, puis attendre l'accord de l'utilisateur** : ces scripts effacent ou réécrivent des tables Turso partagées avec la production. Le diagnostic (§ 1) et `create-indexes.mjs --check` sont en lecture seule et se lancent directement.
 
 ## 1. Diagnostic (lecture seule)
 

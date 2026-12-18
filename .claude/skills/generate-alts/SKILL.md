@@ -7,7 +7,7 @@ argument-hint: "[blog|voyages] [année/slug]"
 
 # Textes alternatifs du blog et des voyages
 
-Les boutons de l'admin ne génèrent plus d'alts. `update-content.mjs` signale ce qui manque.
+Les boutons de l'admin ne génèrent pas d'alts : `update-content.mjs` signale seulement ce qui manque.
 
 ## Où écrire
 

@@ -2,7 +2,7 @@
 /**
  * Navigation de l'administration (barre latérale).
  *
- * Responsabilité : lister le tableau de bord puis les sections du registre (`src/config/admin-sections.ts`), à un
+ * Responsabilité : lister les pages hors section (tableau de bord, mise en production) puis les sections du registre (`src/config/admin-sections.ts`), à un
  * seul niveau : un groupe de pages (Blog, Astrophotos…) n'y prend qu'une ligne, ses pages sont des onglets de
  * l'en-tête (`AdminLayout.astro`). Les entrées qui ne fonctionnent pas dans le mode courant restent listées, grisées
  * avec un badge (« distant » en local, « local » à distance).
@@ -21,6 +21,7 @@ import AdminSectionIcon from "./AdminSectionIcon.astro";
 import {
     ADMIN_DASHBOARD,
     ADMIN_SECTIONS,
+    ADMIN_TOP_PAGES,
     getAdminNavEntries,
     isAdminPageAvailable,
     type AdminDisplayMode,
@@ -61,26 +62,43 @@ const sections = ADMIN_SECTIONS.map((section) => {
         isOpen: hasActiveEntry || !collapsedSections.has(section.id),
     };
 });
-const isDashboard = active === ADMIN_DASHBOARD.id;
+const topPages = ADMIN_TOP_PAGES.map((page) => ({
+    page,
+    icon: page.id === ADMIN_DASHBOARD.id ? "accueil" : page.id,
+    isActive: page.id === active,
+    isUnavailable: !isAdminPageAvailable(page, mode),
+}));
 const unavailableBadge = mode === "remote" ? "local" : "distant";
 const linkBase =
     "flex min-h-touch w-full items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-200 lg:min-h-7";
 ---
 
 <nav aria-label="Navigation de l'admin" class="flex flex-col gap-3 text-sm">
-    <a
-        href={ADMIN_DASHBOARD.href}
-        aria-current={isDashboard ? "page" : undefined}
-        class:list={[
-            linkBase,
-            isDashboard
-                ? "bg-mp-accent/15 font-medium text-mp-accent-strong"
-                : "text-mp-text-body mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-text-heading",
-        ]}
-    >
-        <AdminSectionIcon name="accueil" />
-        {ADMIN_DASHBOARD.label}
-    </a>
+    <ul class="flex flex-col gap-0.5">
+        {topPages.map(({ page, icon, isActive, isUnavailable }) => (
+            <li class="block">
+                <a
+                    href={page.href}
+                    title={page.description}
+                    aria-current={isActive ? "page" : undefined}
+                    class:list={[
+                        linkBase,
+                        isActive && "bg-mp-accent/15 font-medium text-mp-accent-strong",
+                        !isActive && "mouse:hover:bg-mp-accent/10 mouse:hover:text-mp-text-heading",
+                        !isActive && (isUnavailable ? "text-mp-text-muted" : "text-mp-text-body"),
+                    ]}
+                >
+                    <AdminSectionIcon name={icon} />
+                    <span class="flex-1 truncate">{page.label}</span>
+                    {isUnavailable && (
+                        <span class="shrink-0 rounded border border-mp-border-light bg-mp-bg px-1 text-xs leading-4 text-mp-text-muted">
+                            {unavailableBadge}
+                        </span>
+                    )}
+                </a>
+            </li>
+        ))}
+    </ul>
 
     {sections.map((section) => (
         <details open={section.isOpen} data-admin-nav-section={section.id} class="group/section">

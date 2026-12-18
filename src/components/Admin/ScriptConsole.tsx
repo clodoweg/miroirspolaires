@@ -296,7 +296,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                     </span>
                     {exitCode !== null && (
                         <span
-                            className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                            className={`rounded border px-1.5 py-0.5 font-mono text-xs ${
                                 exitCode === 0
                                     ? 'border-mp-accent/40 text-mp-accent-strong'
                                     : 'border-mp-astro-red/40 text-mp-astro-red'
@@ -307,7 +307,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                     )}
                 </div>
                 <div className="flex items-center gap-1.5">
-                    <label className="flex cursor-pointer items-center gap-1 text-[10px] text-mp-text-muted select-none">
+                    <label className="flex cursor-pointer items-center gap-1 text-xs text-mp-text-muted select-none">
                         <input
                             type="checkbox"
                             checked={autoscroll}
@@ -319,7 +319,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                     <button
                         type="button"
                         onClick={() => void copyAll()}
-                        className={`rounded-sm border px-2 py-0.5 text-[10px] hover:border-mp-accent hover:text-mp-accent-strong ${
+                        className={`rounded-sm border px-2 py-0.5 text-xs hover:border-mp-accent hover:text-mp-accent-strong ${
                             copyStatus === 'failed'
                                 ? 'border-mp-astro-red/50 text-mp-astro-red'
                                 : 'border-mp-border text-mp-text-secondary'
@@ -330,7 +330,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                     <button
                         type="button"
                         onClick={clear}
-                        className="rounded-sm border border-mp-border px-2 py-0.5 text-[10px] text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
+                        className="rounded-sm border border-mp-border px-2 py-0.5 text-xs text-mp-text-secondary hover:border-mp-accent hover:text-mp-accent-strong"
                     >
                         Effacer
                     </button>
@@ -338,7 +338,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                         <button
                             type="button"
                             onClick={stop}
-                            className="rounded-sm border border-mp-astro-red/50 px-2 py-0.5 text-[10px] text-mp-astro-red hover:bg-mp-astro-red/10"
+                            className="rounded-sm border border-mp-astro-red/50 px-2 py-0.5 text-xs text-mp-astro-red hover:bg-mp-astro-red/10"
                         >
                             ■ Arrêter
                         </button>
@@ -347,7 +347,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-sm border border-mp-accent bg-mp-accent/10 px-2 py-0.5 text-[10px] font-semibold text-mp-accent-strong hover:bg-mp-accent/20"
+                            className="rounded-sm border border-mp-accent bg-mp-accent/10 px-2 py-0.5 text-xs font-semibold text-mp-accent-strong hover:bg-mp-accent/20"
                         >
                             Fermer
                         </button>
@@ -356,7 +356,7 @@ export default function ScriptConsole({ runId, args = [], runNonce = 0, panelId,
             </div>
             <div
                 ref={containerRef}
-                className="scrollbar-thin max-h-[60vh] overflow-auto p-3 font-mono text-[11px] leading-snug"
+                className="scrollbar-thin max-h-[60vh] overflow-auto p-3 font-mono text-xs leading-snug"
             >
                 {lines.length === 0 ? (
                     <span className="text-mp-text-muted">En attente de la sortie…</span>

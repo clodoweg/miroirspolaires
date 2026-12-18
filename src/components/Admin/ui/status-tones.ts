@@ -31,6 +31,13 @@ export const STATUS_BORDER_CLASSES: Record<StatusColor, string> = {
     danger: 'border-mp-astro-red/50',
 };
 
+/** Remplissage plein d'un bouton actif (sélecteur « Boutique : Réel / Test » de la barre du haut). */
+export const STATUS_FILL_CLASSES: Record<StatusColor, string> = {
+    success: 'bg-emerald-700 text-white dark:bg-emerald-300 dark:text-mp-deep-space',
+    warning: 'bg-amber-700 text-white dark:bg-amber-300 dark:text-mp-deep-space',
+    danger: 'bg-red-700 text-white dark:bg-red-300 dark:text-mp-deep-space',
+};
+
 /** Bordure gauche épaisse d'un encadré (`Callout`). */
 export const STATUS_CALLOUT_CLASSES: Record<Exclude<StatusColor, 'success'>, string> = {
     warning: 'border-amber-500/50 border-l-4 border-l-amber-500',

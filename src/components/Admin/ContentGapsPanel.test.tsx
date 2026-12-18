@@ -18,7 +18,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('describeGaps', () => {
     it('décrit les descriptions SEO et les alts manquants', () => {
         expect(describeGaps({ missingAltCount: 2, missingSeo: ['a', 'b'] })).toBe(
-            '2 descriptions SEO manquante(s) et 2 image(s) sans alt',
+            '2 descriptions SEO manquantes et 2 images sans alt',
         );
         expect(describeGaps({ missingAltCount: 0, missingSeo: [] })).toBe('');
     });

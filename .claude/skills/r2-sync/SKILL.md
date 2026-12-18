@@ -11,7 +11,7 @@ Dossiers concernés : `astrophotographies/`, `blog/` et `voyages/`. Les dossiers
 
 Prérequis `.env` : `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` et `R2_BUCKET_NAME`. Les scripts s'arrêtent (code 1) si l'une manque (`requireR2Config()`, aucun bucket par défaut). Pour purger : `IMAGE_WORKER_URL`, `IMAGE_WORKER_PURGE_KEY` (doit égaler le secret `PURGE_KEY` du worker, sinon 401) ; pour préchauffer : `IMAGE_WORKER_URL`.
 
-Aucun de ces scripts ne demande confirmation. Seuls `upload_local_to_r2.js` et `delete-dirs.mjs` ont un `--dry-run` (et refusent toute option inconnue). **Annoncer la commande exacte et attendre l'accord de l'utilisateur avant chaque lancement.**
+Aucun de ces scripts ne demande confirmation. Seuls `upload_local_to_r2.js` et `delete-dirs.mjs` ont un `--dry-run` (et refusent toute option inconnue). **Avant chaque envoi, téléchargement, purge, préchauffage ou suppression, annoncer la commande exacte et attendre l'accord de l'utilisateur** : ces scripts écrivent sur R2, écrasent des fichiers locaux ou sollicitent le worker de production. Le diagnostic de couverture (§ 1), en lecture seule côté R2, se lance directement.
 
 ## 1. Voir ce qui manque (lecture seule côté R2)
 

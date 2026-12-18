@@ -16,11 +16,7 @@ if (!isAdminGranted(Astro.locals)) {
 const isLocal = isLocalAdmin(Astro.locals);
 ---
 
-<AdminLayout
-    title="Admin · Stockage R2"
-    description="Inventaire du bucket R2, fichiers orphelins et synchronisation des images."
-    active="r2"
->
+<AdminLayout active="r2">
     <R2InventoryPanel client:only="react" local={isLocal}>
         {
             // POURQUOI : le rappel lance generate-web-images, qui lit src/assets ; à distance, il n'y a pas de disque.

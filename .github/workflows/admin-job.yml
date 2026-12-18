@@ -10,6 +10,8 @@ name: Admin job
 # Pour `warm-cache-ci` et `purge-cache-ci` : les mêmes secrets R2 et IMAGE_WORKER_URL (plus IMAGE_WORKER_PURGE_KEY pour la purge).
 # Pour `backup-db` : R2_ACCOUNT_ID, R2_BACKUP_BUCKET_NAME, R2_BACKUP_ACCESS_KEY_ID, R2_BACKUP_SECRET_ACCESS_KEY (bucket privé des sauvegardes).
 # Pour `notion-archive-shop-orphans` : NOTION_TOKEN (déjà requis par notion-sync.yml).
+# Pour `astrobin-platesolving-audit` et `astrobin-platesolving-restart` : ASTROBIN_DEPLOY_KEY ; pour la relance seulement,
+# ASTROBIN_API_TOKEN (valeur du cookie `classic-auth-token` d'app.astrobin.com : donne accès en écriture au compte AstroBin).
 # Pour la mise à jour des photos, facultatifs : IMAGE_WORKER_URL, IMAGE_WORKER_PURGE_KEY (purge du cache du worker des images remplacées),
 # CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN (jeton « Zone › Cache Purge » ; purge du CDN de R2).
 # POURQUOI le workflow doit exister sur main : GitHub ne déclenche un workflow_dispatch que pour un
@@ -54,6 +56,8 @@ jobs:
       SCRIPT_ID: ${{ inputs.script_id }}
       # POURQUOI : ces jobs lisent le dépôt astrobin, lancent Python et écrivent sur R2.
       IS_PHOTO_UPDATE: ${{ inputs.script_id == 'update-photos-ci' || inputs.script_id == 'update-photos-ci-force' || inputs.script_id == 'update-annotations-ci' }}
+      # POURQUOI : ces jobs lancent un script du dépôt astrobin (photos, annotations, plate-solving).
+      NEEDS_ASTROBIN_REPO: ${{ inputs.script_id == 'update-photos-ci' || inputs.script_id == 'update-photos-ci-force' || inputs.script_id == 'update-annotations-ci' || startsWith(inputs.script_id, 'astrobin-platesolving-') }}
       # POURQUOI : seuls ces jobs reçoivent les secrets R2 et du worker (photos, annotations, préchauffage et purge du cache).
       NEEDS_IMAGE_SECRETS: ${{ inputs.script_id == 'update-photos-ci' || inputs.script_id == 'update-photos-ci-force' || inputs.script_id == 'update-annotations-ci' || inputs.script_id == 'warm-cache-ci' || inputs.script_id == 'purge-cache-ci' }}
       # POURQUOI : seule la sauvegarde reçoit le jeton du bucket privé des sauvegardes (données personnelles).
@@ -77,7 +81,7 @@ jobs:
       # POURQUOI : le scrape AstroBin vit dans un dépôt privé distinct ; une deploy key en lecture seule
       # n'ouvre que ce dépôt. Le dossier n'est jamais committé (seuls src/data et data le sont).
       - name: Checkout astrobin
-        if: env.IS_PHOTO_UPDATE == 'true'
+        if: env.NEEDS_ASTROBIN_REPO == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: clodoweg/astrobin
@@ -112,6 +116,8 @@ jobs:
           CLOUDFLARE_ZONE_ID: ${{ env.IS_PHOTO_UPDATE == 'true' && secrets.CLOUDFLARE_ZONE_ID || '' }}
           CLOUDFLARE_API_TOKEN: ${{ env.IS_PHOTO_UPDATE == 'true' && secrets.CLOUDFLARE_API_TOKEN || '' }}
           NOTION_TOKEN: ${{ env.NEEDS_NOTION_SECRETS == 'true' && secrets.NOTION_TOKEN || '' }}
+          # WARNING: jeton en écriture du compte AstroBin, donné à la seule relance du plate-solving.
+          ASTROBIN_API_TOKEN: ${{ inputs.script_id == 'astrobin-platesolving-restart' && secrets.ASTROBIN_API_TOKEN || '' }}
           # POURQUOI : adresse publique, pas un secret ; une variable de dépôt PUBLIC_R2_URL la remplace au besoin.
           PUBLIC_R2_URL: ${{ env.IS_PHOTO_UPDATE == 'true' && (vars.PUBLIC_R2_URL || 'https://pub-r2.miroirspolaires.fr') || '' }}
         run: node scripts/admin/run-admin-job.mjs --job="$JOB_ID" --script="$SCRIPT_ID"

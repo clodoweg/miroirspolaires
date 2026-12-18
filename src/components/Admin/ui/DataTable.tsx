@@ -9,8 +9,13 @@
  * (`mobileBlock`). L'en-tête disparaît, un menu « Trier par » le remplace. `mobileLayout="table"` garde le tableau (petites grilles de chiffres qui tiennent en largeur).
  * POURQUOI des cartes : sur un téléphone, les colonnes de droite (statut, montant, actions) sortaient de l'écran et
  * ne se voyaient qu'en faisant défiler le tableau à l'horizontale.
+ *
+ * Les lignes s'affichent par pages de `pageSize` (50 par défaut), puis « Afficher N de plus » ou « Tout afficher ».
+ * Le tri porte sur toutes les lignes. POURQUOI : 190 astrophotos ou 252 pages SEO d'un bloc faisaient une page de
+ * 20 000 à 60 000 px sur un téléphone. Le compte repart à une page quand la liste change (filtre, recherche).
  */
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import AdminButton from './AdminButton';
 import EmptyState from './EmptyState';
 
 export interface DataTableColumn<Row> {
@@ -43,7 +48,12 @@ interface Props<Row> {
     caption: string;
     /** Rendu sous 640 px : cartes (par défaut) ou tableau. */
     mobileLayout?: 'cards' | 'table';
+    /** Lignes affichées avant « Afficher plus » (50 par défaut). */
+    pageSize?: number;
 }
+
+/** Nombre de lignes affichées d'emblée par un `DataTable`. */
+export const DEFAULT_PAGE_SIZE = 50;
 
 type Sort = { columnId: string; direction: 'asc' | 'desc' } | null;
 
@@ -57,9 +67,17 @@ export default function DataTable<Row>({
     empty,
     caption,
     mobileLayout = 'cards',
+    pageSize = DEFAULT_PAGE_SIZE,
 }: Props<Row>) {
     const isCards = mobileLayout === 'cards';
     const [sort, setSort] = useState<Sort>(null);
+    // POURQUOI une signature plutôt que l'identité de `rows` : les panneaux recalculent la liste à chaque rendu (et
+    // au rechargement automatique) ; seul un vrai changement de contenu (filtre, recherche) ramène à une page.
+    const rowsSignature = `${rows.length}:${rows.length > 0 ? getRowId(rows[0]) : ''}`;
+    const [paging, setPaging] = useState({ signature: rowsSignature, visibleCount: pageSize });
+    if (paging.signature !== rowsSignature) setPaging({ signature: rowsSignature, visibleCount: pageSize });
+    const visibleCount = paging.signature === rowsSignature ? paging.visibleCount : pageSize;
+    const showMore = (count: number) => setPaging({ signature: rowsSignature, visibleCount: count });
 
     const sortedRows = useMemo(() => {
         const column = sort && columns.find((candidate) => candidate.id === sort.columnId);
@@ -164,7 +182,7 @@ export default function DataTable<Row>({
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-mp-border">
-                        {sortedRows.map((row) => {
+                        {sortedRows.slice(0, visibleCount).map((row) => {
                             const id = getRowId(row);
                             const isSelected = id === selectedId;
                             return (
@@ -191,6 +209,21 @@ export default function DataTable<Row>({
                     </tbody>
                 </table>
             </div>
+            {sortedRows.length > visibleCount && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-mp-text-muted">
+                    <span role="status">
+                        {visibleCount} sur {sortedRows.length}
+                    </span>
+                    <span className="flex gap-2">
+                        <AdminButton onClick={() => showMore(visibleCount + pageSize)}>
+                            Afficher {Math.min(pageSize, sortedRows.length - visibleCount)} de plus
+                        </AdminButton>
+                        <AdminButton variant="ghost" onClick={() => showMore(sortedRows.length)}>
+                            Tout afficher
+                        </AdminButton>
+                    </span>
+                </div>
+            )}
         </div>
     );
 }

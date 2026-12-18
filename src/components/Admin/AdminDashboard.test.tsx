@@ -145,7 +145,7 @@ describe('AdminDashboard', () => {
             '/admin/infra/sauvegardes',
         );
         expect(screen.getByText('Non vérifié : wikipedia.json : illisible')).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: /À faire/ })).toHaveTextContent('Score SEO 88/100');
+        expect(screen.getByRole('link', { name: /À faire/ })).toHaveAttribute('href', '#a-faire');
 
         const publications = await screen.findByRole('region', { name: 'Publications' });
         expect(await within(publications).findByRole('link', { name: 'Une nuit' })).toHaveAttribute(
@@ -178,7 +178,7 @@ describe('AdminDashboard', () => {
         expect(displayOrder('À faire')).toBe(3);
 
         expect(screen.getByRole('region', { name: 'Système' })).toHaveTextContent('sauvegardes : panne');
-        expect(screen.getByRole('region', { name: 'Audience' })).toHaveTextContent('UMAMI_API_KEY');
+        expect(screen.getByRole('region', { name: 'Statistiques' })).toHaveTextContent('UMAMI_API_KEY');
     });
 
     it('replie et déplace un bloc, et garde la disposition pour la visite suivante', async () => {
@@ -241,7 +241,7 @@ describe('AdminDashboard', () => {
             '/api/admin/dashboard/layout': { status: 503, body: { error: 'Base Turso non configurée' } },
         });
         render(<AdminDashboard />);
-        expect(await screen.findByText(/Disposition non synchronisée : Base Turso non configurée/)).toBeInTheDocument();
+        expect(await screen.findByText('Disposition non partagée avec tes autres appareils')).toBeInTheDocument();
     });
 
     it('change de période, relit les séries et garde le choix dans l’URL', async () => {

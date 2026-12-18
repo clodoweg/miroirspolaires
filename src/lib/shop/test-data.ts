@@ -3,7 +3,7 @@
  *
  * Responsabilité : compter puis supprimer, en une seule transaction Turso, ce que les paiements de test ont laissé
  * dans les tables de la boutique (commandes, mouvements de stock, alertes de retour en stock, demandes de remise en
- * main propre et, sur demande, réglages de précommande de test). Utilisé par
+ * main propre, saisies de compta et, sur demande, réglages de précommande de test). Utilisé par
  * `/api/admin/shop/test-data` et le panneau « Données de test » de `/admin/boutique`.
  *
  * WARNING: effet destructif, sans retour arrière (hors restauration d'une sauvegarde, `npm run restore-db`).
@@ -23,6 +23,7 @@ export interface ShopTestDataCounts {
     stockMovements: number;
     pickupRequests: number;
     restockAlerts: number;
+    accountingEntries: number;
     settings: number;
 }
 
@@ -45,6 +46,7 @@ const TARGETS: Target[] = [
     { key: 'orders', table: 'shop_orders' },
     { key: 'stockMovements', table: 'shop_stock_movements' },
     { key: 'restockAlerts', table: 'shop_restock_alerts' },
+    { key: 'accountingEntries', table: 'shop_accounting_entries' },
     { key: 'settings', table: 'shop_settings' },
 ];
 
@@ -53,6 +55,7 @@ const EMPTY_COUNTS: ShopTestDataCounts = {
     stockMovements: 0,
     pickupRequests: 0,
     restockAlerts: 0,
+    accountingEntries: 0,
     settings: 0,
 };
 

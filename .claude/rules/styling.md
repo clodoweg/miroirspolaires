@@ -20,7 +20,7 @@ Suivre `docs/style-guide.md` (liste complète des classes et valeurs). Règles i
 - Penser aux deux thèmes : vérifier le rendu avec et sans la classe `dark` sur `<html>`.
 - Centraliser : un motif répété dans plusieurs composants devient un composant (`src/components/UI/`) ou une classe `@layer components` dans `base.css`, jamais un copier-coller de longues listes de classes.
 - Typographie : `h1`–`h3` sont déjà stylés globalement. Ailleurs, utiliser les paliers `text-{hero,h1,h2,h3,xs,micro}-{mobile,tablet,desktop}` avec `md:` et `lg:`, pas de tailles arbitraires. Il n'y a pas de `clamp()` et pas de classe `text-body-*`.
-- Markdown : `prose prose-lg prose-slate` + `prose-headings:text-mp-text-heading prose-p:text-mp-text-body prose-strong:text-mp-text-heading`. Pas de `prose-invert`, qui casse le thème clair (seul l'aperçu de `VoyagesEditor.tsx` l'utilise encore).
+- Markdown : `prose prose-lg prose-slate` + `prose-headings:text-mp-text-heading prose-p:text-mp-text-body prose-strong:text-mp-text-heading`. Pas de `prose-invert`, qui casse le thème clair.
 - Cibles tactiles d'au moins 48 px (`min-h-touch`, `min-w-touch`), `h-touch-comfort` (56 px) pour les CTA et la navigation, `h-touch-icon` (44 px) pour les boutons icône, `.touch-feedback` pour le retour au tap.
 - Encoche iOS : `safe-top`, `safe-bottom`, `safe-x`, `safe-y` sur les éléments fixés aux bords.
 - Breakpoint de navigation : `nav:` (900 px) bascule entre le menu mobile et le menu horizontal (`nav:hidden` / `nav:flex`). Ne pas utiliser `md:` ou `lg:` pour ça.

@@ -10,10 +10,6 @@ if (!isAdminGranted(Astro.locals)) {
 }
 ---
 
-<AdminLayout
-    title="Admin · Audience"
-    description="Mesure d’audience Umami : visiteurs, pages, sources, pays, appareils et événements."
-    active="audience"
->
+<AdminLayout active="audience">
     <AudiencePanel client:only="react" />
 </AdminLayout>

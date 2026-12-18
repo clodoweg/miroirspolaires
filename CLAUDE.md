@@ -32,7 +32,7 @@ Scripts npm de données (écrivent dans Turso) : `update-exoplanets`, `update-va
 
 ## Carte des dossiers
 
-- `src/pages/` — routes publiques, `admin/` et `api/admin/**` (dev et Preview de `dev`), `api/auth/` (login admin). Pages de l'admin rangées par section (`donnees/`, `qualite/`, `infra/`, `publication/`) d'après le registre `src/config/admin-sections.ts`
+- `src/pages/` — routes publiques, `admin/` et `api/admin/**` (dev et Preview de `dev`), `api/auth/` (login admin). Pages de l’admin rangées par section (`donnees/`, `qualite/`, `infra/`, `boutique/`) d'après le registre `src/config/admin-sections.ts`
 - `src/components/` — composants Astro/React par domaine (`Admin/`, `SkyMap/`, `Objects/`, `Gallery/`, `Shop/`, `UI/`…)
 - `src/layouts/` — `BaseLayout.astro` (thème, polices, ClientRouter), `AdminLayout.astro`
 - `src/lib/` — logique métier : `db.ts` (Turso), `photos.ts` (CSV astrophotos), `admin/`, `objects/`, `catalogues/`, `theme.ts`
@@ -98,9 +98,10 @@ WARNING: le dépôt GitHub est public et son historique est permanent (une suppr
 - `docs/conception-boutique.md` : conception de la boutique (Stripe Checkout, Mondial Relay).
 - `docs/admin-distant.md` : admin sur la Preview de `dev` (GitHub App, variables, phases à venir).
 - `docs/notion.md` : bases de suivi Notion (contenu, boutique, journal de l'admin) tenues à jour par `scripts/notion/sync-notion.mjs` et `notion-sync.yml`.
-- `docs/newsletter.md` : flux RSS, inscription par e-mail (double opt-in, Resend) et diffusion depuis `/admin/publication/diffusion`.
+- `docs/newsletter.md` : flux RSS, inscription par e-mail (double opt-in, Resend) et diffusion depuis `/admin/newsletter`.
 - `docs/architecture.md` : rendu, pipeline d'images, worker, plugins, carte du ciel, admin, Turso, problèmes connus.
 - `docs/style-guide.md` : tokens, classes, typographie, thèmes.
 - `docs/audits/2026-05-performance-audit.md` : archive historique, ne fait pas autorité.
 - `.claude/rules/` se chargent automatiquement selon les fichiers ouverts. `.claude/skills/` contient les procédures (vérification, nouvelle astrophoto, voyage ou article, alts, SEO et descriptions « À propos » des astrophotos à écrire via `/generate-alts` et `/generate-seo`, audit perf, sync R2, données astro). Le subagent `code-reviewer` (`.claude/agents/`) relit un diff selon ces règles.
+- Skills tierces copiées telles quelles, à mettre à jour en recopiant l'amont : `web-design-guidelines` (vercel-labs/agent-skills, commit 18e8440 ; procédure dans son SKILL.md) et `security-audit` (cloudflare/security-audit-skill, commit ff8913c, MIT ; exclue de Prettier, ESLint et Vitest). WARNING: les rapports et la baseline de `security-audit` listent des failles non corrigées : les écrire hors du dépôt (public), jamais dans un fichier versionné, une PR ou un commentaire GitHub.
 - `CLAUDE.local.md` (non versionné) : préférences personnelles.

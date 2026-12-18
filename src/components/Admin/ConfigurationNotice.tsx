@@ -9,7 +9,7 @@ import Callout from './ui/Callout';
 import { adminButtonClasses } from './ui/AdminButton';
 
 /** Section de la page Diagnostic qui détaille la configuration. */
-export const CONFIGURATION_STATUS_HREF = '/admin/publication/diagnostic#configuration';
+export const CONFIGURATION_STATUS_HREF = '/admin/infra/diagnostic#configuration';
 
 interface Props {
     /** Variables absentes, telles que la route les renvoie. */
