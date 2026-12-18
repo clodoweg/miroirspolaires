@@ -3,7 +3,7 @@
  *
  * Responsabilité : afficher le stock et ses chiffres (`GET /api/admin/shop/stock`), saisir les mouvements manuels
  * (arrivée de livres, don, retour, correction : `POST`), activer ou couper la précommande avec son mois de livraison
- * estimée (`PUT`), et montrer le registre des mouvements. Les ventes s'y ajoutent seules au paiement.
+ * estimée (`PUT`), et montrer l'évolution du stock et le registre des mouvements. Les ventes s'y ajoutent seules au paiement.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
@@ -15,6 +15,7 @@ import AdminButton, { adminButtonClasses } from './ui/AdminButton';
 import Callout from './ui/Callout';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import StatTile from './ui/StatTile';
+import StockHistoryChart from './StockHistoryChart';
 import { formatDateTime, formatInteger, formatMonth, pluralize } from '@/lib/admin/formats';
 import type { ManualMovementKind, PreorderSettings, StockMovement, StockSummary } from '@/lib/shop/inventory';
 import type { ShopMode } from '@/lib/shop/shop-mode';
@@ -260,6 +261,14 @@ function ShopStockInner({ children }: { children?: ReactNode }) {
                 >
                     Préviens-les après avoir enregistré l’arrivée des livres.
                 </Callout>
+            )}
+
+            {data && (
+                <StockHistoryChart
+                    movements={data.movements}
+                    currentStock={data.summary.stock}
+                    kindLabels={KIND_LABELS}
+                />
             )}
 
             {data && (
