@@ -1,0 +1,66 @@
+---
+/**
+ * Compta de la boutique : recettes, dépenses, tirages, déclaration URSSAF et exports.
+ * Fonctionne en local et sur l'admin distant.
+ */
+import { isAdminGranted } from "@/lib/admin/auth/access";
+import AdminLayout from "@/layouts/AdminLayout.astro";
+import AdminHelp from "@/components/Admin/AdminHelp.astro";
+import ShopAccountingPanel from "@/components/Admin/ShopAccountingPanel";
+
+export const prerender = false;
+
+if (!isAdminGranted(Astro.locals)) {
+    return new Response("Not Found", { status: 404 });
+}
+---
+
+<AdminLayout active="shop-accounting">
+    <ShopAccountingPanel client:only="react">
+        <AdminHelp>
+            <h3>D'où viennent les chiffres</h3>
+            <ul>
+                <li>
+                    <strong>Ventes en ligne</strong> : chaque commande Stripe payée, à sa date. Une commande annulée
+                    n'est pas comptée.
+                </li>
+                <li>
+                    <strong>Ventes directes</strong> : espèces, virement, chèque… saisies dans l'onglet Recettes.
+                </li>
+                <li>
+                    <strong>Dons</strong> : les « Don » de la page Stock. Ils ne rapportent rien mais coûtent un livre.
+                </li>
+                <li>
+                    <strong>Étiquettes Mondial Relay</strong> : une par commande Mondial Relay, au prix réglé dans
+                    l'onglet Dépenses, comptée dès la commande.
+                </li>
+                <li>
+                    <strong>Tirages</strong> : le coût saisi avec une « Arrivée de livres » (page Stock), ou une dépense
+                    avec un nombre d'exemplaires. Le coût par livre est la moyenne de tous les tirages.
+                </li>
+                <li>
+                    <strong>Frais Stripe</strong> : estimés à 1,5 % + 0,25 € par paiement en attendant les frais réels.
+                </li>
+            </ul>
+            <h3>Ce qu'il faut mettre de côté</h3>
+            <p>
+                En micro-entreprise de vente avec versement libératoire : 12,3 % de cotisations, 0,1 % de formation
+                professionnelle et 1 % d'impôt, soit 13,4 % du chiffre d'affaires encaissé. Les frais et les dépenses ne
+                réduisent pas ce montant : ils servent à savoir ce qu'il te reste.
+            </p>
+            <p>
+                La déclaration est trimestrielle : avant le 30 avril, le 31 juillet, le 31 octobre et le 31 janvier. Le
+                bandeau donne le CA à recopier sur le site de l'URSSAF.
+            </p>
+            <h3>Exports</h3>
+            <p>
+                Le livre des recettes et le registre des achats s'exportent en CSV pour la période affichée (Excel
+                l'ouvre directement).
+            </p>
+            <h3>Test ou réel</h3>
+            <p>
+                Le sélecteur « Boutique : Réel / Test » de la barre du haut choisit le jeu de données, comme ailleurs.
+            </p>
+        </AdminHelp>
+    </ShopAccountingPanel>
+</AdminLayout>

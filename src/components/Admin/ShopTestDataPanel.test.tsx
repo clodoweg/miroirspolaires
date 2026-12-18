@@ -6,8 +6,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ShopTestDataPanel from './ShopTestDataPanel';
 
-const COUNTS = { orders: 7, stockMovements: 8, pickupRequests: 4, restockAlerts: 0, settings: 3 };
-const EMPTY = { orders: 0, stockMovements: 0, pickupRequests: 0, restockAlerts: 0, settings: 0 };
+const COUNTS = { orders: 7, stockMovements: 8, pickupRequests: 4, restockAlerts: 0, accountingEntries: 0, settings: 3 };
+const EMPTY = { orders: 0, stockMovements: 0, pickupRequests: 0, restockAlerts: 0, accountingEntries: 0, settings: 0 };
 
 type Call = [string, RequestInit | undefined];
 

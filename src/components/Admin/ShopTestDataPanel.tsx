@@ -27,6 +27,7 @@ const LABELS: { key: keyof ShopTestDataCounts; label: string }[] = [
     { key: 'stockMovements', label: 'mouvement(s) de stock de test' },
     { key: 'pickupRequests', label: 'demande(s) de remise en main propre de test' },
     { key: 'restockAlerts', label: 'alerte(s) de retour en stock de test' },
+    { key: 'accountingEntries', label: 'saisie(s) de compta de test' },
 ];
 
 function describeCounts(counts: ShopTestDataCounts, includeSettings: boolean): string[] {

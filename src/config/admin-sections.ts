@@ -111,6 +111,7 @@ export type AdminPageId =
     | 'shop-orders'
     | 'shop-stock'
     | 'shop-alerts'
+    | 'shop-accounting'
     | 'publication'
     | 'newsletter'
     | 'journal'
@@ -259,6 +260,13 @@ export const ADMIN_SECTIONS: AdminSection[] = [
                 label: 'Alertes de retour',
                 href: '/admin/boutique/alertes',
                 description: 'Personnes à prévenir quand le livre revient en stock, et envoi de l’e-mail.',
+                availability: 'both',
+            },
+            {
+                id: 'shop-accounting',
+                label: 'Compta',
+                href: '/admin/boutique/compta',
+                description: 'Recettes, dépenses, tirages et ce qu’il faut mettre de côté pour l’URSSAF.',
                 availability: 'both',
             },
         ],

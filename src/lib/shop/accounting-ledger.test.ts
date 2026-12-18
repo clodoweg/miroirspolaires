@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import {
+    buildLedger,
+    estimateStripeFee,
+    expensesToCsv,
+    labelCostAt,
+    parseEuroInput,
+    periodContaining,
+    quarterDeclaration,
+    receiptsToCsv,
+    shiftPeriod,
+    summarizePeriod,
+    toParisDate,
+    yearRevenue,
+    type AccountingEntry,
+    type AccountingOrder,
+    type AccountingSources,
+} from './accounting-ledger';
+
+function order(overrides: Partial<AccountingOrder> = {}): AccountingOrder {
+    return {
+        id: 'cs_live_1',
+        createdAt: '2026-11-10T10:00:00Z',
+        carrierType: 'relay',
+        quantity: 1,
+        amountTotal: 3901,
+        customerName: 'Camille',
+        status: 'shipped',
+        trackingNumber: '123',
+        ...overrides,
+    };
+}
+
+function entry(overrides: Partial<AccountingEntry> = {}): AccountingEntry {
+    return {
+        id: 1,
+        kind: 'expense',
+        date: '2026-11-05',
+        amount: 2390,
+        category: 'Emballages et fournitures',
+        counterpart: 'Papeterie',
+        paymentMethod: 'Carte',
+        quantity: 0,
+        note: '',
+        createdAt: '2026-11-05T10:00:00Z',
+        ...overrides,
+    };
+}
+
+function sources(overrides: Partial<AccountingSources> = {}): AccountingSources {
+    return {
+        orders: [],
+        gifts: [],
+        entries: [],
+        settings: { categories: ['Autres'], labelTariffs: [{ from: '2000-01-01', amount: 451 }] },
+        ...overrides,
+    };
+}
+
+describe('outils', () => {
+    it('date les commandes à l’heure de Paris', () => {
+        expect(toParisDate('2026-12-31T23:30:00Z')).toBe('2027-01-01');
+        expect(toParisDate('2026-07-01T21:59:00Z')).toBe('2026-07-01');
+    });
+
+    it('estime les frais Stripe des cartes européennes', () => {
+        expect(estimateStripeFee(3901)).toBe(84);
+        expect(estimateStripeFee(0)).toBe(0);
+    });
+
+    it('prend le tarif d’étiquette en vigueur à la date', () => {
+        const tariffs = [
+            { from: '2027-01-01', amount: 499 },
+            { from: '2000-01-01', amount: 451 },
+        ];
+        expect(labelCostAt(tariffs, '2026-12-31')).toBe(451);
+        expect(labelCostAt(tariffs, '2027-01-01')).toBe(499);
+        expect(labelCostAt([], '2027-01-01')).toBe(451);
+    });
+
+    it('lit un montant en euros', () => {
+        expect(parseEuroInput('39')).toBe(3900);
+        expect(parseEuroInput('12,5')).toBe(1250);
+        expect(parseEuroInput('1 250,00 €')).toBe(125000);
+        expect(parseEuroInput('4.51')).toBe(451);
+        expect(parseEuroInput('0')).toBe(0);
+        expect(parseEuroInput('-3')).toBeNull();
+        expect(parseEuroInput('1,234')).toBeNull();
+        expect(parseEuroInput('abc')).toBeNull();
+    });
+
+    it('découpe les périodes et leurs voisines', () => {
+        const quarter = periodContaining('quarter', '2026-12-18');
+        expect(quarter).toMatchObject({ from: '2026-10-01', to: '2026-12-31', label: 'T4 2026' });
+        expect(quarter.months).toEqual(['2026-10', '2026-11', '2026-12']);
+        expect(shiftPeriod(quarter, 1)).toMatchObject({ from: '2027-01-01', to: '2027-03-31', label: 'T1 2027' });
+        expect(periodContaining('month', '2028-02-10')).toMatchObject({ to: '2028-02-29', label: 'février 2028' });
+        expect(shiftPeriod(periodContaining('month', '2026-01-15'), -1).label).toBe('décembre 2025');
+        expect(periodContaining('year', '2026-05-01')).toMatchObject({ from: '2026-01-01', to: '2026-12-31' });
+    });
+
+    it('donne la date limite de la déclaration trimestrielle', () => {
+        expect(quarterDeclaration('2026-12-18').deadline).toBe('2027-01-31');
+        expect(quarterDeclaration('2026-02-01').deadline).toBe('2026-04-30');
+        expect(quarterDeclaration('2026-05-01').deadline).toBe('2026-07-31');
+        expect(quarterDeclaration('2026-09-30').deadline).toBe('2026-10-31');
+    });
+});
+
+describe('livre et synthèse', () => {
+    const ledger = buildLedger(
+        sources({
+            orders: [
+                order(),
+                order({
+                    id: 'cs_live_2',
+                    carrierType: 'pickup',
+                    amountTotal: 3900,
+                    trackingNumber: '',
+                    customerName: 'Léa',
+                }),
+                order({ id: 'cs_live_3', status: 'cancelled', trackingNumber: '' }),
+                order({
+                    id: 'cs_live_4',
+                    status: 'cancelled',
+                    trackingNumber: '999',
+                    createdAt: '2026-12-02T10:00:00Z',
+                }),
+            ],
+            gifts: [{ createdAt: '2026-12-01T10:00:00Z', quantity: 2, recipient: 'Ness' }],
+            entries: [
+                entry(),
+                entry({ id: 2, date: '2026-10-01', amount: 142000, category: 'Impression', quantity: 100 }),
+                entry({
+                    id: 3,
+                    kind: 'sale',
+                    date: '2026-12-10',
+                    amount: 3900,
+                    quantity: 1,
+                    paymentMethod: 'Espèces',
+                    category: '',
+                }),
+            ],
+        }),
+    );
+
+    it('réunit ventes, dons, étiquettes et saisies', () => {
+        expect(ledger.receipts.map((row) => row.source)).toEqual(['manual', 'gift', 'stripe', 'stripe']);
+        // Étiquette de la commande annulée après envoi, pas de celle annulée avant.
+        expect(ledger.expenses.filter((row) => row.source === 'label').map((row) => row.key)).toEqual([
+            'label-cs_live_4',
+            'label-cs_live_1',
+        ]);
+        expect(ledger.averageBookCost).toBe(1420);
+        expect(ledger.printedCopies).toBe(100);
+    });
+
+    it('calcule le trimestre mois par mois', () => {
+        const { months, total } = summarizePeriod(ledger, periodContaining('quarter', '2026-11-01'));
+        expect(months.map((row) => row.month)).toEqual(['2026-10', '2026-11', '2026-12']);
+        expect(total).toMatchObject({
+            booksSold: 3,
+            booksGiven: 2,
+            revenue: 3901 + 3900 + 3900,
+            stripeFees: 84 + 84,
+            bookCost: 5 * 1420,
+            labels: 451 * 2,
+            otherExpenses: 2390,
+            setAside: Math.round(11701 * 0.134),
+        });
+        expect(total.remaining).toBe(
+            total.revenue - total.stripeFees - total.bookCost - total.labels - total.otherExpenses - total.setAside,
+        );
+        expect(months[0].otherExpenses).toBe(0);
+        expect(yearRevenue(ledger, 2026)).toBe(11701);
+        expect(yearRevenue(ledger, 2027)).toBe(0);
+    });
+
+    it('exporte le livre des recettes sans les dons, et le registre des achats', () => {
+        const receipts = receiptsToCsv(ledger.receipts);
+        expect(receipts.startsWith('\ufeffDate;Référence;Client')).toBe(true);
+        expect(receipts).not.toContain('Ness');
+        expect(receipts.split('\r\n')[1]).toBe('2026-11-10;cs_live_1;Camille;Vente en ligne;1;Carte (Stripe);39,01');
+        const expenses = expensesToCsv([{ ...ledger.expenses[0], note: 'Colis "fragile"; urgent' }]);
+        expect(expenses).toContain('"Colis ""fragile""; urgent"');
+    });
+});

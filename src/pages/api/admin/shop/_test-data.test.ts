@@ -12,7 +12,7 @@ vi.mock('@/lib/shop/shop-database', () => ({ resolveShopDatabase }));
 import { DELETE, GET } from './test-data';
 
 const GRANTED = { adminAccess: { mode: 'local' } } as App.Locals;
-const COUNTS = { orders: 7, stockMovements: 8, pickupRequests: 4, restockAlerts: 0, settings: 3 };
+const COUNTS = { orders: 7, stockMovements: 8, pickupRequests: 4, restockAlerts: 0, accountingEntries: 0, settings: 3 };
 
 function call(handler: typeof GET, method: string, body?: unknown) {
     const url = new URL('http://localhost/api/admin/shop/test-data');

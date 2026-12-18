@@ -93,7 +93,14 @@ describe('données de test de la boutique', () => {
         const database = memoryDatabase();
         const { livePickup, livePending } = await seed(database);
 
-        const expected = { orders: 2, stockMovements: 3, pickupRequests: 2, restockAlerts: 1, settings: 3 };
+        const expected = {
+            orders: 2,
+            stockMovements: 3,
+            pickupRequests: 2,
+            restockAlerts: 1,
+            accountingEntries: 0,
+            settings: 3,
+        };
         expect(await previewShopTestData(database)).toEqual(expected);
         expect(await purgeShopTestData({ resetSettings: false }, database)).toEqual({ ...expected, settings: 0 });
 
@@ -141,9 +148,10 @@ describe('données de test de la boutique', () => {
             stockMovements: 3,
             pickupRequests: 2,
             restockAlerts: 1,
+            accountingEntries: 0,
             settings: 3,
         });
     });
 });
 
-const EMPTY = { orders: 0, stockMovements: 0, pickupRequests: 0, restockAlerts: 0, settings: 0 };
+const EMPTY = { orders: 0, stockMovements: 0, pickupRequests: 0, restockAlerts: 0, accountingEntries: 0, settings: 0 };
