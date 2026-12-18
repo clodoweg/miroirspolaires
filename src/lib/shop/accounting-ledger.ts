@@ -40,12 +40,19 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
     'Illustrations et droits',
     'Expédition',
     'Emballages et fournitures',
+    'Cartons d’envoi',
     'Site et abonnements',
     'Matériel',
     'Déplacements',
     'Frais bancaires',
     'Autres',
 ];
+
+/**
+ * Catégorie des achats de cartons d'envoi : avec un nombre de cartons, la dépense alimente le stock de cartons et
+ * le coût moyen d'un carton, compté à chaque envoi Mondial Relay.
+ */
+export const SHIPPING_BOX_CATEGORY = 'Cartons d’envoi';
 
 /** Moyens de paiement proposés dans les formulaires. */
 export const PAYMENT_METHODS = ['Carte', 'Espèces', 'Virement', 'Chèque', 'PayPal', 'Autre'];
@@ -62,7 +69,7 @@ export interface AccountingEntry {
     /** Fournisseur d'une dépense, client d'une vente. */
     counterpart: string;
     paymentMethod: string;
-    /** Livres vendus (vente) ou exemplaires imprimés (tirage) ; 0 pour une dépense ordinaire. */
+    /** Livres vendus (vente), exemplaires imprimés (tirage) ou cartons achetés ; 0 pour une dépense ordinaire. */
     quantity: number;
     note: string;
     createdAt: string;
@@ -164,6 +171,8 @@ export interface LedgerExpense {
     paymentMethod: string;
     /** Exemplaires imprimés si la dépense est un tirage. */
     copies: number;
+    /** Cartons achetés si la dépense est un achat de cartons d'envoi. */
+    boxes: number;
     note: string;
     entryId: number | null;
     /** Étiquette prévue d'un colis pas encore envoyé : comptée pour anticiper, absente du registre des achats. */
@@ -177,6 +186,11 @@ export interface Ledger {
     averageBookCost: number | null;
     printedCopies: number;
     printCost: number;
+    /** Coût moyen d'un carton d'envoi sur tous les achats saisis, en centimes ; `null` sans achat. */
+    averageBoxCost: number | null;
+    boxesBought: number;
+    /** Cartons pris par les envois Mondial Relay (un par étiquette, prévue ou actée). */
+    boxesUsed: number;
 }
 
 export interface MonthTotals {
@@ -188,6 +202,8 @@ export interface MonthTotals {
     stripeFees: number;
     bookCost: number;
     labels: number;
+    /** Cartons des envois Mondial Relay de la période, au coût moyen. */
+    boxCost: number;
     otherExpenses: number;
     setAside: number;
     remaining: number;
@@ -336,6 +352,7 @@ export function buildLedger(sources: AccountingSources): Ledger {
                 amount: labelCostAt(sources.settings.labelTariffs, labelDate),
                 paymentMethod: 'Carte',
                 copies: 0,
+                boxes: 0,
                 note: `Étiquette ${isEstimate ? 'prévue pour' : 'de'} la commande de ${order.customerName || 'client inconnu'}`,
                 entryId: null,
                 isEstimate,
@@ -362,6 +379,8 @@ export function buildLedger(sources: AccountingSources): Ledger {
 
     let printedCopies = 0;
     let printCost = 0;
+    let boxesBought = 0;
+    let boxCost = 0;
     for (const entry of sources.entries) {
         if (entry.kind === 'sale') {
             receipts.push({
@@ -380,7 +399,11 @@ export function buildLedger(sources: AccountingSources): Ledger {
             });
             continue;
         }
-        if (entry.quantity > 0) {
+        const isBoxPurchase = entry.category === SHIPPING_BOX_CATEGORY && entry.quantity > 0;
+        if (isBoxPurchase) {
+            boxesBought += entry.quantity;
+            boxCost += entry.amount;
+        } else if (entry.quantity > 0) {
             printedCopies += entry.quantity;
             printCost += entry.amount;
         }
@@ -392,7 +415,8 @@ export function buildLedger(sources: AccountingSources): Ledger {
             supplier: entry.counterpart,
             amount: entry.amount,
             paymentMethod: entry.paymentMethod,
-            copies: entry.quantity,
+            copies: isBoxPurchase ? 0 : entry.quantity,
+            boxes: isBoxPurchase ? entry.quantity : 0,
             note: entry.note,
             entryId: entry.id,
             isEstimate: false,
@@ -411,26 +435,29 @@ export function buildLedger(sources: AccountingSources): Ledger {
         averageBookCost: printedCopies > 0 ? Math.round(printCost / printedCopies) : null,
         printedCopies,
         printCost,
+        averageBoxCost: boxesBought > 0 ? Math.round(boxCost / boxesBought) : null,
+        boxesBought,
+        boxesUsed: expenses.filter((row) => row.source === 'label').length,
     };
 }
 
 /**
  * Totaux d'un ensemble de lignes du livre.
  *
- * POURQUOI les tirages hors « autres dépenses » : ils entrent dans le coût des livres vendus ou donnés, au coût moyen ;
- * les compter aussi comme dépense les retirerait deux fois.
+ * POURQUOI les tirages et les achats de cartons hors « autres dépenses » : ils entrent dans le coût des livres vendus
+ * ou donnés et dans celui des envois, au coût moyen ; les compter aussi comme dépense les retirerait deux fois.
  *
  * @param label - Mois `AAAA-MM` ou libellé de la ligne.
  * @param receipts - Recettes de la période.
  * @param expenses - Dépenses de la période.
- * @param averageBookCost - Coût moyen d'un exemplaire.
+ * @param ledger - Coûts moyens d'un exemplaire et d'un carton.
  * @returns Les totaux.
  */
 function totalsOf(
     label: string,
     receipts: LedgerReceipt[],
     expenses: LedgerExpense[],
-    averageBookCost: number | null,
+    ledger: Pick<Ledger, 'averageBookCost' | 'averageBoxCost'>,
 ): MonthTotals {
     let booksSold = 0;
     let booksGiven = 0;
@@ -443,12 +470,16 @@ function totalsOf(
         stripeFees += receipt.stripeFee;
     }
     let labels = 0;
+    let shipments = 0;
     let otherExpenses = 0;
     for (const expense of expenses) {
-        if (expense.source === 'label') labels += expense.amount;
-        else if (expense.copies === 0) otherExpenses += expense.amount;
+        if (expense.source === 'label') {
+            labels += expense.amount;
+            shipments += 1;
+        } else if (expense.copies === 0 && expense.boxes === 0) otherExpenses += expense.amount;
     }
-    const bookCost = (booksSold + booksGiven) * (averageBookCost ?? 0);
+    const bookCost = (booksSold + booksGiven) * (ledger.averageBookCost ?? 0);
+    const boxCost = shipments * (ledger.averageBoxCost ?? 0);
     const setAside = Math.round(revenue * MICRO_TOTAL_RATE);
     return {
         month: label,
@@ -458,9 +489,10 @@ function totalsOf(
         stripeFees,
         bookCost,
         labels,
+        boxCost,
         otherExpenses,
         setAside,
-        remaining: revenue - stripeFees - bookCost - labels - otherExpenses - setAside,
+        remaining: revenue - stripeFees - bookCost - labels - boxCost - otherExpenses - setAside,
     };
 }
 
@@ -481,10 +513,10 @@ export function summarizePeriod(ledger: Ledger, period: Period): { months: Month
             month,
             receipts.filter((row) => row.date.startsWith(month)),
             expenses.filter((row) => row.date.startsWith(month)),
-            ledger.averageBookCost,
+            ledger,
         ),
     );
-    return { months, total: totalsOf(period.label, receipts, expenses, ledger.averageBookCost) };
+    return { months, total: totalsOf(period.label, receipts, expenses, ledger) };
 }
 
 /**
@@ -599,8 +631,8 @@ function daysUntil(from: string, to: string): number {
 /**
  * Prévisions au rythme des 90 derniers jours.
  *
- * POURQUOI ce qui « rembourse » un tirage : le CA moins les frais Stripe, les étiquettes et ce qu'il faut mettre de
- * côté. Les autres dépenses (site, matériel) ne sont pas imputées au livre.
+ * POURQUOI ce qui « rembourse » un tirage : le CA moins les frais Stripe, les étiquettes, les cartons et ce qu'il
+ * faut mettre de côté. Les autres dépenses (site, matériel) ne sont pas imputées au livre.
  *
  * shortcut: rythme linéaire, sans saisonnalité (Noël) ; affiner avec l'année précédente quand il y en aura une.
  *
@@ -635,7 +667,7 @@ export function forecastAccounting(ledger: Ledger, today: string, stock: number)
             months: [],
             label: '',
         }).total;
-        const recovered = allTime.revenue - allTime.stripeFees - allTime.labels - allTime.setAside;
+        const recovered = allTime.revenue - allTime.stripeFees - allTime.labels - allTime.boxCost - allTime.setAside;
         const netPerBook = allTime.booksSold > 0 ? recovered / allTime.booksSold : 0;
         const missing = ledger.printCost - recovered;
         printRun = {

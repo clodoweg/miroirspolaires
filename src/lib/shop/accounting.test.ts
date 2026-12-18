@@ -7,6 +7,7 @@ import {
     getAccountingSettings,
     loadAccountingSources,
     saveAccountingSettings,
+    updateAccountingEntry,
 } from './accounting';
 import { addStockMovement, recordPaidOrder } from './inventory';
 import type { ShopDatabase } from './shop-database';
@@ -38,6 +39,34 @@ describe('saisies de compta', () => {
         expect(await deleteAccountingEntry('test', expense.id, database)).toBe(false);
         expect(await deleteAccountingEntry('live', expense.id, database)).toBe(true);
         expect((await loadAccountingSources('live', database)).entries).toHaveLength(0);
+    });
+
+    it('modifie une saisie de son mode seulement', async () => {
+        const database = memoryDatabase();
+        const expense = await addAccountingEntry(
+            'live',
+            { kind: 'expense', date: '2026-12-01', amount: 2390, category: 'Emballages' },
+            NOW,
+            database,
+        );
+        const changes = {
+            kind: 'expense',
+            date: '2026-12-03',
+            amount: 1200,
+            category: 'Cartons d’envoi',
+            quantity: 20,
+        };
+        expect(await updateAccountingEntry('test', expense.id, changes, database)).toBeNull();
+        expect(await updateAccountingEntry('live', expense.id, changes, database)).toMatchObject({
+            id: expense.id,
+            date: '2026-12-03',
+            amount: 1200,
+            quantity: 20,
+            createdAt: expense.createdAt,
+        });
+        await expect(updateAccountingEntry('live', expense.id, { ...changes, amount: 0 }, database)).rejects.toThrow(
+            'Montant invalide',
+        );
     });
 
     it.each([

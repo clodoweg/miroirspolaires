@@ -1,8 +1,8 @@
 /**
  * GET /api/admin/shop/accounting?mode=test|live : commandes, dons, saisies et réglages de la compta (`buildLedger`),
  *   avec les frais, remboursements et virements lus chez Stripe (`stripe`, `stripeStatus`).
- * POST /api/admin/shop/accounting : ajoute une saisie.
- *   Body JSON `{ mode, kind: 'expense' | 'sale', date: 'AAAA-MM-JJ', amount (centimes), category?, counterpart?,
+ * POST /api/admin/shop/accounting : ajoute une saisie, ou la remplace si `id` est donné (404 si elle n'existe pas).
+ *   Body JSON `{ id?, mode, kind: 'expense' | 'sale', date: 'AAAA-MM-JJ', amount (centimes), category?, counterpart?,
  *   paymentMethod?, quantity?, note? }`.
  * DELETE /api/admin/shop/accounting?id=<n>&mode=test|live : supprime une saisie.
  * PUT /api/admin/shop/accounting : enregistre les réglages. Body JSON `{ categories: string[], labelTariffs:
@@ -18,6 +18,7 @@ import {
     deleteAccountingEntry,
     loadAccountingSources,
     saveAccountingSettings,
+    updateAccountingEntry,
 } from '@/lib/shop/accounting';
 import { loadStripeFacts } from '@/lib/shop/accounting-stripe';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
@@ -68,21 +69,27 @@ export const POST: APIRoute = async ({ locals, request, cookies }) => {
     const body = await readBody(request);
     if (!body) return jsonResponse({ error: 'Corps JSON invalide.' }, 400);
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
+    // POURQUOI POST plutôt que PATCH : l'admin distant n'ouvre que GET, POST, PUT et DELETE (`remote-capabilities.ts`).
+    const id = body.id === undefined ? null : Number(body.id);
+    if (id !== null && (!Number.isSafeInteger(id) || id < 1))
+        return jsonResponse({ error: 'Identifiant invalide.' }, 400);
+    const mode = readAdminShopMode(body.mode, cookies);
+    const input = {
+        kind: body.kind,
+        date: body.date,
+        amount: body.amount,
+        category: body.category,
+        counterpart: body.counterpart,
+        paymentMethod: body.paymentMethod,
+        quantity: body.quantity,
+        note: body.note,
+    };
     try {
-        const entry = await addAccountingEntry(
-            readAdminShopMode(body.mode, cookies),
-            {
-                kind: body.kind,
-                date: body.date,
-                amount: body.amount,
-                category: body.category,
-                counterpart: body.counterpart,
-                paymentMethod: body.paymentMethod,
-                quantity: body.quantity,
-                note: body.note,
-            },
-            new Date(),
-        );
+        if (id !== null) {
+            const entry = await updateAccountingEntry(mode, id, input);
+            return entry ? jsonResponse({ entry }) : jsonResponse({ error: 'Saisie introuvable.' }, 404);
+        }
+        const entry = await addAccountingEntry(mode, input, new Date());
         return jsonResponse({ entry }, 201);
     } catch (error) {
         return failure(error, 'Enregistrement');
