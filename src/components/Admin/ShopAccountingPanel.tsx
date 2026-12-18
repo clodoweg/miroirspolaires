@@ -18,6 +18,8 @@ import Callout from './ui/Callout';
 import Card from './ui/Card';
 import DataTable, { type DataTableColumn } from './ui/DataTable';
 import FilterTabs from './ui/FilterTabs';
+import StatTile from './ui/StatTile';
+import { RankingBars, TimeBarChart } from './dashboard/charts';
 import { formatEuros, formatInteger, formatMonth, pluralize } from '@/lib/admin/formats';
 import {
     buildLedger,
@@ -34,6 +36,10 @@ import {
     toParisDate,
     VAT_FRANCHISE_THRESHOLD,
     yearRevenue,
+    expensesByCategory,
+    forecastAccounting,
+    lastMonths,
+    FORECAST_WINDOW_DAYS,
     type AccountingSources,
     type LabelTariff,
     type LedgerExpense,
@@ -44,7 +50,7 @@ import {
 import type { ShopMode } from '@/lib/shop/shop-mode';
 
 type AccountingResponse = AccountingSources & { mode: ShopMode };
-type Tab = 'summary' | 'receipts' | 'expenses';
+type Tab = 'summary' | 'receipts' | 'expenses' | 'stats';
 
 const INPUT_CLASSES = 'admin-input min-h-touch lg:min-h-9';
 const LABEL_CLASSES = 'flex flex-col gap-1 text-xs text-mp-text-muted';
@@ -197,6 +203,7 @@ function ShopAccountingInner({ children }: { children?: ReactNode }) {
                     { value: 'summary', label: 'Synthèse' },
                     { value: 'receipts', label: 'Recettes' },
                     { value: 'expenses', label: 'Dépenses' },
+                    { value: 'stats', label: 'Statistiques' },
                 ]}
             />
 
@@ -253,6 +260,140 @@ function ShopAccountingInner({ children }: { children?: ReactNode }) {
                     onSaveSettings={(settings) => send('PUT', settings)}
                 />
             )}
+            {data && ledger && tab === 'stats' && <StatsView ledger={ledger} period={period} stock={data.stock} />}
+        </div>
+    );
+}
+
+function StatsView({
+    ledger,
+    period,
+    stock,
+}: {
+    ledger: ReturnType<typeof buildLedger>;
+    period: ReturnType<typeof periodContaining>;
+    stock: number;
+}) {
+    const now = today();
+    const { total } = summarizePeriod(ledger, period);
+    const forecast = forecastAccounting(ledger, now, stock);
+    const history = summarizePeriod(ledger, lastMonths(now, 12)).months;
+    const categories = expensesByCategory(
+        ledger.expenses.filter((row) => row.date >= period.from && row.date <= period.to),
+    );
+    const marginPerBook =
+        total.booksSold > 0
+            ? Math.round((total.revenue - total.stripeFees - total.labels - total.bookCost) / total.booksSold)
+            : null;
+    const booksPerMonth = forecast.booksPerDay * 30;
+    const printRun = forecast.printRun;
+
+    return (
+        <div className="flex flex-col gap-4">
+            <section aria-label="Chiffres de la période" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <StatTile label={`Livres vendus, ${period.label}`} value={formatInteger(total.booksSold)} />
+                <StatTile
+                    label="Prix moyen encaissé"
+                    value={total.booksSold > 0 ? formatEuros(Math.round(total.revenue / total.booksSold)) : '–'}
+                />
+                <StatTile
+                    label="Marge par livre vendu"
+                    value={marginPerBook === null ? '–' : formatEuros(marginPerBook)}
+                    hint="avant URSSAF et autres dépenses"
+                    highlight
+                />
+                <StatTile
+                    label="Rythme actuel"
+                    value={`${booksPerMonth.toFixed(1).replace('.', ',')} / mois`}
+                    hint={`livres vendus, sur ${FORECAST_WINDOW_DAYS} jours`}
+                />
+            </section>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+                <Card title="Prévisions au rythme actuel">
+                    <dl className="flex flex-col divide-y divide-mp-border text-sm">
+                        <div className="flex justify-between gap-3 py-2">
+                            <dt className="text-mp-text-muted">CA attendu fin {forecast.quarter.label}</dt>
+                            <dd className="font-mono">
+                                {formatEuros(forecast.quarter.revenue)} · URSSAF{' '}
+                                {formatEuros(forecast.quarter.setAside)}
+                            </dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                            <dt className="text-mp-text-muted">CA attendu fin {forecast.year.label}</dt>
+                            <dd className="font-mono">
+                                {formatEuros(forecast.year.revenue)} · URSSAF {formatEuros(forecast.year.setAside)}
+                            </dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                            <dt className="text-mp-text-muted">Stock épuisé vers le</dt>
+                            <dd className="font-mono">
+                                {forecast.stockOutDate
+                                    ? formatDay(forecast.stockOutDate)
+                                    : stock > 0
+                                      ? 'pas de vente récente'
+                                      : 'déjà épuisé'}
+                            </dd>
+                        </div>
+                        <div className="flex justify-between gap-3 py-2">
+                            <dt className="text-mp-text-muted">Tirages remboursés</dt>
+                            <dd className="text-right font-mono">
+                                {printRun === null
+                                    ? 'aucun tirage saisi'
+                                    : `${formatEuros(Math.max(0, printRun.recovered))} sur ${formatEuros(printRun.cost)}`}
+                            </dd>
+                        </div>
+                        {printRun && printRun.booksToGo !== null && (
+                            <div className="flex justify-between gap-3 py-2">
+                                <dt className="text-mp-text-muted">Encore à vendre pour les rembourser</dt>
+                                <dd className="font-mono">
+                                    {printRun.booksToGo === 0 ? 'remboursés' : pluralize(printRun.booksToGo, 'livre')}
+                                </dd>
+                            </div>
+                        )}
+                    </dl>
+                </Card>
+                <Card title={`Dépenses par catégorie, ${period.label}`}>
+                    <RankingBars
+                        title="Montant"
+                        items={categories}
+                        domain="shop"
+                        format={formatEuros}
+                        empty="Aucune dépense sur la période."
+                    />
+                </Card>
+            </div>
+
+            <Card title="Les 12 derniers mois">
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <TimeBarChart
+                        title="CA encaissé"
+                        unit="month"
+                        format={formatEuros}
+                        axisFormat={(cents) => `${formatInteger(Math.round(cents / 100))} €`}
+                        series={[
+                            {
+                                id: 'revenue',
+                                label: 'CA encaissé',
+                                domain: 'shop',
+                                points: history.map((row) => ({ key: row.month, value: row.revenue })),
+                            },
+                        ]}
+                    />
+                    <TimeBarChart
+                        title="Livres vendus"
+                        unit="month"
+                        series={[
+                            {
+                                id: 'books',
+                                label: 'Livres vendus',
+                                domain: 'shop',
+                                points: history.map((row) => ({ key: row.month, value: row.booksSold })),
+                            },
+                        ]}
+                    />
+                </div>
+            </Card>
         </div>
     );
 }
