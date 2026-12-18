@@ -4,10 +4,12 @@
  * Responsabilité : lire commandes, dons, saisies et réglages (`GET /api/admin/shop/accounting`), puis afficher par
  * période la déclaration URSSAF du trimestre, le tableau mois par mois et les plafonds (onglet Synthèse), le livre des
  * recettes avec la saisie des ventes hors Stripe (Recettes), le registre des achats avec la saisie des dépenses et des
- * tirages, et les réglages (Dépenses). Les calculs sont ceux d'`accounting-ledger.ts`.
+ * tirages, et les réglages (Dépenses). Les calculs sont ceux d'`accounting-ledger.ts` ; frais réels, remboursements et
+ * virements viennent de Stripe quand une clé de lecture est posée (`accounting-stripe.ts`).
  */
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
+import ConfigurationNotice from './ConfigurationNotice';
 import { copyToClipboard } from './clipboard';
 import { useConfirm } from './ConfirmDialog';
 import PageHeader from './PageHeader';
@@ -46,10 +48,16 @@ import {
     type LedgerReceipt,
     type MonthTotals,
     type PeriodKind,
+    type StripePayout,
 } from '@/lib/shop/accounting-ledger';
+import type { StripeFactsStatus } from '@/lib/shop/accounting-stripe';
 import type { ShopMode } from '@/lib/shop/shop-mode';
 
-type AccountingResponse = AccountingSources & { mode: ShopMode };
+type AccountingResponse = AccountingSources & {
+    mode: ShopMode;
+    stripeStatus: StripeFactsStatus;
+    stripeTruncated: boolean;
+};
 type Tab = 'summary' | 'receipts' | 'expenses' | 'stats';
 
 const INPUT_CLASSES = 'admin-input min-h-touch lg:min-h-9';
@@ -61,6 +69,7 @@ const PERIOD_KINDS: { value: PeriodKind; label: string }[] = [
 ];
 const RECEIPT_SOURCES: Record<LedgerReceipt['source'], string> = {
     stripe: 'En ligne',
+    refund: 'Remboursement',
     manual: 'Vente directe',
     gift: 'Don',
 };
@@ -194,6 +203,25 @@ function ShopAccountingInner({ children }: { children?: ReactNode }) {
                     {loadError}
                 </Callout>
             )}
+            {data?.stripeStatus === 'no-key' && (
+                <ConfigurationNotice
+                    missingVariables={[data.mode === 'live' ? 'STRIPE_ACCOUNTING_KEY' : 'STRIPE_SECRET_KEY']}
+                    effect="frais Stripe estimés, sans remboursements ni virements"
+                />
+            )}
+            {(data?.stripeStatus === 'denied' || data?.stripeStatus === 'unavailable') && (
+                <Callout tone="warning" title="Stripe n’a pas pu être lu">
+                    {data.stripeStatus === 'denied'
+                        ? 'La clé est refusée ou n’a pas tous ses droits de lecture (voir le mode d’emploi).'
+                        : 'Stripe ne répond pas.'}{' '}
+                    Les frais affichés sont estimés pour cette fois.
+                </Callout>
+            )}
+            {data?.stripeTruncated && (
+                <Callout tone="warning" title="Lecture de Stripe incomplète">
+                    Trop de mouvements à relire : les plus anciens ne sont pas rattachés à leurs commandes.
+                </Callout>
+            )}
 
             <FilterTabs
                 label="Vues de la compta"
@@ -242,6 +270,7 @@ function ShopAccountingInner({ children }: { children?: ReactNode }) {
             {data && ledger && tab === 'receipts' && (
                 <ReceiptsView
                     receipts={inPeriod(ledger.receipts)}
+                    payouts={inPeriod(data.stripe?.payouts ?? [])}
                     periodLabel={period.label}
                     busy={busy}
                     onAdd={(payload) => send('POST', { kind: 'sale', ...payload })}
@@ -613,14 +642,24 @@ interface EntryPayload {
     category?: string;
 }
 
+const PAYOUT_STATUSES: Record<string, string> = {
+    paid: 'Versé',
+    pending: 'En attente',
+    in_transit: 'En route',
+    canceled: 'Annulé',
+    failed: 'Échoué',
+};
+
 function ReceiptsView({
     receipts,
+    payouts,
     periodLabel,
     busy,
     onAdd,
     onDelete,
 }: {
     receipts: LedgerReceipt[];
+    payouts: StripePayout[];
     periodLabel: string;
     busy: boolean;
     onAdd: (payload: EntryPayload) => Promise<boolean>;
@@ -673,8 +712,8 @@ function ReceiptsView({
         },
         {
             id: 'fee',
-            header: 'Frais Stripe (estimés)',
-            cell: (row) => (row.stripeFee ? formatEuros(row.stripeFee) : '–'),
+            header: 'Frais Stripe',
+            cell: (row) => (row.stripeFee ? `${row.feeIsEstimate ? '≈ ' : ''}${formatEuros(row.stripeFee)}` : '–'),
             align: 'right',
             className: 'w-32 font-mono',
         },
@@ -795,7 +834,49 @@ function ReceiptsView({
                     getRowId={(row) => row.key}
                     empty="Aucune recette sur la période."
                 />
+                {receipts.some((row) => row.feeIsEstimate) && (
+                    <p className="text-xs text-mp-text-muted">
+                        ≈ : frais estimés (1,5 % + 0,25 €), Stripe n’a pas été lu.
+                    </p>
+                )}
             </section>
+
+            {payouts.length > 0 && (
+                <section className="flex flex-col gap-3">
+                    <h2 className="font-sans text-base font-semibold text-mp-text-heading">
+                        Virements Stripe vers ta banque, {periodLabel}
+                    </h2>
+                    <DataTable
+                        caption={`Virements Stripe, ${periodLabel}`}
+                        columns={[
+                            {
+                                id: 'date',
+                                header: 'Arrivée',
+                                cell: (row) => formatDay(row.date),
+                                sortValue: (row) => row.date,
+                                className: 'w-28',
+                            },
+                            {
+                                id: 'status',
+                                header: 'État',
+                                cell: (row) => PAYOUT_STATUSES[row.status] ?? row.status,
+                                className: 'w-32',
+                            },
+                            {
+                                id: 'amount',
+                                header: 'Montant',
+                                cell: (row) => formatEuros(row.amount),
+                                sortValue: (row) => row.amount,
+                                align: 'right',
+                                className: 'w-28 font-mono',
+                            },
+                        ]}
+                        rows={payouts}
+                        getRowId={(row) => row.id}
+                        empty="Aucun virement sur la période."
+                    />
+                </section>
+            )}
         </div>
     );
 }

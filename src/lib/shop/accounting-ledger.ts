@@ -98,6 +98,30 @@ export interface AccountingGift {
     recipient: string;
 }
 
+/** Remboursement Stripe d'une commande, en centimes positifs. */
+export interface StripeRefund {
+    sessionId: string;
+    date: string;
+    amount: number;
+}
+
+/** Virement Stripe vers le compte bancaire (date d'arrivée prévue ou effective). */
+export interface StripePayout {
+    id: string;
+    date: string;
+    amount: number;
+    /** `paid`, `pending`, `in_transit`, `canceled` ou `failed`. */
+    status: string;
+}
+
+/** Ce que Stripe a réellement prélevé, remboursé et versé (`accounting-stripe.ts`). */
+export interface StripeFacts {
+    /** Frais réels par session Checkout (identifiant de la commande), remboursements compris. */
+    fees: Record<string, number>;
+    refunds: StripeRefund[];
+    payouts: StripePayout[];
+}
+
 export interface AccountingSources {
     orders: AccountingOrder[];
     gifts: AccountingGift[];
@@ -105,19 +129,23 @@ export interface AccountingSources {
     settings: AccountingSettings;
     /** Stock actuel (somme du registre) ; négatif = précommandes à servir. */
     stock: number;
+    /** Faits lus chez Stripe ; absents, les frais sont estimés et les commandes annulées ignorées. */
+    stripe?: StripeFacts | null;
 }
 
 export interface LedgerReceipt {
     key: string;
     date: string;
-    source: 'stripe' | 'manual' | 'gift';
+    source: 'stripe' | 'refund' | 'manual' | 'gift';
     /** Session Stripe, ou identifiant de la saisie. */
     reference: string;
     customer: string;
     books: number;
     amount: number;
-    /** Frais Stripe estimés (0 hors Stripe). */
+    /** Frais Stripe (0 hors Stripe). */
     stripeFee: number;
+    /** Frais estimés (`estimateStripeFee`) faute de les avoir lus chez Stripe. */
+    feeIsEstimate: boolean;
     paymentMethod: string;
     note: string;
     /** Saisie supprimable (vente manuelle). */
@@ -206,10 +234,7 @@ export function toParisDate(iso: string): string {
 }
 
 /**
- * Frais Stripe estimés d'un paiement par carte européenne standard (1,5 % + 0,25 €).
- *
- * shortcut: tarif des cartes standard de l'EEE pour tous les paiements ; remplacer par les frais réels lus chez
- * Stripe (lot 2 de la compta).
+ * Frais Stripe estimés d'un paiement par carte européenne standard (1,5 % + 0,25 €), quand Stripe n'a pas été lu.
  *
  * @param amount - Montant payé, en centimes.
  * @returns Les frais, en centimes.
@@ -239,6 +264,10 @@ export function labelCostAt(tariffs: LabelTariff[], date: string): number {
  * POURQUOI une étiquette par commande Mondial Relay, même pas encore envoyée : le coût est connu dès la commande
  * (le client ne paie que 0,01 €). Une commande annulée sans numéro de suivi n'en coûte pas.
  *
+ * POURQUOI une commande remboursée reste en recette, suivie du remboursement à sa date : c'est ainsi que le CA
+ * encaissé se déclare, trimestre par trimestre, et Stripe garde ses frais. Sans lecture de Stripe, une commande
+ * annulée est simplement ignorée.
+ *
  * @param sources - Commandes, dons, saisies et réglages.
  * @returns Le livre, avec le coût moyen d'un exemplaire.
  */
@@ -246,10 +275,17 @@ export function buildLedger(sources: AccountingSources): Ledger {
     const receipts: LedgerReceipt[] = [];
     const expenses: LedgerExpense[] = [];
 
+    const refundsBySession = new Map<string, StripeRefund[]>();
+    for (const refund of sources.stripe?.refunds ?? []) {
+        refundsBySession.set(refund.sessionId, [...(refundsBySession.get(refund.sessionId) ?? []), refund]);
+    }
+
     for (const order of sources.orders) {
         const date = toParisDate(order.createdAt);
         const cancelled = order.status === 'cancelled';
-        if (!cancelled) {
+        const refunds = refundsBySession.get(order.id) ?? [];
+        const actualFee = sources.stripe?.fees[order.id];
+        if (!cancelled || refunds.length > 0) {
             receipts.push({
                 key: `stripe-${order.id}`,
                 date,
@@ -258,12 +294,30 @@ export function buildLedger(sources: AccountingSources): Ledger {
                 customer: order.customerName,
                 books: order.quantity,
                 amount: order.amountTotal,
-                stripeFee: estimateStripeFee(order.amountTotal),
+                stripeFee: actualFee ?? estimateStripeFee(order.amountTotal),
+                feeIsEstimate: actualFee === undefined,
                 paymentMethod: 'Carte (Stripe)',
                 note: '',
                 entryId: null,
             });
         }
+        refunds.forEach((refund, index) => {
+            receipts.push({
+                key: `refund-${order.id}-${index}`,
+                date: refund.date,
+                source: 'refund',
+                reference: order.id,
+                customer: order.customerName,
+                // POURQUOI au premier remboursement seulement : les livres reviennent une fois, même en deux virements.
+                books: cancelled && index === 0 ? -order.quantity : 0,
+                amount: -refund.amount,
+                stripeFee: 0,
+                feeIsEstimate: false,
+                paymentMethod: 'Carte (Stripe)',
+                note: 'Remboursement',
+                entryId: null,
+            });
+        });
         if (order.carrierType === 'relay' && (!cancelled || order.trackingNumber)) {
             expenses.push({
                 key: `label-${order.id}`,
@@ -290,6 +344,7 @@ export function buildLedger(sources: AccountingSources): Ledger {
             books: gift.quantity,
             amount: 0,
             stripeFee: 0,
+            feeIsEstimate: false,
             paymentMethod: '',
             note: 'Don',
             entryId: null,
@@ -309,6 +364,7 @@ export function buildLedger(sources: AccountingSources): Ledger {
                 books: entry.quantity,
                 amount: entry.amount,
                 stripeFee: 0,
+                feeIsEstimate: false,
                 paymentMethod: entry.paymentMethod,
                 note: entry.note,
                 entryId: entry.id,
@@ -638,6 +694,13 @@ function toCsv(header: string[], rows: (string | number)[][]): string {
     return `\ufeff${[header, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n')}\r\n`;
 }
 
+const RECEIPT_NATURES: Record<LedgerReceipt['source'], string> = {
+    stripe: 'Vente en ligne',
+    refund: 'Remboursement',
+    manual: 'Vente directe',
+    gift: 'Don',
+};
+
 /**
  * Livre des recettes au format CSV (date, référence, client, nature, exemplaires, règlement, montant), du plus ancien
  * au plus récent. Les dons n'y figurent pas : rien n'est encaissé.
@@ -654,7 +717,7 @@ export function receiptsToCsv(receipts: LedgerReceipt[]): string {
             row.date,
             row.reference,
             row.customer,
-            row.source === 'stripe' ? 'Vente en ligne' : 'Vente directe',
+            RECEIPT_NATURES[row.source],
             row.books,
             row.paymentMethod,
             csvAmount(row.amount),

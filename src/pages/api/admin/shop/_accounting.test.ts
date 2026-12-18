@@ -39,7 +39,7 @@ describe('API admin de la compta', () => {
     it('renvoie les sources du mode demandé, sinon les ventes réelles', async () => {
         accounting.loadAccountingSources.mockResolvedValue({ orders: [], gifts: [], entries: [], settings: {} });
         const body = await (await call(GET, 'GET', undefined, '?mode=test')).json();
-        expect(body).toMatchObject({ mode: 'test', orders: [] });
+        expect(body).toMatchObject({ mode: 'test', orders: [], stripe: null, stripeStatus: 'no-orders' });
         await call(GET, 'GET');
         expect(accounting.loadAccountingSources).toHaveBeenLastCalledWith('live');
         accounting.loadAccountingSources.mockRejectedValueOnce(new Error('SQLITE secret'));

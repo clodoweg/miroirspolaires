@@ -1,5 +1,6 @@
 /**
- * GET /api/admin/shop/accounting?mode=test|live : commandes, dons, saisies et réglages de la compta (`buildLedger`).
+ * GET /api/admin/shop/accounting?mode=test|live : commandes, dons, saisies et réglages de la compta (`buildLedger`),
+ *   avec les frais, remboursements et virements lus chez Stripe (`stripe`, `stripeStatus`).
  * POST /api/admin/shop/accounting : ajoute une saisie.
  *   Body JSON `{ mode, kind: 'expense' | 'sale', date: 'AAAA-MM-JJ', amount (centimes), category?, counterpart?,
  *   paymentMethod?, quantity?, note? }`.
@@ -18,6 +19,7 @@ import {
     loadAccountingSources,
     saveAccountingSettings,
 } from '@/lib/shop/accounting';
+import { loadStripeFacts } from '@/lib/shop/accounting-stripe';
 import { resolveShopDatabase } from '@/lib/shop/shop-database';
 import { parseBoundedInt } from '@/lib/api/http';
 
@@ -45,7 +47,16 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
     if (!(await resolveShopDatabase())) return jsonResponse(TURSO_MISSING, 503);
     const mode = readAdminShopMode(url.searchParams.get('mode'), cookies);
     try {
-        return jsonResponse({ mode, ...(await loadAccountingSources(mode)) });
+        const sources = await loadAccountingSources(mode);
+        // shortcut: Stripe relu à chaque affichage (une à deux secondes) ; mettre en cache si la page devient lente.
+        const stripe = await loadStripeFacts(mode, sources.orders);
+        return jsonResponse({
+            mode,
+            ...sources,
+            stripe: stripe.facts,
+            stripeStatus: stripe.status,
+            stripeTruncated: stripe.truncated ?? false,
+        });
     } catch (error) {
         return failure(error, 'Lecture');
     }

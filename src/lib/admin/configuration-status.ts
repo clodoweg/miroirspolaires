@@ -11,10 +11,12 @@
 import { resolveBackupBucket } from './backups';
 import { isRedeployConfigured } from './production-redeploy';
 import { resolveUmamiConfig } from './umami-client';
+import { resolveAccountingKey } from '@/lib/shop/accounting-stripe';
 
 /** Fonctions dont la configuration est vérifiée. */
 export type ConfigurableFeatureId =
     | 'shop-email'
+    | 'shop-accounting'
     | 'newsletter-send'
     | 'newsletter-broadcast'
     | 'backups'
@@ -75,6 +77,13 @@ export function collectConfigurationStatus(env: Env = process.env): FeatureConfi
                 'SHOP_EMAIL_FROM',
                 'STRIPE_WEBHOOK_SECRET',
             ]),
+        },
+        {
+            id: 'shop-accounting',
+            label: 'Boutique : frais Stripe réels',
+            href: '/admin/boutique/compta',
+            effect: 'frais Stripe estimés, remboursements et virements absents de la compta des ventes réelles',
+            missingVariables: resolveAccountingKey('live', env) ? [] : ['STRIPE_ACCOUNTING_KEY'],
         },
         {
             id: 'newsletter-send',

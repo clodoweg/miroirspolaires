@@ -21,8 +21,9 @@ if (!isAdminGranted(Astro.locals)) {
             <h3>D'où viennent les chiffres</h3>
             <ul>
                 <li>
-                    <strong>Ventes en ligne</strong> : chaque commande Stripe payée, à sa date. Une commande annulée
-                    n'est pas comptée.
+                    <strong>Ventes en ligne</strong> : chaque commande Stripe payée, à sa date. Un remboursement
+                    s'ajoute en négatif à sa propre date (Stripe garde ses frais) ; sans lecture de Stripe, une commande
+                    annulée n'est simplement pas comptée.
                 </li>
                 <li>
                     <strong>Ventes directes</strong> : espèces, virement, chèque… saisies dans l'onglet Recettes.
@@ -39,9 +40,18 @@ if (!isAdminGranted(Astro.locals)) {
                     avec un nombre d'exemplaires. Le coût par livre est la moyenne de tous les tirages.
                 </li>
                 <li>
-                    <strong>Frais Stripe</strong> : estimés à 1,5 % + 0,25 € par paiement en attendant les frais réels.
+                    <strong>Frais Stripe, remboursements et virements</strong> : lus chez Stripe à chaque affichage.
+                    Faute de clé, les frais sont estimés à 1,5 % + 0,25 € (marqués « ≈ »).
                 </li>
             </ul>
+            <h3>Clé Stripe en lecture seule</h3>
+            <p>
+                L'admin tourne avec la clé de test de la Preview : pour les ventes réelles, crée dans Stripe (mode réel,
+                Développeurs › Clés API) une clé restreinte avec seulement « Lecture » sur le solde (Balance), les
+                paiements et remboursements (Charges), les sessions Checkout et les virements (Payouts). Pose-la dans
+                Vercel sous <code>STRIPE_ACCOUNTING_KEY</code>, environnement Preview, branche <code>dev</code>, puis
+                redéploie la Preview. Les données de test se lisent avec la clé de test déjà en place.
+            </p>
             <h3>Ce qu'il faut mettre de côté</h3>
             <p>
                 En micro-entreprise de vente avec versement libératoire : 12,3 % de cotisations, 0,1 % de formation
