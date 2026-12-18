@@ -9,6 +9,7 @@ const COMPLETE_ENV = {
     SHOP_NOTIFY_EMAIL: 'boutique@example.org',
     SHOP_EMAIL_FROM: 'livre@example.org',
     STRIPE_WEBHOOK_SECRET: 'whsec_test',
+    STRIPE_ACCOUNTING_KEY: 'rk_live_lecture',
     NEWSLETTER_RESEND_API_KEY: 're_full',
     NEWSLETTER_TEST_EMAIL: 'test@example.org',
     NEWSLETTER_SEGMENT_ID: 'segment',
@@ -60,6 +61,10 @@ describe('collectConfigurationStatus', () => {
             'SHOP_NOTIFY_EMAIL',
             'SHOP_EMAIL_FROM',
             'STRIPE_WEBHOOK_SECRET',
+        ]);
+        expect(missing['shop-accounting']).toEqual(['STRIPE_ACCOUNTING_KEY']);
+        expect(missingById({ ...COMPLETE_ENV, STRIPE_ACCOUNTING_KEY: 'rk_test_lecture' })['shop-accounting']).toEqual([
+            'STRIPE_ACCOUNTING_KEY',
         ]);
         expect(missing['worker-cache-purge']).toEqual(['IMAGE_WORKER_URL', 'IMAGE_WORKER_PURGE_KEY']);
         expect(missing['cdn-cache-purge']).toEqual(['CLOUDFLARE_ZONE_ID', 'CLOUDFLARE_API_TOKEN', 'PUBLIC_R2_URL']);

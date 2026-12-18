@@ -190,6 +190,55 @@ describe('livre et synthèse', () => {
     });
 });
 
+describe('faits lus chez Stripe', () => {
+    it('remplace les frais estimés par les frais réels', () => {
+        const ledger = buildLedger(
+            sources({
+                orders: [order(), order({ id: 'cs_live_2' })],
+                stripe: { fees: { cs_live_1: 84 }, refunds: [], payouts: [] },
+            }),
+        );
+        const byId = Object.fromEntries(ledger.receipts.map((row) => [row.reference, row]));
+        expect(byId.cs_live_1).toMatchObject({ stripeFee: 84, feeIsEstimate: false });
+        expect(byId.cs_live_2).toMatchObject({ stripeFee: estimateStripeFee(3901), feeIsEstimate: true });
+    });
+
+    it('garde une commande remboursée en recette et retire le remboursement à sa date', () => {
+        const ledger = buildLedger(
+            sources({
+                orders: [order({ status: 'cancelled', trackingNumber: '' }), order({ id: 'cs_live_2' })],
+                stripe: {
+                    fees: { cs_live_1: 84 },
+                    refunds: [
+                        { sessionId: 'cs_live_1', date: '2027-01-05', amount: 2000 },
+                        { sessionId: 'cs_live_1', date: '2027-01-06', amount: 1901 },
+                        { sessionId: 'cs_live_2', date: '2026-11-20', amount: 500 },
+                    ],
+                    payouts: [],
+                },
+            }),
+        );
+        const november = summarizePeriod(ledger, periodContaining('month', '2026-11-01')).total;
+        expect(november).toMatchObject({ revenue: 3901 * 2 - 500, booksSold: 2 });
+        const january = summarizePeriod(ledger, periodContaining('month', '2027-01-01')).total;
+        expect(january).toMatchObject({ revenue: -3901, booksSold: -1, stripeFees: 0 });
+        expect(ledger.expenses.filter((row) => row.source === 'label')).toHaveLength(1);
+        expect(receiptsToCsv(ledger.receipts)).toContain(
+            '2027-01-05;cs_live_1;Camille;Remboursement;-1;Carte (Stripe);-20,00',
+        );
+    });
+
+    it('ignore une commande annulée sans remboursement', () => {
+        const ledger = buildLedger(
+            sources({
+                orders: [order({ status: 'cancelled', trackingNumber: '' })],
+                stripe: { fees: {}, refunds: [], payouts: [] },
+            }),
+        );
+        expect(ledger.receipts).toEqual([]);
+    });
+});
+
 describe('statistiques et prévisions', () => {
     const ledger = buildLedger(
         sources({
