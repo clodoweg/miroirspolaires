@@ -395,6 +395,7 @@ function OrderDetails({ order }: { order: ShopOrder }) {
               ] as [string, ReactNode][])
             : []),
         ...(order.customerPhone ? ([['Téléphone', order.customerPhone]] as [string, ReactNode][]) : []),
+        ...(order.customerAddress ? ([['Adresse', order.customerAddress]] as [string, ReactNode][]) : []),
         ...(order.isPreorder
             ? ([
                   [

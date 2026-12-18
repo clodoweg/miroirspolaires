@@ -222,6 +222,9 @@ export const POST: APIRoute = async ({ request, url }) => {
         phone_number_collection: {
             enabled: true,
         },
+        // POURQUOI : l'étiquette Mondial Relay (site particuliers) exige l'adresse du destinataire, même livré en point
+        // relais. L'adresse de facturation, plutôt que de livraison, évite de laisser croire à une livraison à domicile.
+        ...(carrier.type === 'relay' && { billing_address_collection: 'required' as const }),
         // WARNING: Stripe refuse de créer la session si aucune URL de conditions d'utilisation n'est renseignée dans
         // Paramètres › Informations publiques, en mode test comme en mode live (checklist de
         // docs/conception-boutique.md § 6.3).

@@ -25,6 +25,7 @@ function order(overrides: Partial<ShopOrder>): ShopOrder {
         customerName: 'Client Relais',
         customerEmail: 'relais@example.org',
         customerPhone: '',
+        customerAddress: '',
         relay: 'Point relais test',
         pickupRequestId: null,
         isPreorder: false,

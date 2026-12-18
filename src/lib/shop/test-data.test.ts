@@ -34,6 +34,7 @@ function order(overrides: Partial<PaidOrderInput>): PaidOrderInput {
         customerName: 'Camille',
         customerEmail: 'camille@example.org',
         customerPhone: '',
+        customerAddress: '',
         relay: '',
         pickupRequestId: null,
         isPreorder: false,

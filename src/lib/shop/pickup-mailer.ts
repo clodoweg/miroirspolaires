@@ -368,6 +368,7 @@ export async function notifyAuthorOfNewOrder(order: PaidOrderInput): Promise<boo
         `Nom : ${order.customerName || '—'}`,
         `E-mail : ${order.customerEmail || '—'}`,
         `Téléphone : ${order.customerPhone || '—'}`,
+        ...(order.customerAddress ? [`Adresse : ${order.customerAddress}`] : []),
     ];
     const action = ordersUrl
         ? `Voir les commandes : ${ordersUrl}`

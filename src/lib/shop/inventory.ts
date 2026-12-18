@@ -82,6 +82,8 @@ export interface ShopOrder {
     customerName: string;
     customerEmail: string;
     customerPhone: string;
+    /** Adresse postale de l'acheteur (adresse de facturation Stripe), exigée par l'étiquette Mondial Relay. */
+    customerAddress: string;
     relay: string;
     pickupRequestId: string | null;
     isPreorder: boolean;
@@ -105,6 +107,7 @@ export interface PaidOrderInput {
     customerName: string;
     customerEmail: string;
     customerPhone: string;
+    customerAddress: string;
     relay: string;
     pickupRequestId: string | null;
     isPreorder: boolean;
@@ -179,8 +182,12 @@ async function ensureTables(database: ShopDatabase): Promise<void> {
     await database.execute(`CREATE INDEX IF NOT EXISTS ${ORDERS}_mode ON ${ORDERS} (mode, created_at)`);
     // POURQUOI : la colonne est arrivée après la création de la table en production.
     const orderColumns = await database.execute(`PRAGMA table_info(${ORDERS})`);
-    if (!Array.from(orderColumns.rows).some((column) => column.name === 'withdrawal_requested_at')) {
+    const orderColumnNames = new Set(Array.from(orderColumns.rows, (column) => column.name));
+    if (!orderColumnNames.has('withdrawal_requested_at')) {
         await database.execute(`ALTER TABLE ${ORDERS} ADD COLUMN withdrawal_requested_at TEXT`);
+    }
+    if (!orderColumnNames.has('customer_address')) {
+        await database.execute(`ALTER TABLE ${ORDERS} ADD COLUMN customer_address TEXT NOT NULL DEFAULT ''`);
     }
     preparedDatabases.add(database);
 }
@@ -516,6 +523,7 @@ function rowToOrder(row: Record<string, unknown>): ShopOrder {
         customerName: String(row.customer_name ?? ''),
         customerEmail: String(row.customer_email ?? ''),
         customerPhone: String(row.customer_phone ?? ''),
+        customerAddress: String(row.customer_address ?? ''),
         relay: String(row.relay ?? ''),
         pickupRequestId: row.pickup_request_id == null ? null : String(row.pickup_request_id),
         isPreorder: Number(row.is_preorder) === 1,
@@ -539,8 +547,8 @@ export async function recordPaidOrder(order: PaidOrderInput, database?: ShopData
     const status: OrderStatus = order.carrierType === 'pickup' ? 'to_hand' : 'to_ship';
     const inserted = await target.execute({
         sql: `INSERT INTO ${ORDERS} (id, mode, created_at, carrier_id, carrier_type, quantity, amount_total, customer_name,
-                customer_email, customer_phone, relay, pickup_request_id, is_preorder, preorder_date, status)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                customer_email, customer_phone, customer_address, relay, pickup_request_id, is_preorder, preorder_date, status)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT (id) DO NOTHING`,
         args: [
             order.id,
@@ -553,6 +561,7 @@ export async function recordPaidOrder(order: PaidOrderInput, database?: ShopData
             order.customerName,
             order.customerEmail,
             order.customerPhone,
+            order.customerAddress,
             order.relay,
             order.pickupRequestId,
             order.isPreorder ? 1 : 0,
@@ -717,7 +726,18 @@ export interface CheckoutSessionLike {
     status?: string | null;
     payment_status?: string | null;
     amount_total?: number | null;
-    customer_details?: { email?: string | null; name?: string | null; phone?: string | null } | null;
+    customer_details?: {
+        email?: string | null;
+        name?: string | null;
+        phone?: string | null;
+        address?: {
+            line1?: string | null;
+            line2?: string | null;
+            postal_code?: string | null;
+            city?: string | null;
+            country?: string | null;
+        } | null;
+    } | null;
     metadata?: Record<string, string> | null;
 }
 
@@ -747,6 +767,16 @@ export function orderFromCheckoutSession(session: CheckoutSessionLike): PaidOrde
                   .join(', ')
             : '';
     const details = session.customer_details ?? {};
+    const address = details.address ?? {};
+    const customerAddress = [
+        address.line1,
+        address.line2,
+        [address.postal_code, address.city].join(' '),
+        address.country,
+    ]
+        .map((part) => (part ?? '').trim())
+        .filter(Boolean)
+        .join(', ');
     return {
         id: session.id,
         mode: session.livemode ? 'live' : 'test',
@@ -758,6 +788,7 @@ export function orderFromCheckoutSession(session: CheckoutSessionLike): PaidOrde
         customerName: details.name ?? '',
         customerEmail: details.email ?? '',
         customerPhone: details.phone ?? '',
+        customerAddress,
         relay,
         pickupRequestId: metadata.pickup_request_id || null,
         isPreorder: metadata.is_preorder === 'true',
