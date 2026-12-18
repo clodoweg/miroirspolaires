@@ -8,6 +8,7 @@
 # - Installe le paquet PyPI `graphifyy` (CLI `graphify`) dans le Python du conteneur
 #   s'il manque ou n'est pas à la version voulue, puis le skill `/graphify`
 #   dans ~/.claude/skills/graphify s'il manque.
+# - Marque ce skill `disable-model-invocation: true` : il ne se lance que sur /graphify.
 # - Ne refait rien si tout est déjà en place (le hook tourne à chaque démarrage,
 #   reprise, /clear et compactage).
 #
@@ -33,4 +34,12 @@ fi
 
 if [ ! -f "$HOME/.claude/skills/graphify/SKILL.md" ]; then
   graphify install --platform claude > /dev/null
+fi
+
+# POURQUOI : Graphify ne sert que de temps en temps. Sans ce drapeau, sa description
+# (« Use for any question about a codebase ») le déclenche d'office à chaque question
+# sur le code ; avec, il ne part que sur /graphify.
+GRAPHIFY_SKILL="$HOME/.claude/skills/graphify/SKILL.md"
+if ! grep -q '^disable-model-invocation:' "$GRAPHIFY_SKILL"; then
+  sed -i '0,/^description:/s//disable-model-invocation: true\n&/' "$GRAPHIFY_SKILL"
 fi
