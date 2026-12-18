@@ -105,6 +105,32 @@ export interface AccountingEntryInput {
     note?: unknown;
 }
 
+function validateEntry(input: AccountingEntryInput) {
+    if (input.kind !== 'expense' && input.kind !== 'sale') throw new Error('Type de saisie inconnu');
+    const kind: AccountingEntryKind = input.kind;
+    if (!isValidDate(input.date)) throw new Error('Date invalide');
+    const amount = Number(input.amount);
+    if (!Number.isInteger(amount) || amount < 0 || amount > MAX_AMOUNT || (kind === 'expense' && amount === 0)) {
+        throw new Error('Montant invalide');
+    }
+    const quantity = input.quantity === undefined || input.quantity === '' ? 0 : Number(input.quantity);
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > MAX_QUANTITY)
+        throw new Error('Nombre d’exemplaires invalide');
+    if (kind === 'sale' && quantity === 0) throw new Error('Nombre d’exemplaires invalide');
+    const category = kind === 'expense' ? cleanText(input.category, LIMITS.category) : '';
+    if (kind === 'expense' && !category) throw new Error('Indiquez une catégorie');
+    return {
+        kind,
+        date: input.date,
+        amount,
+        category,
+        counterpart: cleanText(input.counterpart, LIMITS.counterpart),
+        paymentMethod: cleanText(input.paymentMethod, LIMITS.paymentMethod),
+        quantity,
+        note: cleanText(input.note, LIMITS.note),
+    };
+}
+
 /**
  * Valide puis enregistre une dépense, un tirage ou une vente hors Stripe.
  *
@@ -122,38 +148,62 @@ export async function addAccountingEntry(
     now: Date,
     database?: ShopDatabase,
 ): Promise<AccountingEntry> {
-    if (input.kind !== 'expense' && input.kind !== 'sale') throw new Error('Type de saisie inconnu');
-    const kind: AccountingEntryKind = input.kind;
-    if (!isValidDate(input.date)) throw new Error('Date invalide');
-    const amount = Number(input.amount);
-    if (!Number.isInteger(amount) || amount < 0 || amount > MAX_AMOUNT || (kind === 'expense' && amount === 0)) {
-        throw new Error('Montant invalide');
-    }
-    const quantity = input.quantity === undefined || input.quantity === '' ? 0 : Number(input.quantity);
-    if (!Number.isInteger(quantity) || quantity < 0 || quantity > MAX_QUANTITY)
-        throw new Error('Nombre d’exemplaires invalide');
-    if (kind === 'sale' && quantity === 0) throw new Error('Nombre d’exemplaires invalide');
-    const category = kind === 'expense' ? cleanText(input.category, LIMITS.category) : '';
-    if (kind === 'expense' && !category) throw new Error('Indiquez une catégorie');
-
+    const entry = validateEntry(input);
     const target = await requireDatabase(database);
     const result = await target.execute({
         sql: `INSERT INTO ${ENTRIES} (mode, kind, date, amount, category, counterpart, payment_method, quantity, note, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
         args: [
             mode,
-            kind,
-            input.date,
-            amount,
-            category,
-            cleanText(input.counterpart, LIMITS.counterpart),
-            cleanText(input.paymentMethod, LIMITS.paymentMethod),
-            quantity,
-            cleanText(input.note, LIMITS.note),
+            entry.kind,
+            entry.date,
+            entry.amount,
+            entry.category,
+            entry.counterpart,
+            entry.paymentMethod,
+            entry.quantity,
+            entry.note,
             now.toISOString(),
         ],
     });
     return rowToEntry(result.rows[0]);
+}
+
+/**
+ * Valide puis remplace une saisie existante (mêmes règles qu'`addAccountingEntry`).
+ *
+ * @param mode - Jeu de données (une saisie d'un autre mode n'est jamais touchée).
+ * @param id - Identifiant de la saisie.
+ * @param input - Nouvelle saisie complète.
+ * @param database - Base (par défaut, Turso).
+ * @returns La saisie modifiée, ou `null` si elle n'existe pas.
+ * @throws Error si la saisie est invalide (message destiné à l'admin).
+ */
+export async function updateAccountingEntry(
+    mode: ShopMode,
+    id: number,
+    input: AccountingEntryInput,
+    database?: ShopDatabase,
+): Promise<AccountingEntry | null> {
+    const entry = validateEntry(input);
+    const target = await requireDatabase(database);
+    const result = await target.execute({
+        sql: `UPDATE ${ENTRIES} SET kind = ?, date = ?, amount = ?, category = ?, counterpart = ?, payment_method = ?,
+                quantity = ?, note = ? WHERE id = ? AND mode = ? RETURNING *`,
+        args: [
+            entry.kind,
+            entry.date,
+            entry.amount,
+            entry.category,
+            entry.counterpart,
+            entry.paymentMethod,
+            entry.quantity,
+            entry.note,
+            id,
+            mode,
+        ],
+    });
+    return result.rows[0] ? rowToEntry(result.rows[0]) : null;
 }
 
 /**

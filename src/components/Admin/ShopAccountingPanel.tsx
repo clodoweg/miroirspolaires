@@ -7,7 +7,7 @@
  * tirages, et les réglages (Dépenses). Les calculs sont ceux d'`accounting-ledger.ts` ; frais réels, remboursements et
  * virements viennent de Stripe quand une clé de lecture est posée (`accounting-stripe.ts`).
  */
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import AdminProviders from './AdminProviders';
 import ConfigurationNotice from './ConfigurationNotice';
 import { copyToClipboard } from './clipboard';
@@ -34,6 +34,7 @@ import {
     quarterDeclaration,
     receiptsToCsv,
     shiftPeriod,
+    SHIPPING_BOX_CATEGORY,
     summarizePeriod,
     toParisDate,
     VAT_FRANCHISE_THRESHOLD,
@@ -284,7 +285,7 @@ function ShopAccountingInner({ children }: { children?: ReactNode }) {
                     categories={data.settings.categories}
                     labelTariffs={data.settings.labelTariffs}
                     busy={busy}
-                    onAdd={(payload) => send('POST', { kind: 'expense', ...payload })}
+                    onSave={(payload, id) => send('POST', { kind: 'expense', ...payload, ...(id ? { id } : {}) })}
                     onDelete={(row) => void deleteEntry(row.entryId as number, `la dépense du ${formatDay(row.date)}`)}
                     onSaveSettings={(settings) => send('PUT', settings)}
                 />
@@ -434,6 +435,7 @@ const TABLE_COLUMNS: { key: keyof MonthTotals; label: string; tone?: string }[] 
     { key: 'stripeFees', label: 'Frais Stripe' },
     { key: 'bookCost', label: 'Coût des livres' },
     { key: 'labels', label: 'Étiquettes' },
+    { key: 'boxCost', label: 'Cartons' },
     { key: 'otherExpenses', label: 'Autres dépenses' },
     { key: 'setAside', label: 'À mettre de côté' },
     { key: 'remaining', label: 'Il te reste' },
@@ -576,7 +578,7 @@ function SummaryView({
                 </table>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
                 <Card title="Dernières dépenses">
                     {latestExpenses.length === 0 ? (
                         <p className="text-sm text-mp-text-muted">Aucune dépense.</p>
@@ -590,7 +592,7 @@ function SummaryView({
                                             {row.isEstimate ? 'prévue, colis pas encore envoyé' : row.category}
                                         </span>
                                     </span>
-                                    <span className="font-mono">
+                                    <span className="font-mono whitespace-nowrap">
                                         {row.isEstimate ? '≈ ' : ''}
                                         {formatEuros(row.amount)}
                                     </span>
@@ -618,6 +620,35 @@ function SummaryView({
                             <div className="flex justify-between py-2">
                                 <dt className="text-mp-text-muted">Coût total des tirages</dt>
                                 <dd className="font-mono">{formatEuros(ledger.printCost)}</dd>
+                            </div>
+                        </dl>
+                    )}
+                </Card>
+                <Card title="Cartons d’envoi">
+                    {ledger.averageBoxCost === null ? (
+                        <p className="text-sm text-mp-text-muted">
+                            Aucun achat de cartons saisi : ajoute une dépense « {SHIPPING_BOX_CATEGORY} » avec le nombre
+                            de cartons. Chaque envoi Mondial Relay en prend un.
+                        </p>
+                    ) : (
+                        <dl className="flex flex-col divide-y divide-mp-border text-sm">
+                            <div className="flex justify-between py-2">
+                                <dt className="text-mp-text-muted">En stock</dt>
+                                <dd className="font-mono">
+                                    {ledger.boxesBought - ledger.boxesUsed < 0
+                                        ? `${formatInteger(ledger.boxesBought - ledger.boxesUsed)} (à racheter)`
+                                        : formatInteger(ledger.boxesBought - ledger.boxesUsed)}
+                                </dd>
+                            </div>
+                            <div className="flex justify-between py-2">
+                                <dt className="text-mp-text-muted">Coût moyen par carton</dt>
+                                <dd className="font-mono">{formatEuros(ledger.averageBoxCost)}</dd>
+                            </div>
+                            <div className="flex justify-between py-2">
+                                <dt className="text-mp-text-muted">Achetés / utilisés</dt>
+                                <dd className="font-mono">
+                                    {formatInteger(ledger.boxesBought)} / {formatInteger(ledger.boxesUsed)}
+                                </dd>
                             </div>
                         </dl>
                     )}
@@ -892,7 +923,7 @@ function ExpensesView({
     categories,
     labelTariffs,
     busy,
-    onAdd,
+    onSave,
     onDelete,
     onSaveSettings,
 }: {
@@ -901,12 +932,12 @@ function ExpensesView({
     categories: string[];
     labelTariffs: LabelTariff[];
     busy: boolean;
-    onAdd: (payload: EntryPayload) => Promise<boolean>;
+    onSave: (payload: EntryPayload, id: number | null) => Promise<boolean>;
     onDelete: (row: LedgerExpense) => void;
     onSaveSettings: (settings: { categories: string[]; labelTariffs: LabelTariff[] }) => Promise<boolean>;
 }) {
     const toast = useToast();
-    const [form, setForm] = useState({
+    const emptyForm = {
         date: today(),
         amount: '',
         category: categories[0] ?? '',
@@ -914,7 +945,34 @@ function ExpensesView({
         paymentMethod: 'Carte',
         quantity: '',
         note: '',
-    });
+    };
+    const [form, setForm] = useState(emptyForm);
+    const [editingId, setEditingId] = useState<number | null>(null);
+    const formRef = useRef<HTMLFormElement>(null);
+    // POURQUOI : des réglages enregistrés avant l'arrivée des cartons n'ont pas cette catégorie.
+    const categoryOptions = categories.includes(SHIPPING_BOX_CATEGORY)
+        ? categories
+        : [...categories, SHIPPING_BOX_CATEGORY];
+    const isBoxPurchase = form.category === SHIPPING_BOX_CATEGORY;
+
+    const startEditing = (row: LedgerExpense) => {
+        setEditingId(row.entryId);
+        setForm({
+            date: row.date,
+            amount: (row.amount / 100).toFixed(2).replace('.', ','),
+            category: row.category,
+            counterpart: row.supplier,
+            paymentMethod: row.paymentMethod,
+            quantity: row.copies || row.boxes ? String(row.copies || row.boxes) : '',
+            note: row.note,
+        });
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const stopEditing = () => {
+        setEditingId(null);
+        setForm(emptyForm);
+    };
     const [categoriesDraft, setCategoriesDraft] = useState(categories.join('\n'));
     const [tariffDraft, setTariffDraft] = useState({ amount: '', from: today() });
 
@@ -925,9 +983,10 @@ function ExpensesView({
             toast.error('Écris le montant en euros, par exemple 23,90.', { title: 'Montant invalide' });
             return;
         }
-        if (await onAdd({ ...form, amount, quantity: form.quantity ? Number(form.quantity) : 0 })) {
-            toast.success('Dépense enregistrée.');
-            setForm((current) => ({ ...current, amount: '', counterpart: '', quantity: '', note: '' }));
+        if (await onSave({ ...form, amount, quantity: form.quantity ? Number(form.quantity) : 0 }, editingId)) {
+            toast.success(editingId ? 'Dépense modifiée.' : 'Dépense enregistrée.');
+            if (editingId) stopEditing();
+            else setForm((current) => ({ ...current, amount: '', counterpart: '', quantity: '', note: '' }));
         }
     };
 
@@ -987,6 +1046,7 @@ function ExpensesView({
             cell: (row) =>
                 [
                     row.copies ? `Tirage de ${pluralize(row.copies, 'exemplaire')}` : '',
+                    row.boxes ? pluralize(row.boxes, 'carton') : '',
                     row.source === 'label' ? (row.isEstimate ? 'Prévue : colis pas encore envoyé' : 'Automatique') : '',
                     row.note,
                 ]
@@ -999,21 +1059,31 @@ function ExpensesView({
             header: 'Actions',
             cell: (row) =>
                 row.entryId !== null ? (
-                    <AdminButton variant="ghost" disabled={busy} onClick={() => onDelete(row)}>
-                        Supprimer
-                    </AdminButton>
+                    <span className="flex gap-1">
+                        <AdminButton variant="ghost" disabled={busy} onClick={() => startEditing(row)}>
+                            Modifier
+                        </AdminButton>
+                        <AdminButton variant="ghost" disabled={busy} onClick={() => onDelete(row)}>
+                            Supprimer
+                        </AdminButton>
+                    </span>
                 ) : null,
-            className: 'w-28',
+            className: 'w-48',
         },
     ];
 
     return (
         <div className="flex flex-col gap-4">
             <form
+                ref={formRef}
                 onSubmit={(event) => void submit(event)}
-                className="flex flex-col gap-3 rounded-lg border border-mp-border bg-mp-bg-secondary p-4"
+                className={`flex scroll-mt-4 flex-col gap-3 rounded-lg border bg-mp-bg-secondary p-4 ${
+                    editingId ? 'border-mp-border-accent' : 'border-mp-border'
+                }`}
             >
-                <h2 className="font-sans text-base font-semibold text-mp-text-heading">Ajouter une dépense</h2>
+                <h2 className="font-sans text-base font-semibold text-mp-text-heading">
+                    {editingId ? 'Modifier la dépense' : 'Ajouter une dépense'}
+                </h2>
                 <div className="flex flex-wrap items-end gap-3">
                     <label className={LABEL_CLASSES}>
                         Date
@@ -1044,7 +1114,7 @@ function ExpensesView({
                             onChange={(event) => setForm({ ...form, category: event.target.value })}
                             className={INPUT_CLASSES}
                         >
-                            {categories.map((category) => (
+                            {categoryOptions.map((category) => (
                                 <option key={category}>{category}</option>
                             ))}
                         </select>
@@ -1065,13 +1135,14 @@ function ExpensesView({
                             onChange={(event) => setForm({ ...form, paymentMethod: event.target.value })}
                             className={INPUT_CLASSES}
                         >
+                            <option value="">–</option>
                             {PAYMENT_METHODS.map((method) => (
                                 <option key={method}>{method}</option>
                             ))}
                         </select>
                     </label>
                     <label className={LABEL_CLASSES}>
-                        Exemplaires (tirage)
+                        {isBoxPurchase ? 'Nombre de cartons' : 'Exemplaires (tirage)'}
                         <input
                             type="number"
                             min={1}
@@ -1091,12 +1162,19 @@ function ExpensesView({
                         />
                     </label>
                     <AdminButton type="submit" variant="primary" disabled={busy}>
-                        Enregistrer
+                        {editingId ? 'Enregistrer les modifications' : 'Enregistrer'}
                     </AdminButton>
+                    {editingId && (
+                        <AdminButton variant="ghost" disabled={busy} onClick={stopEditing}>
+                            Annuler
+                        </AdminButton>
+                    )}
                 </div>
                 <p className="text-xs text-mp-text-muted">
                     Remplis « Exemplaires » seulement pour un tirage : son coût entre alors dans le coût par livre, pas
-                    dans les autres dépenses. Les étiquettes Mondial Relay s’ajoutent seules à chaque commande.
+                    dans les autres dépenses. Pour des cartons d’envoi, choisis « {SHIPPING_BOX_CATEGORY} » et indique
+                    leur nombre : chaque envoi Mondial Relay en compte un, au coût moyen. Les étiquettes Mondial Relay
+                    s’ajoutent seules à chaque commande.
                 </p>
             </form>
 

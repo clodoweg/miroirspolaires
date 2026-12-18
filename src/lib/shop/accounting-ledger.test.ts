@@ -211,6 +211,31 @@ describe('étiquettes Mondial Relay', () => {
     });
 });
 
+describe('cartons d’envoi', () => {
+    it('compte un carton par envoi Mondial Relay au coût moyen des achats', () => {
+        const ledger = buildLedger(
+            sources({
+                orders: [
+                    order({ id: 'cs_live_1', status: 'to_ship', trackingNumber: '' }),
+                    order({ id: 'cs_live_2' }),
+                    order({ id: 'cs_live_3', carrierType: 'pickup', trackingNumber: '' }),
+                    order({ id: 'cs_live_4', status: 'cancelled', trackingNumber: '' }),
+                ],
+                entries: [
+                    entry({ id: 1, category: 'Cartons d’envoi', amount: 1000, quantity: 10 }),
+                    entry({ id: 2, category: 'Cartons d’envoi', amount: 2000, quantity: 10 }),
+                    entry({ id: 3, category: 'Cartons d’envoi', amount: 500, quantity: 0 }),
+                ],
+            }),
+        );
+        expect(ledger).toMatchObject({ averageBoxCost: 150, boxesBought: 20, boxesUsed: 2, printedCopies: 0 });
+        const november = summarizePeriod(ledger, periodContaining('month', '2026-11-01')).total;
+        expect(november).toMatchObject({ boxCost: 300, otherExpenses: 500, bookCost: 0 });
+        expect(november.remaining).toBe(november.revenue - november.stripeFees - 902 - 300 - 500 - november.setAside);
+        expect(ledger.expenses.find((row) => row.key === 'entry-1')).toMatchObject({ boxes: 10, copies: 0 });
+    });
+});
+
 describe('faits lus chez Stripe', () => {
     it('remplace les frais estimés par les frais réels', () => {
         const ledger = buildLedger(

@@ -38,6 +38,11 @@ if (!isAdminGranted(Astro.locals)) {
                     du registre des achats.
                 </li>
                 <li>
+                    <strong>Cartons d'envoi</strong> : une dépense de catégorie « Cartons d’envoi » avec le nombre de
+                    cartons achetés. Chaque envoi Mondial Relay en prend un (pas une remise en main propre), au coût
+                    moyen de tous les achats ; la Synthèse montre le stock restant.
+                </li>
+                <li>
                     <strong>Tirages</strong> : le coût saisi avec une « Arrivée de livres » (page Stock), ou une dépense
                     avec un nombre d'exemplaires. Le coût par livre est la moyenne de tous les tirages.
                 </li>
@@ -68,7 +73,12 @@ if (!isAdminGranted(Astro.locals)) {
             <p>
                 Les prévisions prolongent le rythme des 90 derniers jours jusqu'à la fin du trimestre et de l'année,
                 sans tenir compte des saisons. Un tirage est « remboursé » quand le CA, moins les frais Stripe, les
-                étiquettes et ce qu'il faut mettre de côté, atteint son coût.
+                étiquettes, les cartons et ce qu'il faut mettre de côté, atteint son coût.
+            </p>
+            <h3>Corriger une saisie</h3>
+            <p>
+                « Modifier » sur une ligne de l'onglet Dépenses la recharge dans le formulaire. Les lignes automatiques
+                (étiquettes) se corrigent par leur tarif ou par la commande elle-même.
             </p>
             <h3>Exports</h3>
             <p>

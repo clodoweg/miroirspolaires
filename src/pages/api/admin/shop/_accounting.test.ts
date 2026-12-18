@@ -6,6 +6,7 @@ const { accounting, resolveShopDatabase } = vi.hoisted(() => ({
         deleteAccountingEntry: vi.fn(),
         loadAccountingSources: vi.fn(),
         saveAccountingSettings: vi.fn(),
+        updateAccountingEntry: vi.fn(),
     },
     resolveShopDatabase: vi.fn(),
 }));
@@ -72,6 +73,20 @@ describe('API admin de la compta', () => {
         expect((await call(POST, 'POST', 'pas du json')).status).toBe(400);
         resolveShopDatabase.mockResolvedValueOnce(null);
         expect((await call(POST, 'POST', { kind: 'sale' })).status).toBe(503);
+    });
+
+    it('modifie une saisie existante quand l’identifiant est donné', async () => {
+        accounting.updateAccountingEntry.mockResolvedValueOnce({ id: 4 }).mockResolvedValueOnce(null);
+        const body = { id: 4, mode: 'test', kind: 'expense', date: '2026-12-01', amount: 100, category: 'A' };
+        expect((await call(POST, 'POST', body)).status).toBe(200);
+        expect(accounting.updateAccountingEntry).toHaveBeenCalledWith(
+            'test',
+            4,
+            expect.objectContaining({ amount: 100, category: 'A' }),
+        );
+        expect(accounting.addAccountingEntry).not.toHaveBeenCalled();
+        expect((await call(POST, 'POST', body)).status).toBe(404);
+        expect((await call(POST, 'POST', { ...body, id: 'x' })).status).toBe(400);
     });
 
     it('supprime une saisie existante', async () => {
