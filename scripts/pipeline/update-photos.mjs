@@ -2,7 +2,7 @@
  * Mise à jour complète des astrophotos (bouton « Mettre à jour les photos » de /admin/astrophotos/importer)
  *
  * Responsabilité principale, dans l'ordre :
- *  1. Importer depuis le dépôt voisin `astrobin` le CSV et le HTML (s'ils sont plus récents), et ajouter le
+ *  1. Importer depuis le dépôt voisin `astrobin` le CSV (s'il est plus récent), et ajouter le
  *     rapport du dernier passage d'annotate_astro.py à src/data/annotation-runs.json (historique de l'admin).
  *  2. Déplacer les fichiers dont l'année a changé dans le CSV (migrate-asset-years.mjs).
  *  3. Importer les raws, annotations et skyplots absents ou modifiés, pour l'année du CSV seulement.
@@ -29,7 +29,7 @@
  *  1. Lancer le scrape : scrape_astrobin.py --incremental --check-r2 --no-sync. Seuls les médias absents
  *     de R2 sont téléchargés (avec --force-media : tous, scrape en mode complet). Un scrape incomplet
  *     arrête tout.
- *  2. Importer le CSV, le HTML et les nouveaux médias ; faire suivre les clés de alt.json des photos dont
+ *  2. Importer le CSV et les nouveaux médias ; faire suivre les clés de alt.json des photos dont
  *     l'année a changé (les fichiers de la nouvelle année viennent du scrape) ; alts manquants.
  *  3. Miniatures, fiches techniques et descriptions Wikipedia, versions web en local (temp/web-images/),
  *     dimensions. Un échec arrête tout avant le moindre envoi.
@@ -110,12 +110,11 @@ loadEnv();
 
 const ASTROBIN_DIR = path.resolve(PROJECT_ROOT, process.env.ASTROBIN_DIR ?? '../astrobin');
 const ASTRO_ROOT = path.join(PROJECT_ROOT, 'src/assets/astrophotographies');
-const DATA_FILES = ['astrobin_clodoweg_gallery_python.csv', 'astrobin_clodoweg_gallery_python.html'];
+const DATA_FILES = ['astrobin_clodoweg_gallery_python.csv'];
 const CSV_PATH = path.join(PROJECT_ROOT, 'data', DATA_FILES[0]);
 
 const FILES_TO_COMMIT = [
     'data/astrobin_clodoweg_gallery_python.csv',
-    'data/astrobin_clodoweg_gallery_python.html',
     'src/assets/astrophotographies/annotations',
     'src/data/alt.json',
     'src/data/seo.json',
@@ -191,7 +190,7 @@ function copyPreservingTime(source, target) {
 }
 
 /**
- * Importe le CSV et le HTML du dépôt astrobin.
+ * Importe le CSV du dépôt astrobin.
  *
  * @param {boolean} dryRun - N'écrit rien.
  * @returns {void}

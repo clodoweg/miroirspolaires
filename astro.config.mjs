@@ -122,7 +122,6 @@ export default defineConfig({
                 ignored: [
                     '**/src/assets/astrophotographies/**',
                     '**/src/assets/index/mini/**',
-                    '**/data/astrobin_clodoweg_gallery_python.html',
                     // POURQUOI : la création d'un fichier déclenche un full-reload que quiet-pipeline-data ne peut pas
                     // intercepter. Effet en dev : un nouvel instantané n'est lu qu'après un redémarrage du serveur.
                     '**/src/data/catalogues/**',
