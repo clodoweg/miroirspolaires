@@ -187,6 +187,7 @@ describe('pickup-mailer', () => {
             customerName: 'Camille <b>',
             customerEmail: 'camille@example.org',
             customerPhone: '0600000000',
+            customerAddress: '',
             relay: 'Relais du Parc, 1 rue X, 69000 Lyon',
             pickupRequestId: null,
             isPreorder: true,
