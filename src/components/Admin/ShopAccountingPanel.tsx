@@ -586,9 +586,14 @@ function SummaryView({
                                 <li key={row.key} className="flex justify-between gap-3 py-2">
                                     <span className="min-w-0 truncate">
                                         {formatDay(row.date)} · {row.supplier || row.category}{' '}
-                                        <span className="text-xs text-mp-text-muted">{row.category}</span>
+                                        <span className="text-xs text-mp-text-muted">
+                                            {row.isEstimate ? 'prévue, colis pas encore envoyé' : row.category}
+                                        </span>
                                     </span>
-                                    <span className="font-mono">{formatEuros(row.amount)}</span>
+                                    <span className="font-mono">
+                                        {row.isEstimate ? '≈ ' : ''}
+                                        {formatEuros(row.amount)}
+                                    </span>
                                 </li>
                             ))}
                         </ul>
@@ -969,7 +974,7 @@ function ExpensesView({
         {
             id: 'amount',
             header: 'Montant',
-            cell: (row) => formatEuros(row.amount),
+            cell: (row) => `${row.isEstimate ? '≈ ' : ''}${formatEuros(row.amount)}`,
             sortValue: (row) => row.amount,
             align: 'right',
             className: 'w-28 font-mono',
@@ -982,7 +987,7 @@ function ExpensesView({
             cell: (row) =>
                 [
                     row.copies ? `Tirage de ${pluralize(row.copies, 'exemplaire')}` : '',
-                    row.source === 'label' ? 'Automatique' : '',
+                    row.source === 'label' ? (row.isEstimate ? 'Prévue : colis pas encore envoyé' : 'Automatique') : '',
                     row.note,
                 ]
                     .filter(Boolean)

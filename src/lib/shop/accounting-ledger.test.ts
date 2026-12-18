@@ -30,6 +30,7 @@ function order(overrides: Partial<AccountingOrder> = {}): AccountingOrder {
         customerName: 'Camille',
         status: 'shipped',
         trackingNumber: '123',
+        statusChangedAt: null,
         ...overrides,
     };
 }
@@ -187,6 +188,26 @@ describe('livre et synthèse', () => {
         expect(receipts.split('\r\n')[1]).toBe('2026-11-10;cs_live_1;Camille;Vente en ligne;1;Carte (Stripe);39,01');
         const expenses = expensesToCsv([{ ...ledger.expenses[0], note: 'Colis "fragile"; urgent' }]);
         expect(expenses).toContain('"Colis ""fragile""; urgent"');
+    });
+});
+
+describe('étiquettes Mondial Relay', () => {
+    it('prévoit l’étiquette d’un colis non envoyé, puis l’acte à la date d’envoi', () => {
+        const ledger = buildLedger(
+            sources({
+                orders: [
+                    order({ id: 'cs_live_1', status: 'to_ship', trackingNumber: '' }),
+                    order({ id: 'cs_live_2', trackingNumber: 'MR1', statusChangedAt: '2026-11-14T09:00:00Z' }),
+                ],
+            }),
+        );
+        const labels = Object.fromEntries(ledger.expenses.map((row) => [row.key, row]));
+        expect(labels['label-cs_live_1']).toMatchObject({ date: '2026-11-10', isEstimate: true, amount: 451 });
+        expect(labels['label-cs_live_2']).toMatchObject({ date: '2026-11-14', isEstimate: false });
+        expect(summarizePeriod(ledger, periodContaining('month', '2026-11-01')).total.labels).toBe(902);
+        const csv = expensesToCsv(ledger.expenses);
+        expect(csv).toContain('2026-11-14;Mondial Relay');
+        expect(csv).not.toContain('2026-11-10');
     });
 });
 
