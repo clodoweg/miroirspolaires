@@ -266,6 +266,7 @@ export async function loadAccountingSources(mode: ShopMode, database?: ShopDatab
             customerName: order.customerName,
             status: order.status,
             trackingNumber: order.trackingNumber,
+            statusChangedAt: order.statusChangedAt,
         })),
         gifts: shop.gifts,
         entries: Array.from(entries.rows, rowToEntry),

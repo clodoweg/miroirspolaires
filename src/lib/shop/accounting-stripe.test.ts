@@ -40,6 +40,7 @@ const ORDER: AccountingOrder = {
     customerName: 'Camille',
     status: 'shipped',
     trackingNumber: '',
+    statusChangedAt: null,
 };
 
 describe('resolveAccountingKey', () => {

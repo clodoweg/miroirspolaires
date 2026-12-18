@@ -89,6 +89,8 @@ export interface AccountingOrder {
     customerName: string;
     status: string;
     trackingNumber: string;
+    /** Dernier changement de statut (envoi, remise, annulation), ou `null`. */
+    statusChangedAt: string | null;
 }
 
 /** Don du registre de stock (`kind = 'gift'`), quantité positive. */
@@ -164,6 +166,8 @@ export interface LedgerExpense {
     copies: number;
     note: string;
     entryId: number | null;
+    /** Étiquette prévue d'un colis pas encore envoyé : comptée pour anticiper, absente du registre des achats. */
+    isEstimate: boolean;
 }
 
 export interface Ledger {
@@ -262,7 +266,8 @@ export function labelCostAt(tariffs: LabelTariff[], date: string): number {
  * Livre des recettes et registre des achats, des plus récents aux plus anciens.
  *
  * POURQUOI une étiquette par commande Mondial Relay, même pas encore envoyée : le coût est connu dès la commande
- * (le client ne paie que 0,01 €). Une commande annulée sans numéro de suivi n'en coûte pas.
+ * (le client ne paie que 0,01 €). Elle reste prévue (`isEstimate`, à la date de la commande) tant que le colis n'a
+ * pas de numéro de suivi, puis est actée à la date d'envoi. Une commande annulée sans numéro de suivi n'en coûte pas.
  *
  * POURQUOI une commande remboursée reste en recette, suivie du remboursement à sa date : c'est ainsi que le CA
  * encaissé se déclare, trimestre par trimestre, et Stripe garde ses frais. Sans lecture de Stripe, une commande
@@ -319,17 +324,21 @@ export function buildLedger(sources: AccountingSources): Ledger {
             });
         });
         if (order.carrierType === 'relay' && (!cancelled || order.trackingNumber)) {
+            const isEstimate = !order.trackingNumber;
+            const labelDate =
+                order.status === 'shipped' && order.statusChangedAt ? toParisDate(order.statusChangedAt) : date;
             expenses.push({
                 key: `label-${order.id}`,
-                date,
+                date: labelDate,
                 source: 'label',
                 category: 'Expédition',
                 supplier: 'Mondial Relay',
-                amount: labelCostAt(sources.settings.labelTariffs, date),
+                amount: labelCostAt(sources.settings.labelTariffs, labelDate),
                 paymentMethod: 'Carte',
                 copies: 0,
-                note: `Étiquette de la commande de ${order.customerName || 'client inconnu'}`,
+                note: `Étiquette ${isEstimate ? 'prévue pour' : 'de'} la commande de ${order.customerName || 'client inconnu'}`,
                 entryId: null,
+                isEstimate,
             });
         }
     }
@@ -386,6 +395,7 @@ export function buildLedger(sources: AccountingSources): Ledger {
             copies: entry.quantity,
             note: entry.note,
             entryId: entry.id,
+            isEstimate: false,
         });
     }
 
@@ -734,7 +744,7 @@ export function receiptsToCsv(receipts: LedgerReceipt[]): string {
  */
 export function expensesToCsv(expenses: LedgerExpense[]): string {
     const rows = expenses
-        .slice()
+        .filter((row) => !row.isEstimate)
         .reverse()
         .map((row) => [
             row.date,
