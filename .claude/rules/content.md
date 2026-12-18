@@ -20,7 +20,7 @@ paths:
   - `image` et `gallery` sont des chemins relatifs `../../../assets/voyages/<année>/<slug>/…`.
 - Couvertures : prévoir le `-thumb.jpg` à côté de l'image (`cover-thumb.jpg`, `<nom>-thumb.jpg`). Les listings le consomment via `toThumbUrl()`.
 - Images 360° : alt commençant par `360:`, ou suffixe `#360` sur le src.
-- Astrophotos : pas de markdown. La source est `data/astrobin_clodoweg_gallery_python.csv`, un export AstroBin qu'aucun script ne réécrit. Ne pas l'éditer à la main sans raison.
+- Astrophotos : pas de markdown. La source est `data/astrobin_clodoweg_gallery_python.csv`, un export AstroBin produit par le scrape (`scrape_astrobin.py`, dépôt astrobin) puis recopié par `update-photos.mjs` ; aucun autre script ne l'écrit. Ne pas l'éditer à la main sans raison.
 - `src/data/*.json` est généré par les scripts (`alt.json`, `seo.json`, `blog.json`, `wikipedia.json`, `astro_details.json`, `image-dimensions.json`, `lighthouse-results.json`). Le régénérer avec le script concerné plutôt que l'éditer à la main, puis committer le résultat.
 - Après ajout ou modification d'un contenu avec images : `node scripts/build/compute-image-dimensions.mjs --only=voyages,blog`, puis les scripts SEO (procédure complète : skill `new-voyage-or-post`).
 - La description SEO d'un article se met dans le frontmatter `seoDescription`, pas dans `seo.json`.

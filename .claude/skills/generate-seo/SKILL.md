@@ -33,7 +33,7 @@ Dans `src/data/seo.json` :
 
 ## Description « À propos de l'objet » (astrophotos)
 
-La section « À propos de l'objet » de la page d'une astrophoto n'affiche que `description` de `src/data/wikipedia.json` (clé : l'ID AstroBin), avec le lien `source`. Sans description, la section disparaît. `src/data/astro_details.json` n'est plus affiché.
+La section « À propos de l'objet » de la page d'une astrophoto n'affiche que `description` de `src/data/wikipedia.json` (clé : l'ID AstroBin), avec le lien `source`. Sans description, la section disparaît. `src/data/astro_details.json` n'est pas affiché.
 
 `scripts/seo/wiki-descriptions.js` (lancé par l'import) cherche la page Wikipédia française d'après le titre puis les objets du champ. Il échoue souvent pour les objets de catalogue (`ARP 271`, `RCW 42`, `SH2-274`…) et laisse alors `"description": null`, ou ne décrit qu'un objet d'une paire (NGC 5426 pour ARP 271). Le script ne remplace jamais une description existante : c'est à cette skill de combler les trous.
 

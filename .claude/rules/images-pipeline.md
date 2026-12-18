@@ -27,7 +27,7 @@ Détail complet dans `docs/architecture.md` (section Images).
 - `ResponsiveImage.astro` sert les `-thumb.jpg` directement depuis R2, sans srcset (`isPresizedThumb`). Ne pas les faire passer par le worker, qui les ré-encoderait une seconde fois (q80 desktop, q60 mobile).
 - Largeurs autorisées : `IMAGE_CONFIG.WIDTHS` = `[400, 800, 1200]` (`src/config/imageConfig.mjs`). Ne pas réintroduire 1600+.
 - Les miniatures produites par l'admin sont en 800 px q60 mozjpeg (`compressImage()`). Celles de `regen-thumbs.mjs` sont en 800 px q75.
-- Markdown : seule la 1re image d'un corps est `eager`. Les suivantes sont `lazy` + `fetchpriority=low`. `PUBLIC_EAGER_LOAD_COUNT` est lu mais ignoré par `rehype-image-loading.mjs`.
+- Markdown : seule la 1re image d'un corps est `eager`. Les suivantes sont `lazy` + `fetchpriority=low`. `PUBLIC_EAGER_LOAD_COUNT` (`EAGER_LOAD_COUNT`, 6 par défaut, `src/utils/constants.ts`) ne règle que les listings (`GalleryGrid`, `/voyages`, `/blog/<année>`, `/videos`), pas le Markdown.
 - Images 360° : un alt qui commence par `360:` ou un src qui contient `#360` envoie l'image directement vers R2 pour Pannellum. Elles sont exclues de masonry. `/api/r2-image/` ne sert que `blog|voyages/<année>/<slug>/<nom>` avec des noms simples (lettres, chiffres, `_`, `.`, `-`) : un panorama dont le nom contient un espace ou un accent renverrait 404.
 - `FORCE_LOCAL_IMAGES=true` : résolution locale via `import.meta.glob`, sans requête R2 ni srcset. En dev, les images blog/voyages passent par `/api/admin/images/…` et `/api/admin/voyages-images/…`.
 - Un nouveau dossier d'assets versionné doit être ajouté à `LOCAL_ONLY_DIRS` dans `src/config/imageConfig.mjs` (source unique) et dans `src/assets/.gitignore`.
