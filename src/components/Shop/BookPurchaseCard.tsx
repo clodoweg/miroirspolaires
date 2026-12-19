@@ -172,23 +172,16 @@ export const BookPurchaseCard: React.FC<BookPurchaseCardProps> = ({
                 </div>
             </div>
 
-            {(isPreorder || (!isPreorder && stock !== null && stock > 0 && preorderEnabled && orderable > stock)) && (
+            {isPreorder && (
                 <div className="space-y-1 mt-3! text-xs">
-                    {isPreorder && (
-                        <p className="rounded-lg border border-mp-accent/30 bg-mp-accent/10 p-3 text-mp-text-body">
-                            <strong className="text-mp-text-heading">Précommande</strong>
-                            {availability?.preorderMonth
-                                ? ` · livraison estimée en ${availability.preorderMonth}.`
-                                : ' · mois de livraison communiqué par e-mail.'}
-                            {isLastPreorderPlaces &&
-                                ` Plus que ${preorderPlacesLeft} exemplaire${preorderPlacesLeft > 1 ? 's' : ''} en précommande.`}
-                        </p>
-                    )}
-                    {!isPreorder && stock !== null && stock > 0 && preorderEnabled && orderable > stock && (
-                        <p className="text-mp-text-muted">
-                            Au-delà de {stock} exemplaire{stock > 1 ? 's' : ''}, la commande devient une précommande.
-                        </p>
-                    )}
+                    <p className="rounded-lg border border-mp-accent/30 bg-mp-accent/10 p-3 text-mp-text-body">
+                        <strong className="text-mp-text-heading">Précommande</strong>
+                        {availability?.preorderMonth
+                            ? ` · livraison estimée en ${availability.preorderMonth}.`
+                            : ' · mois de livraison communiqué par e-mail.'}
+                        {isLastPreorderPlaces &&
+                            ` Plus que ${preorderPlacesLeft} exemplaire${preorderPlacesLeft > 1 ? 's' : ''} en précommande.`}
+                    </p>
                 </div>
             )}
 
