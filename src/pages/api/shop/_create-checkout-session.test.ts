@@ -176,6 +176,8 @@ describe('POST /api/shop/create-checkout-session', () => {
             relay_city: 'PARIS',
             relay_country: 'FR',
         });
+        // POURQUOI : l'étiquette Mondial Relay exige l'adresse du destinataire, même livré en point relais.
+        expect(createSession.mock.calls[0][0].billing_address_collection).toBe('required');
     });
 
     it.each([
@@ -220,6 +222,7 @@ describe('POST /api/shop/create-checkout-session', () => {
         expect(shippingRate.fixed_amount.amount).toBe(0);
         expect(shippingRate.delivery_estimate).toBeUndefined();
         expect(params.shipping_address_collection).toBeUndefined();
+        expect(params.billing_address_collection).toBeUndefined();
         expect(params.customer_email).toBe('camille@example.org');
         expect(params.metadata).toMatchObject({ pickup_request_id: APPROVED.id, pickup_code: 'MP-7K4Q-X9RT' });
         expect(pickup.attachCheckoutSession).toHaveBeenCalledWith(APPROVED.id, 'cs_test_new');

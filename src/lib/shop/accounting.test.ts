@@ -118,6 +118,7 @@ describe('saisies de compta', () => {
                 customerName: 'Camille',
                 customerEmail: 'camille@example.org',
                 customerPhone: '',
+                customerAddress: '',
                 relay: 'Relais',
                 pickupRequestId: null,
                 isPreorder: false,
