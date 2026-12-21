@@ -344,6 +344,25 @@ describe('statistiques et prévisions', () => {
         expect(forecastAccounting(ledger, '2026-12-18', 0).stockOutDate).toBeNull();
     });
 
+    it('prend le rythme depuis la première vente quand la boutique a moins de 90 jours', () => {
+        const young = buildLedger(
+            sources({
+                orders: [
+                    order({
+                        createdAt: '2026-12-09T10:00:00Z',
+                        quantity: 3,
+                        amountTotal: 11700,
+                        carrierType: 'pickup',
+                    }),
+                ],
+            }),
+        );
+        const forecast = forecastAccounting(young, '2026-12-18', 30);
+        expect(forecast.windowDays).toBe(10);
+        expect(forecast.booksPerDay).toBeCloseTo(0.3);
+        expect(forecast.stockOutDate).toBe('2027-03-28');
+    });
+
     it('dit combien de livres il reste à vendre pour rembourser le tirage', () => {
         const { printRun } = forecastAccounting(ledger, '2026-12-18', 20);
         const recovered =
