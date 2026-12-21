@@ -2087,5 +2087,16 @@
     "apparent_magnitude": null,
     "apparent_radius": null,
     "source_url": "https://fr.wikipedia.org/wiki/Gum_26"
+  },
+  "1332013": {
+    "id": "1332013",
+    "discovery": null,
+    "object_type": null,
+    "dimensions_ly": 306800,
+    "distance_ly": 74000000,
+    "apparent_dimensions": null,
+    "apparent_magnitude": 10.3,
+    "apparent_radius": null,
+    "source_url": "https://fr.wikipedia.org/wiki/NGC_1365"
   }
 }
