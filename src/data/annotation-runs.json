@@ -2423,6 +2423,11 @@
   ],
   "666560": [
     {
+      "at": "2026-12-21T08:26:26Z",
+      "status": "skipped",
+      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
+    },
+    {
       "at": "2026-12-02T13:35:26Z",
       "status": "skipped",
       "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
@@ -2439,11 +2444,6 @@
     },
     {
       "at": "2026-11-28T07:53:44Z",
-      "status": "skipped",
-      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
-    },
-    {
-      "at": "2026-11-27T17:08:59Z",
       "status": "skipped",
       "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
     }
