@@ -661,7 +661,9 @@ export function unitProfitability(input: {
 export const FORECAST_WINDOW_DAYS = 90;
 
 export interface AccountingForecast {
-    /** Livres vendus par jour sur les `FORECAST_WINDOW_DAYS` derniers jours. */
+    /** Jours qui servent au rythme : `FORECAST_WINDOW_DAYS`, ou moins si la première vente est plus récente. */
+    windowDays: number;
+    /** Livres vendus par jour sur les `windowDays` derniers jours. */
     booksPerDay: number;
     /** CA encaissé par jour sur la même fenêtre, en centimes. */
     revenuePerDay: number;
@@ -683,7 +685,10 @@ function daysUntil(from: string, to: string): number {
 }
 
 /**
- * Prévisions au rythme des 90 derniers jours.
+ * Prévisions au rythme des 90 derniers jours, ou depuis la première vente si elle est plus récente.
+ *
+ * POURQUOI depuis la première vente : diviser par 90 les ventes d'une boutique ouverte depuis deux semaines
+ * sous-estimait le rythme d'autant (et repoussait la rupture de stock de plusieurs années).
  *
  * POURQUOI ce qui « rembourse » un tirage : le CA moins les frais Stripe, les étiquettes, les cartons et ce qu'il
  * faut mettre de côté. Les autres dépenses (site, matériel) ne sont pas imputées au livre.
@@ -696,7 +701,14 @@ function daysUntil(from: string, to: string): number {
  * @returns Les projections.
  */
 export function forecastAccounting(ledger: Ledger, today: string, stock: number): AccountingForecast {
-    const windowStart = addDays(today, 1 - FORECAST_WINDOW_DAYS);
+    const firstSale = ledger.receipts.reduce<string | null>(
+        (first, row) =>
+            (row.source === 'stripe' || row.source === 'manual') && (!first || row.date < first) ? row.date : first,
+        null,
+    );
+    const defaultStart = addDays(today, 1 - FORECAST_WINDOW_DAYS);
+    const windowStart = firstSale && firstSale > defaultStart && firstSale <= today ? firstSale : defaultStart;
+    const windowDays = daysUntil(windowStart, today) + 1;
     const recent = summarizePeriod(ledger, {
         kind: 'year',
         from: windowStart,
@@ -704,8 +716,8 @@ export function forecastAccounting(ledger: Ledger, today: string, stock: number)
         months: [],
         label: '',
     }).total;
-    const booksPerDay = recent.booksSold / FORECAST_WINDOW_DAYS;
-    const revenuePerDay = recent.revenue / FORECAST_WINDOW_DAYS;
+    const booksPerDay = recent.booksSold / windowDays;
+    const revenuePerDay = recent.revenue / windowDays;
     const project = (period: Period) => {
         const sofar = summarizePeriod(ledger, { ...period, to: today }).total.revenue;
         const revenue = sofar + Math.round(revenuePerDay * daysUntil(today, period.to));
@@ -732,6 +744,7 @@ export function forecastAccounting(ledger: Ledger, today: string, stock: number)
     }
 
     return {
+        windowDays,
         booksPerDay,
         revenuePerDay,
         quarter: project(periodContaining('quarter', today)),

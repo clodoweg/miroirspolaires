@@ -44,7 +44,6 @@ import {
     expensesByCategory,
     forecastAccounting,
     lastMonths,
-    FORECAST_WINDOW_DAYS,
     type AccountingSources,
     type LabelTariff,
     type LedgerExpense,
@@ -345,7 +344,12 @@ function StatsView({
     const marginPerBook =
         total.booksSold > 0
             ? Math.round(
-                  (total.revenue - total.stripeFees - total.labels - total.boxCost - total.bookCost) / total.booksSold,
+                  (total.revenue -
+                      total.stripeFees -
+                      total.labels -
+                      total.boxCost -
+                      total.booksSold * (ledger.averageBookCost ?? 0)) /
+                      total.booksSold,
               )
             : null;
     const booksPerMonth = forecast.booksPerDay * 30;
@@ -368,7 +372,7 @@ function StatsView({
                 <StatTile
                     label="Rythme actuel"
                     value={`${booksPerMonth.toFixed(1).replace('.', ',')} / mois`}
-                    hint={`livres vendus, sur ${FORECAST_WINDOW_DAYS} jours`}
+                    hint={`livres vendus, sur ${pluralize(forecast.windowDays, 'jour')}`}
                 />
             </section>
 

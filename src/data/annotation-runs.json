@@ -2423,27 +2423,27 @@
   ],
   "666560": [
     {
+      "at": "2026-12-21T14:43:39Z",
+      "status": "skipped",
+      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
+    },
+    {
+      "at": "2026-12-21T11:32:30Z",
+      "status": "skipped",
+      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
+    },
+    {
+      "at": "2026-12-21T08:51:16Z",
+      "status": "skipped",
+      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
+    },
+    {
+      "at": "2026-12-21T08:26:26Z",
+      "status": "skipped",
+      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
+    },
+    {
       "at": "2026-12-02T13:35:26Z",
-      "status": "skipped",
-      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
-    },
-    {
-      "at": "2026-11-28T15:12:51Z",
-      "status": "skipped",
-      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
-    },
-    {
-      "at": "2026-11-28T09:07:36Z",
-      "status": "skipped",
-      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
-    },
-    {
-      "at": "2026-11-28T07:53:44Z",
-      "status": "skipped",
-      "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
-    },
-    {
-      "at": "2026-11-27T17:08:59Z",
       "status": "skipped",
       "reason": "résolution AstroBin décalée de l’image (recadrage ?)"
     }
@@ -3604,6 +3604,24 @@
       "status": "ok",
       "objects": 1,
       "wcsSource": "astrobin"
+    }
+  ],
+  "1332013": [
+    {
+      "at": "2026-12-21T14:43:39Z",
+      "status": "ok",
+      "objects": 12,
+      "wcsSource": "astrobin"
+    },
+    {
+      "at": "2026-12-21T08:39:11Z",
+      "status": "skipped",
+      "reason": "aucune solution astrométrique"
+    },
+    {
+      "at": "2026-12-21T08:17:20Z",
+      "status": "skipped",
+      "reason": "aucune solution astrométrique"
     }
   ]
 }
