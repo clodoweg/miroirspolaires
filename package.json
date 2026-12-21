@@ -47,7 +47,7 @@
     "dotenv": "^18.0.9",
     "hast-util-from-html": "^2.0.3",
     "lucide-react": "^1.63.0",
-    "papaparse": "^5.4.1",
+    "papaparse": "^5.7.1",
     "probe-image-size": "^7.2.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
