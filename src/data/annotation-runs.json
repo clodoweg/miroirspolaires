@@ -3608,6 +3608,11 @@
   ],
   "1332013": [
     {
+      "at": "2026-12-21T08:39:11Z",
+      "status": "skipped",
+      "reason": "aucune solution astrométrique"
+    },
+    {
       "at": "2026-12-21T08:17:20Z",
       "status": "skipped",
       "reason": "aucune solution astrométrique"
