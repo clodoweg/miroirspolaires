@@ -146,7 +146,14 @@ async function main() {
     fs.rmSync(reportPath, { force: true });
     // POURQUOI : annotate_astro.py lit les catalogues, la police et image-dimensions.json de ce dépôt-ci.
     process.env.MIROIRSPOLAIRES_DIR = PROJECT_ROOT;
-    const annotateArgs = ['annotate_astro.py', '--from-dimensions', '--force', `--ids=${targets.join(',')}`];
+    // POURQUOI : le CSV du dépôt astrobin cloné en CI date de son dernier commit ; une photo importée depuis n'y est pas.
+    const annotateArgs = [
+        'annotate_astro.py',
+        '--from-dimensions',
+        '--force',
+        `--csv=${CSV_PATH}`,
+        `--ids=${targets.join(',')}`,
+    ];
     if (dryRun) annotateArgs.push('--dry-run');
 
     console.log('\n=== Dessin des calques (annotate_astro.py) ===');
