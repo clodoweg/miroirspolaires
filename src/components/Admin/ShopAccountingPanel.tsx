@@ -36,6 +36,7 @@ import {
     shiftPeriod,
     SHIPPING_BOX_CATEGORY,
     summarizePeriod,
+    cashFlowOf,
     toParisDate,
     unitProfitability,
     labelCostAt,
@@ -572,6 +573,7 @@ function SummaryView({
     const { months, total } = summarizePeriod(ledger, period);
     const year = Number(anchor.slice(0, 4));
     const revenueOfYear = yearRevenue(ledger, year);
+    const cash = cashFlowOf(ledger, period);
     const latestExpenses = ledger.expenses.filter((row) => row.date <= period.to).slice(0, 5);
 
     return (
@@ -662,6 +664,32 @@ function SummaryView({
                     </tbody>
                 </table>
             </div>
+
+            <section
+                aria-label={`Trésorerie, ${period.label}`}
+                className="flex flex-wrap items-baseline gap-x-6 gap-y-2 rounded-lg border border-mp-border bg-mp-bg-secondary px-4 py-3 text-sm"
+            >
+                <h2 className="text-sm font-semibold text-mp-text-heading">Trésorerie, {period.label}</h2>
+                <span>
+                    <span className="text-mp-text-muted">Encaissé</span>{' '}
+                    <span className="font-mono">{formatEuros(cash.received)}</span>
+                </span>
+                <span>
+                    <span className="text-mp-text-muted">Frais Stripe</span>{' '}
+                    <span className="font-mono">−{formatEuros(cash.stripeFees)}</span>
+                </span>
+                <span>
+                    <span className="text-mp-text-muted">Dépenses payées (tirages et cartons compris)</span>{' '}
+                    <span className="font-mono">−{formatEuros(cash.spent)}</span>
+                </span>
+                <span className="font-semibold">
+                    <span className="text-mp-text-heading">Solde</span>{' '}
+                    <span className="font-mono text-mp-text-heading">{formatEuros(cash.balance)}</span>
+                </span>
+                <span className="text-xs text-mp-text-muted">
+                    avant URSSAF ({formatEuros(total.setAside)} à mettre de côté)
+                </span>
+            </section>
 
             <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
                 <Card title="Dernières dépenses">

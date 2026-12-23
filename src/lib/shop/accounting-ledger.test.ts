@@ -3,6 +3,7 @@ import {
     buildLedger,
     estimateStripeFee,
     expensesByCategory,
+    cashFlowOf,
     forecastAccounting,
     lastMonths,
     expensesToCsv,
@@ -306,6 +307,36 @@ describe('faits lus chez Stripe', () => {
             }),
         );
         expect(ledger.receipts).toEqual([]);
+    });
+});
+
+describe('trésorerie', () => {
+    it('compte les tirages et les cartons le jour où ils sont payés, sans les étiquettes prévues', () => {
+        const ledger = buildLedger(
+            sources({
+                orders: [
+                    order({
+                        id: 'cs_a',
+                        createdAt: '2026-12-05T10:00:00Z',
+                        status: 'to_ship',
+                        trackingNumber: '',
+                    }),
+                ],
+                entries: [
+                    entry({ id: 1, date: '2026-12-01', amount: 42292, category: 'Impression', quantity: 25 }),
+                    entry({ id: 2, date: '2026-12-02', amount: 2275, category: 'Cartons d’envoi', quantity: 20 }),
+                    entry({ id: 3, date: '2026-11-18', amount: 7434, category: 'Autres', quantity: 0 }),
+                ],
+            }),
+        );
+        const [receipt] = ledger.receipts;
+        const flow = cashFlowOf(ledger, { from: '2026-12-01', to: '2026-12-31' });
+        expect(flow).toEqual({
+            received: receipt.amount,
+            stripeFees: receipt.stripeFee,
+            spent: 42292 + 2275,
+            balance: receipt.amount - receipt.stripeFee - 42292 - 2275,
+        });
     });
 });
 
