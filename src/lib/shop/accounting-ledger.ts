@@ -519,6 +519,47 @@ export function summarizePeriod(ledger: Ledger, period: Period): { months: Month
     return { months, total: totalsOf(period.label, receipts, expenses, ledger) };
 }
 
+/** Argent réellement entré et sorti sur une période, en centimes. */
+export interface CashFlow {
+    received: number;
+    stripeFees: number;
+    /** Dépenses du registre des achats à leur date de paiement, tirages et cartons compris. */
+    spent: number;
+    /** Part de `spent` payée à l'imprimeur pour les tirages. */
+    printRuns: number;
+    /** `received − stripeFees − spent`, avant URSSAF. */
+    balance: number;
+}
+
+/**
+ * Trésorerie d'une période : ce qui est entré et sorti du compte, sans répartir les tirages ni les cartons.
+ *
+ * POURQUOI à côté de `summarizePeriod` : le tableau mesure la rentabilité (coût des livres au fil des ventes) ;
+ * l'auteur veut aussi savoir ce que le livre lui a coûté en argent, tirages comptés le jour où il les a payés.
+ * Les étiquettes prévues (colis pas encore envoyé) n'en font pas partie.
+ *
+ * @param ledger - Livre complet.
+ * @param period - Période affichée.
+ * @returns L'encaissé, les frais Stripe, les dépenses payées (dont tirages) et le solde.
+ */
+export function cashFlowOf(ledger: Ledger, period: Pick<Period, 'from' | 'to'>): CashFlow {
+    const inPeriod = (row: { date: string }) => row.date >= period.from && row.date <= period.to;
+    let received = 0;
+    let stripeFees = 0;
+    for (const receipt of ledger.receipts.filter(inPeriod)) {
+        received += receipt.amount;
+        stripeFees += receipt.stripeFee;
+    }
+    let spent = 0;
+    let printRuns = 0;
+    for (const expense of ledger.expenses) {
+        if (!inPeriod(expense) || expense.isEstimate) continue;
+        spent += expense.amount;
+        if (expense.copies > 0) printRuns += expense.amount;
+    }
+    return { received, stripeFees, spent, printRuns, balance: received - stripeFees - spent };
+}
+
 /**
  * Chiffre d'affaires encaissé d'une année civile (plafond micro, seuil de TVA).
  *

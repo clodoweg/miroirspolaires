@@ -36,6 +36,7 @@ import {
     shiftPeriod,
     SHIPPING_BOX_CATEGORY,
     summarizePeriod,
+    cashFlowOf,
     toParisDate,
     unitProfitability,
     labelCostAt,
@@ -48,6 +49,7 @@ import {
     type LabelTariff,
     type LedgerExpense,
     type LedgerReceipt,
+    type CashFlow,
     type MonthTotals,
     type PeriodKind,
     type StripePayout,
@@ -526,6 +528,20 @@ const TABLE_COLUMNS: { key: keyof MonthTotals; label: string; tone?: string }[] 
     { key: 'remaining', label: 'Il te reste' },
 ];
 
+interface CashRow {
+    flow: CashFlow;
+    cumulative: number;
+}
+
+const CASH_COLUMNS: { label: string; value: (row: CashRow) => number }[] = [
+    { label: 'Encaissé', value: (row) => row.flow.received },
+    { label: 'Frais Stripe', value: (row) => -row.flow.stripeFees },
+    { label: 'Tirages', value: (row) => -row.flow.printRuns },
+    { label: 'Autres dépenses payées', value: (row) => -(row.flow.spent - row.flow.printRuns) },
+    { label: 'Solde', value: (row) => row.flow.balance },
+    { label: 'Solde cumulé', value: (row) => row.cumulative },
+];
+
 function formatCell(totals: MonthTotals, key: keyof MonthTotals): string {
     const value = totals[key] as number;
     if (key === 'booksSold' || key === 'booksGiven') return formatInteger(value);
@@ -572,6 +588,20 @@ function SummaryView({
     const { months, total } = summarizePeriod(ledger, period);
     const year = Number(anchor.slice(0, 4));
     const revenueOfYear = yearRevenue(ledger, year);
+    const cashMonths = period.months.map((month) => {
+        const to = `${month}-31`;
+        return {
+            month,
+            flow: cashFlowOf(ledger, { from: `${month}-01`, to }),
+            // POURQUOI depuis le début : le solde cumulé dit ce que le livre a coûté ou rapporté jusqu'à ce mois.
+            cumulative: cashFlowOf(ledger, { from: '0000-01-01', to }).balance,
+        };
+    });
+    const cashTotal = {
+        month: period.label,
+        flow: cashFlowOf(ledger, period),
+        cumulative: cashFlowOf(ledger, { from: '0000-01-01', to: period.to }).balance,
+    };
     const latestExpenses = ledger.expenses.filter((row) => row.date <= period.to).slice(0, 5);
 
     return (
@@ -655,6 +685,59 @@ function SummaryView({
                                         className="px-3 py-2 text-right font-mono text-mp-text-heading"
                                     >
                                         {formatCell(total, column.key)}
+                                    </td>
+                                ))}
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-mp-border bg-mp-bg-secondary">
+                <table className="w-full min-w-[48rem] text-sm">
+                    <caption className="px-3 pt-3 text-left text-sm font-semibold text-mp-text-heading">
+                        Trésorerie, {period.label}
+                        <span className="ml-2 text-xs font-normal text-mp-text-muted">
+                            argent réellement entré et sorti, tirages comptés le jour du paiement, avant URSSAF (
+                            {formatEuros(total.setAside)} à mettre de côté)
+                        </span>
+                    </caption>
+                    <thead>
+                        <tr className="border-b border-mp-border-light text-xs text-mp-text-muted">
+                            <th scope="col" className="px-3 py-2 text-left font-normal">
+                                Mois
+                            </th>
+                            {CASH_COLUMNS.map((column) => (
+                                <th key={column.label} scope="col" className="px-3 py-2 text-right font-normal">
+                                    {column.label}
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {cashMonths.map((row) => (
+                            <tr key={row.month} className="border-b border-mp-border">
+                                <th scope="row" className="px-3 py-2 text-left font-normal text-mp-text-body">
+                                    {formatMonth(row.month)}
+                                </th>
+                                {CASH_COLUMNS.map((column) => (
+                                    <td key={column.label} className="px-3 py-2 text-right font-mono text-mp-text-body">
+                                        {formatEuros(column.value(row))}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                        {cashMonths.length > 1 && (
+                            <tr className="font-semibold">
+                                <th scope="row" className="px-3 py-2 text-left text-mp-text-heading">
+                                    {period.label}
+                                </th>
+                                {CASH_COLUMNS.map((column) => (
+                                    <td
+                                        key={column.label}
+                                        className="px-3 py-2 text-right font-mono text-mp-text-heading"
+                                    >
+                                        {formatEuros(column.value(cashTotal))}
                                     </td>
                                 ))}
                             </tr>
