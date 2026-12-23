@@ -525,6 +525,8 @@ export interface CashFlow {
     stripeFees: number;
     /** Dépenses du registre des achats à leur date de paiement, tirages et cartons compris. */
     spent: number;
+    /** Part de `spent` payée à l'imprimeur pour les tirages. */
+    printRuns: number;
     /** `received − stripeFees − spent`, avant URSSAF. */
     balance: number;
 }
@@ -538,7 +540,7 @@ export interface CashFlow {
  *
  * @param ledger - Livre complet.
  * @param period - Période affichée.
- * @returns L'encaissé, les frais Stripe, les dépenses payées et le solde.
+ * @returns L'encaissé, les frais Stripe, les dépenses payées (dont tirages) et le solde.
  */
 export function cashFlowOf(ledger: Ledger, period: Pick<Period, 'from' | 'to'>): CashFlow {
     const inPeriod = (row: { date: string }) => row.date >= period.from && row.date <= period.to;
@@ -548,10 +550,14 @@ export function cashFlowOf(ledger: Ledger, period: Pick<Period, 'from' | 'to'>):
         received += receipt.amount;
         stripeFees += receipt.stripeFee;
     }
-    const spent = ledger.expenses
-        .filter((row) => inPeriod(row) && !row.isEstimate)
-        .reduce((sum, row) => sum + row.amount, 0);
-    return { received, stripeFees, spent, balance: received - stripeFees - spent };
+    let spent = 0;
+    let printRuns = 0;
+    for (const expense of ledger.expenses) {
+        if (!inPeriod(expense) || expense.isEstimate) continue;
+        spent += expense.amount;
+        if (expense.copies > 0) printRuns += expense.amount;
+    }
+    return { received, stripeFees, spent, printRuns, balance: received - stripeFees - spent };
 }
 
 /**

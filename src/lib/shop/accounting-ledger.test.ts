@@ -335,6 +335,7 @@ describe('trésorerie', () => {
             received: receipt.amount,
             stripeFees: receipt.stripeFee,
             spent: 42292 + 2275,
+            printRuns: 42292,
             balance: receipt.amount - receipt.stripeFee - 42292 - 2275,
         });
     });
