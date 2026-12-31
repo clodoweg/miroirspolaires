@@ -439,7 +439,7 @@ export function AstroCard({
 
 /** Mention affichée quand les pays des robots sont retirés de la période (`excludesBotCountries`). */
 export const BOT_COUNTRIES_NOTE =
-    'Sans la Chine, Singapour et Hong Kong : leurs visites d’avant le 31 décembre 2026 venaient de robots.';
+    'Sans la Chine, Singapour et Hong Kong : presque toutes leurs visites d’avant le 31 décembre 2026 venaient de robots.';
 
 /** Carte Audience (Umami) : visiteurs et pages vues, pages, sources, pays et appareils. */
 export function AudienceCard({
