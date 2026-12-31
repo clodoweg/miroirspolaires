@@ -141,6 +141,33 @@ describe('fetchAudienceMetrics', () => {
     });
 });
 
+describe('robots d’avant le pare-feu', () => {
+    const countriesOf = async (period: '7d' | 'all', now: string) => {
+        const fetchMock = umamiFetch();
+        const metrics = await fetchAudienceMetrics(
+            CONFIG,
+            resolvePeriodWindow(period, new Date(now)),
+            fetchMock as typeof fetch,
+        );
+        const filters = fetchMock.mock.calls
+            .map(([input]) => new URL(String(input)))
+            .filter((url) => !url.pathname.endsWith('/site-1'))
+            .map((url) => url.searchParams.get('country'));
+        return { filters: [...new Set(filters)], excludes: metrics.configured && metrics.excludesBotCountries };
+    };
+
+    it('retire leurs pays de toutes les lectures si la période ou sa comparaison est antérieure', async () => {
+        const filtered = { filters: ['neq.CN,SG,HK'], excludes: true };
+        expect(await countriesOf('7d', '2026-12-10T12:00:00Z')).toEqual(filtered);
+        expect(await countriesOf('7d', '2027-01-10T12:00:00Z')).toEqual(filtered);
+        expect(await countriesOf('all', '2027-06-01T12:00:00Z')).toEqual(filtered);
+    });
+
+    it('ne filtre plus rien ensuite', async () => {
+        expect(await countriesOf('7d', '2027-01-20T12:00:00Z')).toEqual({ filters: [null], excludes: false });
+    });
+});
+
 describe('fetchAudienceReport', () => {
     it('lit chaque répartition une seule fois, les visiteurs en ligne et nomme canaux et langues', async () => {
         const fetchMock = umamiFetch({

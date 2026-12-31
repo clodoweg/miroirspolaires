@@ -26,7 +26,7 @@ import HelpText from './ui/HelpText';
 import StatusBadge from './ui/StatusBadge';
 import { AUDIENCE_COLORS, describeComparison, type DashboardDomain } from './dashboard/chart-format';
 import { RankingBars, Sparkline, TimeBarChart } from './dashboard/charts';
-import { DeltaText, DomainCard, formatDuration, formatPercent } from './dashboard/DashboardCards';
+import { BOT_COUNTRIES_NOTE, DeltaText, DomainCard, formatDuration, formatPercent } from './dashboard/DashboardCards';
 
 const DEFAULT_PERIOD: DashboardPeriod = '30d';
 /** Lignes visibles d'une répartition avant « Tout afficher ». */
@@ -222,6 +222,12 @@ export default function AudiencePanel() {
                             Les événements n’apparaissent que si le site en envoie : un attribut{' '}
                             <code>data-umami-event="nom"</code> sur un bouton ou un lien suffit.
                         </p>
+                        <p>
+                            Les robots hébergés en Chine, à Singapour et à Hong Kong sont bloqués depuis le 31 décembre
+                            2026. Avant cette date, Umami les a comptés : une période qui commence plus tôt, ou dont la
+                            période de comparaison commence plus tôt, est affichée sans ces trois pays, vrais visiteurs
+                            compris. Rien n’est effacé dans Umami.
+                        </p>
                     </HelpText>
                 }
             />
@@ -258,6 +264,9 @@ export default function AudiencePanel() {
 
             {report && overview && pagesPerVisit && (
                 <>
+                    {overview.excludesBotCountries && (
+                        <p className="text-xs text-mp-text-muted">{BOT_COUNTRIES_NOTE}</p>
+                    )}
                     <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                         <AudienceFigure
                             label="Visiteurs"

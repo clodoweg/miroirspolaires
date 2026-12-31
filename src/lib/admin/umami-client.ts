@@ -47,11 +47,21 @@ export type AudienceMetrics =
           referrers: RankingItem[];
           countries: RankingItem[];
           devices: RankingItem[];
+          /** Vrai si les pays des robots (`BOT_COUNTRIES`) sont retirés de la période (voir `botFilterOf`). */
+          excludesBotCountries: boolean;
       };
 
 /** Délai maximal d'une requête : au-delà, la carte Audience affiche une erreur sans bloquer les autres. */
 const REQUEST_TIMEOUT_MS = 8000;
 const RANKING_LIMIT = 8;
+
+/**
+ * Mise en place de la règle de pare-feu Cloudflare qui écarte les robots de `umami.miroirspolaires.fr/api/send`.
+ * Avant cette date, Umami les a comptés comme des visiteurs.
+ */
+const BOT_FIREWALL_SINCE = Date.parse('2026-12-31T10:38:00Z');
+/** Chine, Singapour, Hong Kong : presque toutes leurs visites d'avant la règle viennent de centres de données. */
+const BOT_COUNTRIES = 'CN,SG,HK';
 
 function readEnv(env: Env, name: string): string | null {
     const value = env[name]?.trim();
@@ -203,8 +213,21 @@ const languageLabel = (code: string) => {
 interface UmamiRange {
     startAt: string;
     endAt: string;
+    /** Filtre par pays joint à chaque lecture (vide si la période est postérieure à la règle anti-robots). */
+    filter: Record<string, string>;
     /** Fenêtre des séries : pour « Tout », commence à la création du site. */
     seriesWindow: PeriodWindow;
+}
+
+/**
+ * Filtre qui corrige l'historique : retire les pays des robots dès que la période, ou celle qui lui sert de
+ * comparaison, commence avant la règle de pare-feu.
+ *
+ * POURQUOI par pays : Umami ne garde ni adresse IP ni réseau, rien d'autre ne distingue ces robots. Rien n'est effacé
+ * dans Umami. Les vrais visiteurs de ces pays disparaissent aussi, d'où l'arrêt automatique du filtre ensuite.
+ */
+function botFilterOf(earliestMs: number): Record<string, string> {
+    return earliestMs < BOT_FIREWALL_SINCE ? { country: `neq.${BOT_COUNTRIES}` } : {};
 }
 
 async function resolveRange(config: UmamiConfig, window: PeriodWindow, fetchImpl: Fetch): Promise<UmamiRange> {
@@ -217,6 +240,7 @@ async function resolveRange(config: UmamiConfig, window: PeriodWindow, fetchImpl
     return {
         startAt: String(startMs),
         endAt: String(Date.parse(window.end)),
+        filter: botFilterOf(window.previousStart ? Date.parse(window.previousStart) : startMs),
         seriesWindow: window.start ? window : { ...window, start: new Date(startMs).toISOString() },
     };
 }
@@ -225,7 +249,7 @@ function fetchRanking(config: UmamiConfig, range: UmamiRange, type: string, limi
     return getJson<unknown>(
         config,
         '/metrics',
-        { startAt: range.startAt, endAt: range.endAt, type, limit: String(limit) },
+        { ...range.filter, startAt: range.startAt, endAt: range.endAt, type, limit: String(limit) },
         fetchImpl,
     );
 }
@@ -256,14 +280,14 @@ async function fetchOverview(
     fetchImpl: Fetch,
     rankingLimit: number,
 ): Promise<Extract<AudienceMetrics, { configured: true }>> {
-    const { startAt, endAt } = range;
+    const { startAt, endAt, filter } = range;
     const ranking = (type: string) => fetchRanking(config, range, type, rankingLimit, fetchImpl);
     const [stats, series, pages, referrers, countries, devices] = await Promise.all([
-        getJson<UmamiStats>(config, '/stats', { startAt, endAt, compare: 'prev' }, fetchImpl),
+        getJson<UmamiStats>(config, '/stats', { ...filter, startAt, endAt, compare: 'prev' }, fetchImpl),
         getJson<{ pageviews?: UmamiPoint[]; sessions?: UmamiPoint[] }>(
             config,
             '/pageviews',
-            { startAt, endAt, unit: window.unit, timezone: 'UTC' },
+            { ...filter, startAt, endAt, unit: window.unit, timezone: 'UTC' },
             fetchImpl,
         ),
         ranking('path'),
@@ -304,6 +328,7 @@ async function fetchOverview(
         referrers: toRanking(referrers, undefined, rankingLimit),
         countries: toRanking(countries, countryLabel, rankingLimit),
         devices: toRanking(devices, labelOf(DEVICE_LABELS), rankingLimit),
+        excludesBotCountries: 'country' in filter,
     };
 }
 
