@@ -1,7 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import type { CollectionEntry } from 'astro:content';
 import type { Photo } from '@/lib/photos';
-import { generatePhotoSchema, generateBlogSchema, generateSiteSchema, generateVideoSchema, toJsonLd } from './seo';
+import { SHOP_CONFIG } from '@/config/shop';
+import {
+    generateBlogSchema,
+    generateBookSchema,
+    generatePhotoSchema,
+    generateSiteSchema,
+    generateVideoSchema,
+    getPhotoPageTitle,
+    toJsonLd,
+} from './seo';
 
 describe('SEO Utilities', () => {
     describe('generatePhotoSchema', () => {
@@ -111,6 +120,53 @@ describe('generateBlogSchema (image et date)', () => {
         expect(schema.image).toEqual([]);
         expect(schema.datePublished).toBe(new Date('2023-02-15').toISOString());
         expect(schema.mainEntityOfPage['@id']).toBe('https://www.miroirspolaires.fr/blog/2023/aurores');
+    });
+});
+
+describe('getPhotoPageTitle', () => {
+    const photo = (id: number, title: string, year: number) => ({ id, title, year }) as Photo;
+
+    it('départage les photos du même objet par année, puis par rang', () => {
+        const all = [photo(1, 'M16', 2018), photo(2, 'm16', 2018), photo(3, 'M16', 2023), photo(4, 'M1', 2018)];
+        expect(all.map((item) => getPhotoPageTitle(item, all))).toEqual([
+            'M16, 2018 - Astrophotographie',
+            'm16, 2018 (2) - Astrophotographie',
+            'M16, 2023 - Astrophotographie',
+            'M1 - Astrophotographie',
+        ]);
+    });
+
+    it('renonce à « Astrophotographie » quand le titre deviendrait trop long', () => {
+        const long = photo(1, "Nébuleuse d'Orion (M42)", 2018);
+        expect(getPhotoPageTitle(long, [long])).toBe(long.title);
+    });
+
+    it('donne un titre unique à chaque photo du site', async () => {
+        const { photos } = await import('@/lib/photos');
+        const titles = photos.map((item) => getPhotoPageTitle(item, photos).toLowerCase());
+        expect(new Set(titles).size).toBe(photos.length);
+    });
+});
+
+describe('generateBookSchema', () => {
+    const availability = {
+        stock: 0,
+        orderable: 0,
+        preorderEnabled: false,
+        preorderMonth: null,
+        preorderOpeningSoon: false,
+    };
+    it.each([
+        [{ stock: 3, orderable: 3 }, 'https://schema.org/InStock'],
+        [{ stock: 0, orderable: 5 }, 'https://schema.org/PreOrder'],
+        [{ stock: 0, orderable: 0 }, 'https://schema.org/OutOfStock'],
+    ])('annonce la disponibilité pour %o', (stock, expected) => {
+        const { offers } = JSON.parse(generateBookSchema(SHOP_CONFIG.book, { ...availability, ...stock }));
+        expect(offers).toMatchObject({ price: '39.00', priceCurrency: 'EUR', availability: expected });
+    });
+
+    it('omet la disponibilité quand le stock est illisible', () => {
+        expect(JSON.parse(generateBookSchema(SHOP_CONFIG.book, null)).offers).not.toHaveProperty('availability');
     });
 });
 

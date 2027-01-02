@@ -18,6 +18,7 @@ paths:
   - requis : `title`, `image` ;
   - optionnels : `date`, `description`, `gallery` (liste), `country` (chaîne ou liste), `season` (`Hiver | Printemps | Été | Automne`), `year` (nombre), `draft` ;
   - `image` et `gallery` sont des chemins relatifs `../../../assets/voyages/<année>/<slug>/…`.
+- Récit du blog qui a sa galerie de voyage : ajouter la paire à `GALLERY_BY_STORY` (`src/config/travel-stories.ts`), qui relie les deux pages.
 - Couvertures : prévoir le `-thumb.jpg` à côté de l'image (`cover-thumb.jpg`, `<nom>-thumb.jpg`). Les listings le consomment via `toThumbUrl()`.
 - Images 360° : alt commençant par `360:`, ou suffixe `#360` sur le src.
 - Astrophotos : pas de markdown. La source est `data/astrobin_clodoweg_gallery_python.csv`, un export AstroBin produit par le scrape (`scrape_astrobin.py`, dépôt astrobin) puis recopié par `update-photos.mjs` ; aucun autre script ne l'écrit. Ne pas l'éditer à la main sans raison.
