@@ -13,13 +13,22 @@ import sitemap from '@astrojs/sitemap';
 
 import vercel from '@astrojs/vercel';
 
+import { isSitemapPage } from './scripts/build/sitemap-filter.mjs';
 import { buildLastmodMap } from './scripts/build/sitemap-lastmod.mjs';
+import { LEGACY_REDIRECTS } from './src/config/legacy-redirects.mjs';
 import securityHeaders from './src/integrations/security-headers.mjs';
 import quietPipelineData from './src/integrations/quiet-pipeline-data.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const lastmodMap = buildLastmodMap();
+
+// POURQUOI les trois noms : mêmes variables que `isBoutiqueEnabled()` (src/config/shop.ts). Sans la variante
+// PUBLIC_, la boutique était en ligne mais absente du sitemap.
+const isShopEnabled =
+    String(process.env.ENABLE_BOUTIQUE ?? process.env.enable_boutique ?? process.env.PUBLIC_ENABLE_BOUTIQUE ?? '')
+        .trim()
+        .toLowerCase() === 'true';
 
 /**
  * Empreinte courte d'un fichier du dépôt.
@@ -35,26 +44,13 @@ const fileDigest = (relativePath) =>
 const fallbackLastmod = new Date();
 
 export default defineConfig({
+    redirects: LEGACY_REDIRECTS,
     integrations: [
         react(),
         sitemap({
             changefreq: 'weekly',
             priority: 0.7,
-            filter: (page) => {
-                const { pathname } = new URL(page);
-                // POURQUOI : /admin et /api n'existent qu'en dev (404 en production) et ne doivent pas être indexés.
-                if (/^\/(admin|api)(\/|$)/.test(pathname)) return false;
-                // POURQUOI : fragments des tiroirs de la vue liste des astrophotos, sans <head>, chargés par GalleryGrid.
-                if (/^\/astrophotographies\/[^/]+\/tiroir\/?$/.test(pathname)) return false;
-                // POURQUOI : pages de résultat du formulaire d'abonnement, sans intérêt pour la recherche.
-                if (/^\/newsletter\/(envoye|confirme|confirmer|erreur|desinscription)\/?$/.test(pathname)) return false;
-                // La boutique et les CGV ne sont indexées que lorsque la boutique est activée.
-                const isBoutiqueEnabled =
-                    String(process.env.ENABLE_BOUTIQUE ?? process.env.enable_boutique ?? '')
-                        .trim()
-                        .toLowerCase() === 'true';
-                return isBoutiqueEnabled || !/^\/(boutique|cgv)(\/|$)/.test(pathname);
-            },
+            filter: (page) => isSitemapPage(page, isShopEnabled),
             serialize(item) {
                 const known = lastmodMap.get(item.url);
                 item.lastmod = (known ?? fallbackLastmod).toISOString();

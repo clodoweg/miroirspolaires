@@ -84,6 +84,10 @@ const ogWidth = imageWidth ?? (typeof image === "object" ? image.width : undefin
 const ogHeight = imageHeight ?? (typeof image === "object" ? image.height : undefined);
 
 // Construct absolute URL for Open Graph image
+// POURQUOI la barre finale imposée : une page rendue côté serveur répond avec et sans elle ; chaque variante se
+// déclarait canonique, donc deux adresses pour une page. Les pages prérendues et le sitemap ont déjà la barre.
+const canonicalUrl = new URL(Astro.url.pathname.replace(/\/?$/, "/"), Astro.site).toString();
+
 const absoluteImageUrl = imageSrc.startsWith("http") ? imageSrc : new URL(imageSrc, Astro.site).toString();
 
 // Prevent indexing on preview/dev environments
@@ -199,7 +203,7 @@ const robotsDirective = isPreviewEnv ? "noindex, nofollow" : noindex ? "noindex,
         <SEO
             title={title.includes("Miroirs Polaires") ? title : `${title} | Miroirs Polaires`}
             description={description}
-            canonical={new URL(Astro.url.pathname, Astro.site).toString()}
+            canonical={canonicalUrl}
             openGraph={{
                 basic: {
                     title: title,

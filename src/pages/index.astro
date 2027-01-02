@@ -12,11 +12,13 @@ import BookShowcase from "@/components/Shop/BookShowcase.astro";
 import { Play } from "lucide-react";
 import { getHomepageData } from "@/utils/homepage";
 import { generateSiteSchema } from "@/utils/seo";
+import { resolveImage } from "@/utils/imageService";
 import { getImage } from "astro:assets";
 import testHero from "@/assets/index/hero.jpg";
 import { getPageSeo } from "@/config/page-seo";
 
-const siteSchema = generateSiteSchema();
+const authorImage = resolveImage("assets/a-propos/julien-telescope.jpg");
+const siteSchema = generateSiteSchema(typeof authorImage === "string" ? authorImage : authorImage?.src);
 
 const FEATURED_PHOTO_SLUGS: string[] = [];
 const FEATURED_VOYAGE_SLUGS: string[] = [];

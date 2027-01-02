@@ -118,11 +118,13 @@ describe('AudienceCard', () => {
             referrers: [{ label: '(direct)', value: 50 }],
             countries: [{ label: 'France', value: 70 }],
             devices: [{ label: 'Mobile', value: 40 }],
+            excludesBotCountries: true,
         };
         render(<AudienceCard metrics={metrics} unit="day" />);
         const card = screen.getByRole('region', { name: 'Statistiques' });
         expect(within(card).getByText('50 %')).toBeInTheDocument();
         expect(within(card).getByText('1 min 35 s')).toBeInTheDocument();
+        expect(within(card).getByText(/^Sans la Chine, Singapour et Hong Kong/)).toBeInTheDocument();
         expect(within(card).getByText('/carte-du-ciel')).toBeInTheDocument();
         fireEvent.click(within(card).getByRole('button', { name: 'Pages vues' }));
         expect(within(card).getByRole('button', { name: 'Pages vues' })).toHaveAttribute('aria-pressed', 'true');

@@ -1,0 +1,26 @@
+---
+/**
+ * @file src/components/RelatedLinks.astro
+ * @description Ligne de liens entre un récit de voyage et sa galerie photo (`src/config/travel-stories.ts`).
+ */
+interface Props {
+    label: string;
+    links: { url: string; title: string }[];
+}
+
+const { label, links } = Astro.props;
+---
+
+{links.length > 0 && (
+    <p class="my-8 text-center text-mp-text-muted">
+        {label}{" "}
+        {links.map((link, index) => (
+            <Fragment>
+                {index > 0 && " · "}
+                <a href={link.url} class="font-serif text-lg text-mp-accent hover:underline">
+                    {link.title}
+                </a>
+            </Fragment>
+        ))}
+    </p>
+)}

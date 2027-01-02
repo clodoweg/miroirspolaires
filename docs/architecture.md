@@ -10,7 +10,8 @@ Détail technique sorti de `CLAUDE.md`. Le code fait foi : les numéros de ligne
 - Îlots lourds (outils, catalogues, `/objets`, `/recommandations`, boutique) en `client:idle` : leur contenu est rendu côté serveur, l'hydratation attend que le thread principal se libère. Aucun `client:load` dans `src/pages/`.
 - Tiroirs de `/astrophotographies` : `GalleryGrid` ne rend qu'un conteneur vide par photo (`data-drawer-src`). Le contenu (`PhotoDrawer.astro`) est un fragment prérendu, `/astrophotographies/<slug>/tiroir` (`partial = true`, exclu du sitemap), chargé au premier clic.
 - `src/middleware.ts` : refuse (403) les requêtes inter-sites vers `/api/admin/**` et les POST inter-sites vers `/api/auth/**`, puis contrôle l'accès à l'admin (voir Administration).
-- Intégrations : `react()`, `sitemap()` (sans `/admin` ni `/api`) dont `serialize` lit `buildLastmodMap()` (`scripts/build/sitemap-lastmod.mjs` : date du frontmatter, année des voyages, `Uploaded` du CSV), et `securityHeaders()` (voir plus bas).
+- Adresses de l'ancien site : redirections 301 dans `src/config/legacy-redirects.mjs`, à compléter avec les 404 de la Search Console.
+- Intégrations : `react()`, `sitemap()` (pages indexables seulement, `scripts/build/sitemap-filter.mjs`) dont `serialize` lit `buildLastmodMap()` (`scripts/build/sitemap-lastmod.mjs` : date du frontmatter, année des voyages, `Uploaded` du CSV), et `securityHeaders()` (voir plus bas).
 - Tailwind CSS 4 : plugin Vite `@tailwindcss/vite` (`vite.plugins`), point d'entrée `src/styles/base.css` (`@config` vers `tailwind.config.mjs` pour les tokens de `design-tokens.ts`).
 - `src/lib/db.ts` (client libSQL Turso) lève une exception à l'import si `TURSO_DATABASE_URL` manque. `api/asteroids.ts`, `api/comets.ts` et `api/exoplanets.ts` sont prérendus et importent `db`, comme les pages d'outils (une requête agrégée par page pour les statistiques d'en-tête) : **le build exige les variables Turso**.
 

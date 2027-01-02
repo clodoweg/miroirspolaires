@@ -1,3 +1,5 @@
+import type { BookAvailability, BookProduct } from '@/config/shop';
+import { BOOK_PAGE_PATH } from '@/config/shop';
 import type { Photo } from '@/lib/photos';
 import type { CollectionEntry } from 'astro:content';
 
@@ -29,6 +31,68 @@ export function toJsonLd(value: unknown): string {
         .replace(/&/g, '\\u0026')
         .replace(/\u2028/g, '\\u2028')
         .replace(/\u2029/g, '\\u2029');
+}
+
+/** Longueur au-delà de laquelle Google coupe en général un titre, suffixe « | Miroirs Polaires » compris. */
+const MAX_TITLE_LENGTH = 60;
+const SITE_SUFFIX_LENGTH = ' | Miroirs Polaires'.length;
+
+/**
+ * Titre de page d'une astrophoto, distinct de celui des autres photos du même objet.
+ *
+ * L'année départage les photos de même titre ; un rang départage celles de la même année.
+ * « Astrophotographie » n'est ajouté que si le titre complet tient dans `MAX_TITLE_LENGTH`.
+ *
+ * @param photo - Photo de la page.
+ * @param allPhotos - Toutes les photos du site.
+ * @returns Le titre, sans le nom du site (ajouté par `BaseLayout`).
+ */
+export function getPhotoPageTitle(photo: Photo, allPhotos: Photo[]): string {
+    const isSameTitle = (other: Photo) => other.title.toLowerCase() === photo.title.toLowerCase();
+    const namesakes = allPhotos.filter(isSameTitle);
+    let title = photo.title;
+    if (namesakes.length > 1) {
+        title += `, ${photo.year}`;
+        const sameYear = namesakes.filter((other) => other.year === photo.year).sort((a, b) => a.id - b.id);
+        const rank = sameYear.findIndex((other) => other.id === photo.id) + 1;
+        if (rank > 1) title += ` (${rank})`;
+    }
+    const longTitle = `${title} - Astrophotographie`;
+    return longTitle.length + SITE_SUFFIX_LENGTH <= MAX_TITLE_LENGTH ? longTitle : title;
+}
+
+/**
+ * Données structurées du livre : prix et disponibilité affichables par Google.
+ *
+ * @param book - Fiche produit (`SHOP_CONFIG.book`).
+ * @param availability - Stock lu dans Turso ; `null` s'il est illisible, la disponibilité est alors omise.
+ * @returns Le JSON-LD sérialisé.
+ */
+export function generateBookSchema(book: BookProduct, availability: BookAvailability | null): string {
+    let stockStatus: string | undefined;
+    if (availability) {
+        if (availability.stock > 0) stockStatus = 'InStock';
+        else stockStatus = availability.orderable > 0 ? 'PreOrder' : 'OutOfStock';
+    }
+
+    return toJsonLd({
+        '@context': 'https://schema.org',
+        '@type': ['Product', 'Book'],
+        name: book.title,
+        description: book.description.join(' '),
+        image: book.images.map((image) => toAbsoluteUrl(image.src)),
+        author: { '@type': 'Person', name: book.credits.photographer.name, url: `${SITE_URL}/a-propos` },
+        bookFormat: 'https://schema.org/Hardcover',
+        inLanguage: 'fr',
+        offers: {
+            '@type': 'Offer',
+            url: `${SITE_URL}${BOOK_PAGE_PATH}/`,
+            price: book.price.toFixed(2),
+            priceCurrency: book.currency,
+            itemCondition: 'https://schema.org/NewCondition',
+            availability: stockStatus && `https://schema.org/${stockStatus}`,
+        },
+    });
 }
 
 /**
@@ -111,8 +175,10 @@ export function generateBlogSchema(entry: CollectionEntry<'blog'>, imageUrl?: st
 /**
  * JSON-LD describing the website + its author. Emitted on the homepage so
  * Google can build the brand knowledge panel + sitelinks search box.
+ *
+ * @param authorImageUrl - Portrait de l'auteur, tel que résolu par `resolveImage`.
  */
-export function generateSiteSchema(): string {
+export function generateSiteSchema(authorImageUrl?: string): string {
     const person = {
         '@type': 'Person',
         '@id': `${SITE_URL}/#julien-bourdette`,
@@ -122,7 +188,7 @@ export function generateSiteSchema(): string {
         jobTitle: 'Astrophotographe et photographe de voyage',
         description:
             "Astronome amateur, photographe et baroudeur. Auteur d'astrophotographies du ciel profond et de récits d'expéditions polaires.",
-        image: `${SITE_URL}/_astro/julien-telescope.jpg`,
+        image: toAbsoluteUrl(authorImageUrl),
         sameAs: [
             'https://www.instagram.com/julien.bourdette/',
             'https://www.youtube.com/@clodoweg',
