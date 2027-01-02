@@ -10,6 +10,8 @@ import { getAltText } from "@/utils/altText";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
 import ContentNavigation from "@/components/ContentNavigation.astro";
 import { STAT_ICONS, getCountryIcon, getSeasonIcon } from "@/utils/constants";
+import RelatedLinks from "@/components/RelatedLinks.astro";
+import { GALLERY_BY_STORY } from "@/config/travel-stories";
 import seoData from "@/data/seo.json";
 
 /**
@@ -19,6 +21,8 @@ import seoData from "@/data/seo.json";
 export async function getStaticPaths() {
     const voyages = (await getCollection("voyages")).filter((v) => !v.data.draft);
 
+    const posts = (await getCollection("blog")).filter((post) => !post.data.draft);
+
     // Sort by year descending
     voyages.sort((a, b) => (b.data.year || 0) - (a.data.year || 0));
 
@@ -26,13 +30,14 @@ export async function getStaticPaths() {
         params: { slug: voyage.id },
         props: {
             voyage,
+            stories: posts.filter((post) => GALLERY_BY_STORY[post.id] === voyage.id),
             prevVoyage: index + 1 < voyages.length ? voyages[index + 1] : null,
             nextVoyage: index - 1 >= 0 ? voyages[index - 1] : null,
         },
     }));
 }
 
-const { voyage, prevVoyage, nextVoyage } = Astro.props;
+const { voyage, stories, prevVoyage, nextVoyage } = Astro.props;
 const { Content } = await render(voyage);
 
 const gallery = voyage.data.gallery || [];
@@ -97,6 +102,11 @@ const lcpPreloadUrl = firstSrc ? buildOptimizedUrl(firstSrc, { width: 600, quali
         <div class="prose prose-lg prose-slate prose-headings:text-mp-text-heading prose-strong:text-mp-text-heading max-w-none mx-auto mb-6 text-center">
             <Content />
         </div>
+
+        <RelatedLinks
+            label="Lire le récit :"
+            links={stories.map((story) => ({ url: `/blog/${story.id}`, title: story.data.title }))}
+        />
 
         {/* Gallery Grid - Masonry Layout */}
         <div class="columns-1 md:columns-2 lg:columns-3 gap-4">

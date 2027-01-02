@@ -10,9 +10,12 @@ import Lightbox from "@/components/UI/Lightbox.astro";
 import fs from "node:fs";
 import path from "node:path";
 import { getCategoryIcon } from "@/utils/constants";
+import RelatedLinks from "@/components/RelatedLinks.astro";
+import { GALLERY_BY_STORY } from "@/config/travel-stories";
 
 export async function getStaticPaths() {
     const blogEntries = (await getCollection("blog")).filter((post) => !post.data.draft);
+    const voyages = (await getCollection("voyages")).filter((voyage) => !voyage.data.draft);
 
     // Load reading time data
     let blogData: Record<string, any> = {};
@@ -32,6 +35,7 @@ export async function getStaticPaths() {
         params: { slug: entry.id },
         props: {
             entry,
+            gallery: voyages.find((voyage) => voyage.id === GALLERY_BY_STORY[entry.id]) ?? null,
             readingTime: blogData[entry.id]?.readingTime || null,
             prevPost: index + 1 < blogEntries.length ? blogEntries[index + 1] : null,
             nextPost: index - 1 >= 0 ? blogEntries[index - 1] : null,
@@ -45,7 +49,7 @@ import { generateBlogSchema } from "@/utils/seo";
 
 // ... existing imports
 
-const { entry, prevPost, nextPost, readingTime } = Astro.props;
+const { entry, gallery, prevPost, nextPost, readingTime } = Astro.props;
 const { Content } = await render(entry);
 
 const dateObj = new Date(entry.data.date.split("/").reverse().join("-"));
@@ -183,6 +187,11 @@ if (readingTime) {
                 initAllPhotoSpheres();
             });
         </script>
+
+        <RelatedLinks
+            label="Toutes les photos du voyage :"
+            links={gallery ? [{ url: `/voyages/${gallery.id}`, title: gallery.data.title }] : []}
+        />
 
         <ContentNavigation
             prev={prevPost ? { url: `/blog/${prevPost.id}`, title: prevPost.data.title } : undefined}

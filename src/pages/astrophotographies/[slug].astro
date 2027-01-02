@@ -13,7 +13,7 @@ import ActionButtons from "@/components/astrophotography/ActionButtons.astro";
 import SimilarPhotos from "@/components/astrophotography/SimilarPhotos.astro";
 import ContentNavigation from "@/components/ContentNavigation.astro";
 import StatsMetadata from "@/components/sections/StatsMetadata.astro";
-import { generatePhotoSchema } from "@/utils/seo";
+import { generatePhotoSchema, getPhotoPageTitle } from "@/utils/seo";
 import {
     resolveImage,
     imageExists,
@@ -186,7 +186,7 @@ if (photo.constellation) {
 ---
 
 <BaseLayout
-    title={`${photo.title} - Astrophotographies`}
+    title={getPhotoPageTitle(photo, photos)}
     description={seoDescription}
     image={resolvedFull}
     breadcrumbLabel={photo.title}
